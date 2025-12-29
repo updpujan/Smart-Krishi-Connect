@@ -1,0 +1,32 @@
+Test Case ID,Module,Test Scenario,Test Steps,Expected Result,Risk,Status,Remarks
+TCJ001,Job Portal,Create Job,"1. Login as employer
+2. Navigate to 'Create Job'
+3. Fill job details
+4. Submit form","Job is created and visible in job listings",High,Pending,
+TCJ002,Job Portal,Search Jobs,"1. Open job listings
+2. Enter search criteria
+3. Submit search","Relevant jobs are displayed",Medium,Pending,
+TCJ003,Job Portal,Filter Jobs,"1. Open job listings
+2. Apply filters (location, type, etc.)","Filtered jobs are displayed",Medium,Pending,
+TCJ004,Job Portal,View Job Details,"1. Click on a job listing","Job details are displayed",Low,Pending,
+TCJ005,Job Portal,Apply for Job,"1. Login as user
+2. View job details
+3. Click 'Apply'
+4. Fill application form
+5. Submit","Application is submitted and confirmation shown",High,Pending,
+TCJ006,Job Portal,View My Applications,"1. Login as user
+2. Navigate to 'My Applications'","List of user's job applications is displayed",Medium,Pending,
+TCJ007,Job Portal,Withdraw Application,"1. Login as user
+2. Go to 'My Applications'
+3. Select application
+4. Click 'Withdraw'","Application is withdrawn and status updated",Medium,Pending,
+TCJ008,Job Portal,Employer Views Applications,"1. Login as employer
+2. Go to posted job
+3. View applications","List of applications for the job is displayed",Medium,Pending,
+TCJ009,Job Portal,Accept/Reject Application,"1. Login as employer
+2. View applications for job
+3. Click 'Accept' or 'Reject'","Application status is updated and user notified",High,Pending,
+TCJ010,Job Portal,Admin Deletes Job,"1. Login as admin
+2. Go to job listings
+3. Select job
+4. Click 'Delete'","Job is removed from listings",High,Pending,

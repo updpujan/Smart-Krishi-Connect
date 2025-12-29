@@ -1,0 +1,46 @@
+Test Case ID,Module,Test Scenario,Test Steps,Expected Result,Risk,Status,Remarks
+TC001,Authentication,User Registration,"1. Open registration page
+2. Enter valid details
+3. Submit","User account created
+redirected to login",Medium,Passed,
+TC002,Authentication,User Login,"1. Open login page
+2. Enter valid credentials
+3. Submit","User logged in
+dash board displayed",High (Security),Passed,
+TC003,Authentication,Invalid Login,"1. Open login page
+2. Enter invalid credentials
+3. Submit","Error message shown
+login fails",High (Security),Passed,
+TC004,Profile,View Profile,"1. Login
+2. Navigate to profile section",Profile info displayed,Low,Passed,
+TC005,Profile,Edit Profile,"1. Login
+2. Edit profile info
+3. Save","Profile updated
+success message shown",Medium,Passed,
+TC006,Role Application,Apply for Role,"1. Login
+2. Go to role apply
+3. Fill form
+4. Upload docs
+5. Submit","Application submitted
+status is 'pending'",Medium,Passed,
+TC007,Role Application,View Role Application Status,"1. Login
+2. Go to role status page",Status of application displayed,Low,Passed,
+TC008,Admin Dashboard,View Role Applications,"1. Admin login
+2. Go to admin dashboard
+3. View role applications",List of applications displayed,Medium,Passed,
+TC009,Admin Dashboard,Approve/Reject Role Application,"1. Admin login
+2. Review application
+3. Approve/Reject","Application status updated
+user notified",Medium,Passed,
+TC010,Report System,Report User/System Issue,"1. Login
+2. Go to report section
+3. Fill details
+4. Submit","Report submitted
+status is 'open'",High,Passed,
+TC011,Report System,Admin Reviews Report,"1. Admin login
+2. Go to reports
+3. Review report",Report details displayed,High,Pending,
+TC012,Report System,Admin Takes Action (Block/Remove/No Violation),"1. Admin login
+2. Review report
+3. Take action","Report status updated
+user blocked/removed/etc.",High,Pending,

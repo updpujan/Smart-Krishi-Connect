@@ -1,0 +1,16 @@
+import express from 'express';
+import {
+  getPackageRatings,
+  createRating,
+  deleteRating,
+} from '../controllers/ratingController.js';
+import { protect } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/package/:packageId', getPackageRatings);
+router.post('/', protect, createRating);
+router.delete('/:id', protect, deleteRating);
+
+export default router;
+
