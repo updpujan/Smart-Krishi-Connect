@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage } from '../../types';
+import ReportButton from '../../components/Report/ReportButton';
 
 const Consultant: React.FC = () => {
   const [packages, setPackages] = useState<ExpertPackage[]>([]);
@@ -101,26 +102,36 @@ const Consultant: React.FC = () => {
         ) : (
           packages.map((pkg) => (
             <div key={pkg._id} className="bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition-shadow">
-              <div className="flex items-center gap-3 mb-4">
-                {typeof pkg.expert === 'object' && pkg.expert.avatar ? (
-                  <img 
-                    src={pkg.expert.avatar} 
-                    alt={pkg.expert.name} 
-                    className="w-12 h-12 rounded-full object-cover" 
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-[#2d5016] text-white flex items-center justify-center font-semibold">
-                    {typeof pkg.expert === 'object' ? pkg.expert.name.charAt(0).toUpperCase() : 'E'}
-                  </div>
-                )}
-                <div>
-                  <h3 className="font-semibold text-gray-800">
-                    {typeof pkg.expert === 'object' ? pkg.expert.name : 'Expert'}
-                  </h3>
-                  {typeof pkg.expert === 'object' && pkg.expert.organizationName && (
-                    <p className="text-sm text-gray-500">{pkg.expert.organizationName}</p>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  {typeof pkg.expert === 'object' && pkg.expert.avatar ? (
+                    <img 
+                      src={pkg.expert.avatar} 
+                      alt={pkg.expert.name} 
+                      className="w-12 h-12 rounded-full object-cover" 
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-[#2d5016] text-white flex items-center justify-center font-semibold">
+                      {typeof pkg.expert === 'object' ? pkg.expert.name.charAt(0).toUpperCase() : 'E'}
+                    </div>
                   )}
+                  <div>
+                    <h3 className="font-semibold text-gray-800">
+                      {typeof pkg.expert === 'object' ? pkg.expert.name : 'Expert'}
+                    </h3>
+                    {typeof pkg.expert === 'object' && pkg.expert.organizationName && (
+                      <p className="text-sm text-gray-500">{pkg.expert.organizationName}</p>
+                    )}
+                  </div>
                 </div>
+                {typeof pkg.expert === 'object' && (
+                  <ReportButton
+                    referenceType="other"
+                    referenceId={pkg._id}
+                    reportedUser={pkg.expert._id}
+                    variant="icon"
+                  />
+                )}
               </div>
 
               <h4 className="text-[#2d5016] text-xl font-semibold mb-2">{pkg.title}</h4>

@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage, Subscription, PackageRating } from '../../types';
 import Chat from '../../components/Chat/Chat';
+import ReportButton from '../../components/Report/ReportButton';
 
 const PackageDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -184,18 +185,30 @@ const PackageDetail: React.FC = () => {
             </div>
           )}
           <div className="flex-1">
-            <h1 className="text-[#2d5016] text-3xl font-bold mb-2">{packageData.title}</h1>
-            <p className="text-gray-600 mb-2">
-              by <span className="font-semibold">{expert?.name}</span>
-              {expert?.organizationName && ` - ${expert.organizationName}`}
-            </p>
-            {packageData.averageRating && packageData.averageRating > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="text-yellow-500 text-xl">★</span>
-                <span className="font-semibold text-lg">{packageData.averageRating.toFixed(1)}</span>
-                <span className="text-gray-500">({packageData.totalRatings} reviews)</span>
+            <div className="flex justify-between items-start">
+              <div>
+                <h1 className="text-[#2d5016] text-3xl font-bold mb-2">{packageData.title}</h1>
+                <p className="text-gray-600 mb-2">
+                  by <span className="font-semibold">{expert?.name}</span>
+                  {expert?.organizationName && ` - ${expert.organizationName}`}
+                </p>
+                {packageData.averageRating && packageData.averageRating > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-yellow-500 text-xl">★</span>
+                    <span className="font-semibold text-lg">{packageData.averageRating.toFixed(1)}</span>
+                    <span className="text-gray-500">({packageData.totalRatings} reviews)</span>
+                  </div>
+                )}
               </div>
-            )}
+              {expert && (
+                <ReportButton
+                  referenceType="other"
+                  referenceId={packageData._id}
+                  reportedUser={expert._id}
+                  variant="link"
+                />
+              )}
+            </div>
           </div>
           <div className="text-right">
             <p className="text-3xl font-bold text-[#2d5016]">
@@ -357,7 +370,7 @@ const PackageDetail: React.FC = () => {
                   ratings.map((ratingItem) => (
                     <div key={ratingItem._id} className="border-b border-gray-200 pb-4">
                       <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 flex-1">
                           {typeof ratingItem.user === 'object' && ratingItem.user.avatar ? (
                             <img
                               src={ratingItem.user.avatar}
@@ -369,10 +382,21 @@ const PackageDetail: React.FC = () => {
                               {typeof ratingItem.user === 'object' ? ratingItem.user.name.charAt(0).toUpperCase() : 'U'}
                             </div>
                           )}
-                          <div>
-                            <p className="font-semibold">
-                              {typeof ratingItem.user === 'object' ? ratingItem.user.name : 'User'}
-                            </p>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold">
+                                {typeof ratingItem.user === 'object' ? ratingItem.user.name : 'User'}
+                              </p>
+                              {typeof ratingItem.user === 'object' && (
+                                <ReportButton
+                                  referenceType="other"
+                                  referenceId={ratingItem._id}
+                                  reportedUser={ratingItem.user._id}
+                                  variant="icon"
+                                  className="text-xs"
+                                />
+                              )}
+                            </div>
                             <div className="flex items-center gap-1">
                               {[1, 2, 3, 4, 5].map((star) => (
                                 <span
