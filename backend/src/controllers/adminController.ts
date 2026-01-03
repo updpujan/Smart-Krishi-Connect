@@ -3,6 +3,7 @@ import User from '../models/User.js';
 import RoleApplication from '../models/RoleApplication.js';
 import Product from '../models/Product.js';
 import Job from '../models/Job.js';
+import Report from '../models/Report.js';
 import { AuthRequest } from '../middleware/auth.js';
 
 // @desc    Get admin dashboard stats
@@ -13,6 +14,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
     const totalUsers = await User.countDocuments({ role: 'user' });
     const totalAdmins = await User.countDocuments({ role: 'admin' });
     const pendingApplications = await RoleApplication.countDocuments({ status: 'pending' });
+    const pendingReports = await Report.countDocuments({ status: 'pending' });
     const totalProducts = await Product.countDocuments();
     const totalJobs = await Job.countDocuments();
     const activeFarmers = await User.countDocuments({ roles: 'farmer' });
@@ -31,6 +33,9 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         },
         applications: {
           pending: pendingApplications,
+        },
+        reports: {
+          pending: pendingReports,
         },
         marketplace: {
           products: totalProducts,

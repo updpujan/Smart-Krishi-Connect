@@ -198,8 +198,12 @@ const AdminDashboard: React.FC = () => {
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.experts || 0}</p>
           </div>
           <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Pending Applications</h3>
+            <h3 className="text-gray-600 text-sm mb-4 uppercase">Pending Applications (Role)</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.applications?.pending || 0}</p>
+          </div>
+          <div className="bg-white p-8 rounded-lg shadow-md text-center">
+            <h3 className="text-gray-600 text-sm mb-4 uppercase">Pending Reports (Issues)</h3>
+            <p className="text-4xl font-bold text-[#2d5016]">{stats.reports?.pending || 0}</p>
           </div>
           <div className="bg-white p-8 rounded-lg shadow-md text-center">
             <h3 className="text-gray-600 text-sm mb-4 uppercase">Total Products</h3>
