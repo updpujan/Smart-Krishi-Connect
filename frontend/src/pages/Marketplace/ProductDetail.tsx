@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Product } from '../../types';
 import Message from '../../components/Message';
+import ReportButton from '../../components/Report/ReportButton';
 
 const ProductDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -151,20 +152,30 @@ const ProductDetail: React.FC = () => {
           </div>
 
           <div className="pt-4 border-t border-gray-200 mb-6">
-            <p className="text-gray-600">
-              <strong>Seller:</strong> {typeof product.seller === 'object' ? product.seller.name : 'Unknown'}
-              {typeof product.seller === 'object' && product.seller.organizationName && ` (${product.seller.organizationName})`}
-            </p>
-            {typeof product.seller === 'object' && product.seller.email && (
-              <p className="text-gray-600 text-sm mt-1">
-                <strong>Email:</strong> {product.seller.email}
-              </p>
-            )}
-            {typeof product.seller === 'object' && product.seller.phone && (
-              <p className="text-gray-600 text-sm mt-1">
-                <strong>Phone:</strong> {product.seller.phone}
-              </p>
-            )}
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-gray-600">
+                  <strong>Seller:</strong> {typeof product.seller === 'object' ? product.seller.name : 'Unknown'}
+                  {typeof product.seller === 'object' && product.seller.organizationName && ` (${product.seller.organizationName})`}
+                </p>
+                {typeof product.seller === 'object' && product.seller.email && (
+                  <p className="text-gray-600 text-sm mt-1">
+                    <strong>Email:</strong> {product.seller.email}
+                  </p>
+                )}
+                {typeof product.seller === 'object' && product.seller.phone && (
+                  <p className="text-gray-600 text-sm mt-1">
+                    <strong>Phone:</strong> {product.seller.phone}
+                  </p>
+                )}
+              </div>
+              <ReportButton
+                referenceType="product"
+                referenceId={product._id}
+                reportedUser={typeof product.seller === 'object' ? product.seller._id : undefined}
+                variant="link"
+              />
+            </div>
           </div>
 
           {!isProductSeller && (

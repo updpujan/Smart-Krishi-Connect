@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
+import ReportButton from '../../components/Report/ReportButton';
 
 const Marketplace: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -127,8 +128,15 @@ const Marketplace: React.FC = () => {
                       )}
                     </div>
                   )}
-                  <div className="text-sm text-gray-500 mt-2">
-                    <span>Seller: {typeof product.seller === 'object' ? product.seller.name : 'Unknown'}</span>
+                  <div className="flex justify-between items-center mt-2">
+                    <span className="text-sm text-gray-500">Seller: {typeof product.seller === 'object' ? product.seller.name : 'Unknown'}</span>
+                    <ReportButton
+                      referenceType="product"
+                      referenceId={product._id}
+                      reportedUser={typeof product.seller === 'object' ? product.seller._id : undefined}
+                      variant="icon"
+                      className="text-xs"
+                    />
                   </div>
                 </div>
               </Link>
