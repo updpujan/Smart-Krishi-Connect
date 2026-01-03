@@ -11,6 +11,7 @@ const AdminReportsPage: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [adminNotes, setAdminNotes] = useState('');
+  const [modalStatus, setModalStatus] = useState<'pending' | 'on_work' | 'solved' | 'rejected'>('pending');
 
   useEffect(() => {
     fetchReports();
@@ -46,6 +47,7 @@ const AdminReportsPage: React.FC = () => {
   const handleViewReport = (report: Report) => {
     setSelectedReport(report);
     setAdminNotes(report.adminNotes || '');
+    setModalStatus(report.status);
     setShowReportModal(true);
   };
 
@@ -53,8 +55,8 @@ const AdminReportsPage: React.FC = () => {
     return <div className="flex items-center justify-center h-full">Loading...</div>;
   }
 
-  const filteredReports = activeTab === 'all' 
-    ? reports 
+  const filteredReports = activeTab === 'all'
+    ? reports
     : reports.filter(r => r.status === activeTab);
 
   return (
@@ -69,51 +71,46 @@ const AdminReportsPage: React.FC = () => {
         <div className="flex gap-2 border-b border-gray-200">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'all'
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'all'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+              }`}
           >
             All ({reports.length})
           </button>
           <button
             onClick={() => setActiveTab('pending')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'pending'
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+              }`}
           >
             Pending ({reports.filter(r => r.status === 'pending').length})
           </button>
           <button
             onClick={() => setActiveTab('on_work')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'on_work'
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'on_work'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+              }`}
           >
             On Work ({reports.filter(r => r.status === 'on_work').length})
           </button>
           <button
             onClick={() => setActiveTab('solved')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'solved'
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'solved'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+              }`}
           >
             Solved ({reports.filter(r => r.status === 'solved').length})
           </button>
           <button
             onClick={() => setActiveTab('rejected')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'rejected'
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+              }`}
           >
             Rejected ({reports.filter(r => r.status === 'rejected').length})
           </button>
@@ -133,19 +130,17 @@ const AdminReportsPage: React.FC = () => {
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
                     <h4 className="text-[#2d5016] text-lg font-semibold">Report ID: {report.reportId}</h4>
-                    <span className={`px-3 py-1 rounded text-xs font-medium ${
-                      report.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                      report.status === 'on_work' ? 'bg-blue-100 text-blue-800' :
-                      report.status === 'solved' ? 'bg-green-100 text-green-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
+                    <span className={`px-3 py-1 rounded text-xs font-medium ${report.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                        report.status === 'on_work' ? 'bg-blue-100 text-blue-800' :
+                          report.status === 'solved' ? 'bg-green-100 text-green-800' :
+                            'bg-red-100 text-red-800'
+                      }`}>
                       {report.status.replace('_', ' ').toUpperCase()}
                     </span>
-                    <span className={`px-3 py-1 rounded text-xs font-medium ${
-                      report.reportType === 'user' ? 'bg-purple-100 text-purple-800' :
-                      report.reportType === 'system' ? 'bg-orange-100 text-orange-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
+                    <span className={`px-3 py-1 rounded text-xs font-medium ${report.reportType === 'user' ? 'bg-purple-100 text-purple-800' :
+                        report.reportType === 'system' ? 'bg-orange-100 text-orange-800' :
+                          'bg-gray-100 text-gray-800'
+                      }`}>
                       {report.reportType.toUpperCase()}
                     </span>
                   </div>
@@ -159,7 +154,7 @@ const AdminReportsPage: React.FC = () => {
                     <p className="text-gray-600 mb-1"><strong>Reference:</strong> {report.referenceType} {report.referenceId ? `(ID: ${report.referenceId})` : ''}</p>
                   )}
                   <p className="text-gray-600 mb-1"><strong>Submitted:</strong> {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'N/A'}</p>
-                  
+
                   {report.screenshots && report.screenshots.length > 0 && (
                     <div className="mt-4">
                       <strong className="block mb-2">Screenshots:</strong>
@@ -184,7 +179,7 @@ const AdminReportsPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-                
+
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={() => handleViewReport(report)}
@@ -257,30 +252,36 @@ const AdminReportsPage: React.FC = () => {
               />
             </div>
 
+            <div className="mb-6">
+              <label className="block mb-2 text-gray-700 font-medium">Status</label>
+              <select
+                value={modalStatus}
+                onChange={(e) => setModalStatus(e.target.value as 'pending' | 'on_work' | 'solved' | 'rejected')}
+                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016] bg-white"
+              >
+                <option value="pending">Pending</option>
+                <option value="on_work">On Work</option>
+                <option value="rejected">Rejected</option>
+                <option value="solved">Solved</option>
+              </select>
+            </div>
+
             <div className="flex gap-4">
               <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'pending')}
-                className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600"
+                onClick={() => {
+                  setShowReportModal(false);
+                  setSelectedReport(null);
+                  setAdminNotes('');
+                }}
+                className="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400"
               >
-                Mark as Pending
+                Cancel
               </button>
               <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'on_work')}
-                className="flex-1 bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+                onClick={() => handleUpdateReport(selectedReport._id, modalStatus)}
+                className="flex-1 bg-[#2d5016] text-white px-4 py-2 rounded hover:bg-[#1e3a0f]"
               >
-                Mark as On Work
-              </button>
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'solved')}
-                className="flex-1 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
-              >
-                Mark as Solved
-              </button>
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'rejected')}
-                className="flex-1 bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
-              >
-                Reject
+                Update Status
               </button>
             </div>
           </div>
