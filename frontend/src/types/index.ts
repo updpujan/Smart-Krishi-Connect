@@ -304,3 +304,22 @@ export interface FarmDashboardAnalytics {
   cropStatusDistribution: Array<{ _id: string; count: number }>;
 }
 
+export interface Report {
+  _id: string;
+  reportId: string;
+  reportedBy: User;
+  reportType: 'user' | 'system' | 'content';
+  issueType: string;
+  description: string;
+  screenshots: string[];
+  referenceType?: 'job' | 'product' | 'comment' | 'chat' | 'post' | 'user' | 'other';
+  referenceId?: string;
+  reportedUser?: User;
+  status: 'pending' | 'on_work' | 'solved' | 'rejected';
+  adminNotes?: string;
+  reviewedBy?: User;
+  reviewedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
