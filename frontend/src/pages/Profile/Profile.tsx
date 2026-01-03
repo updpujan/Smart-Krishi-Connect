@@ -22,6 +22,38 @@ const Profile: React.FC = () => {
     additionalInfo: {} as any,
   });
   const [documents, setDocuments] = useState<File[]>([]);
+  const [documentTypes, setDocumentTypes] = useState<string[]>([]);
+
+  // Available document types based on role
+  const getDocumentTypeOptions = (role: string) => {
+    const commonTypes = [
+      { value: 'idproof', label: 'ID Proof (Citizenship/License)' },
+      { value: 'other', label: 'Other (Specify below)' },
+    ];
+
+    if (role === 'farmer') {
+      return [
+        { value: 'landproof', label: 'Land Ownership Proof' },
+        { value: 'registration', label: 'Farm Registration' },
+        ...commonTypes,
+      ];
+    } else if (role === 'organization') {
+      return [
+        { value: 'businesslicense', label: 'Business License' },
+        { value: 'registration', label: 'Company Registration' },
+        { value: 'taxdocument', label: 'Tax Document' },
+        ...commonTypes,
+      ];
+    } else if (role === 'expert') {
+      return [
+        { value: 'certificate', label: 'Professional Certificate' },
+        { value: 'qualification', label: 'Educational Qualification' },
+        { value: 'experience', label: 'Experience Letter' },
+        ...commonTypes,
+      ];
+    }
+    return commonTypes;
+  };
 
   useEffect(() => {
     if (isAuthenticated && authUser) {
@@ -95,8 +127,24 @@ const Profile: React.FC = () => {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      setDocuments(Array.from(e.target.files));
+      const newFiles = Array.from(e.target.files);
+      setDocuments(prev => [...prev, ...newFiles]);
+      // Default document type for new files
+      setDocumentTypes(prev => [...prev, ...newFiles.map(() => 'idproof')]);
     }
+  };
+
+  const handleDocumentTypeChange = (index: number, type: string) => {
+    setDocumentTypes(prev => {
+      const updated = [...prev];
+      updated[index] = type;
+      return updated;
+    });
+  };
+
+  const removeDocument = (index: number) => {
+    setDocuments(prev => prev.filter((_, i) => i !== index));
+    setDocumentTypes(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleRoleSubmit = async (e: React.FormEvent) => {
@@ -105,6 +153,7 @@ const Profile: React.FC = () => {
       const formDataToSend = new FormData();
       formDataToSend.append('role', roleFormData.role);
       formDataToSend.append('additionalInfo', JSON.stringify(roleFormData.additionalInfo));
+      formDataToSend.append('documentTypes', JSON.stringify(documentTypes));
       documents.forEach((file) => {
         formDataToSend.append('documents', file);
       });
@@ -121,6 +170,7 @@ const Profile: React.FC = () => {
         setShowRoleForm(false);
         setRoleFormData({ role: '', additionalInfo: {} });
         setDocuments([]);
+        setDocumentTypes([]);
         fetchApplications();
         fetchUserData();
       }
@@ -207,12 +257,12 @@ const Profile: React.FC = () => {
         <div className="bg-white p-8 rounded-lg shadow-md mb-8">
           <h2 className="text-[#2d5016] mb-4 text-xl font-semibold">Apply for Additional Roles</h2>
           <p className="text-gray-600 mb-4 text-sm">{/**You can apply for multiple roles. After one role is approved, you can apply for another.**/}</p>
-          
+
           {(() => {
-            const availableRoles = ['farmer', 'organization', 'expert'].filter(
+            const availableRoles: ('farmer' | 'organization' | 'expert')[] = (['farmer', 'organization', 'expert'] as const).filter(
               role => !user?.roles.includes(role)
             );
-            
+
             if (availableRoles.length === 0) {
               return (
                 <div className="bg-blue-50 border border-blue-200 rounded p-4">
@@ -220,7 +270,7 @@ const Profile: React.FC = () => {
                 </div>
               );
             }
-            
+
             return (
               <>
                 {!showRoleForm ? (
@@ -233,105 +283,202 @@ const Profile: React.FC = () => {
                     </p>
                   </div>
                 ) : (
-            <form onSubmit={handleRoleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col">
-                <label className="mb-2 text-gray-700 font-medium">Select Role</label>
-                <select
-                  value={roleFormData.role}
-                  onChange={handleRoleChange}
-                  required
-                  className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                >
-                  <option value="">Select a role to apply for</option>
-                  {!user?.roles.includes('farmer') && (
-                    <option value="farmer">Farmer - Manage farms, create products, post jobs, request consultations</option>
-                  )}
-                  {!user?.roles.includes('organization') && (
-                    <option value="organization">Organization - Create products, post jobs</option>
-                  )}
-                  {!user?.roles.includes('expert') && (
-                    <option value="expert">Expert - Provide consultations to farmers</option>
-                  )}
-                </select>
-              </div>
+                  <form onSubmit={handleRoleSubmit} className="flex flex-col gap-4">
+                    <div className="flex flex-col">
+                      <label className="mb-2 text-gray-700 font-medium">Select Role</label>
+                      <select
+                        value={roleFormData.role}
+                        onChange={handleRoleChange}
+                        required
+                        className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                      >
+                        <option value="">Select a role to apply for</option>
+                        {!user?.roles.includes('farmer') && (
+                          <option value="farmer">Farmer - Manage farms, create products, post jobs, request consultations</option>
+                        )}
+                        {!user?.roles.includes('organization') && (
+                          <option value="organization">Organization - Create products, post jobs</option>
+                        )}
+                        {!user?.roles.includes('expert') && (
+                          <option value="expert">Expert - Provide consultations to farmers</option>
+                        )}
+                      </select>
+                    </div>
 
-              {roleFormData.role === 'farmer' && (
-                <>
-                  <div className="flex flex-col">
-                    <label className="mb-2 text-gray-700 font-medium">Farm Size</label>
-                    <input
-                      type="text"
-                      name="farmSize"
-                      onChange={handleAdditionalInfoChange}
-                      placeholder="e.g., 5 acres"
-                      className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                    />
-                  </div>
-                  <div className="flex flex-col">
-                    <label className="mb-2 text-gray-700 font-medium">Years of Experience</label>
-                    <input
-                      type="number"
-                      name="yearsOfExperience"
-                      onChange={handleAdditionalInfoChange}
-                      placeholder="e.g., 10"
-                      className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                    />
-                  </div>
-                </>
-              )}
+                    {roleFormData.role === 'farmer' && (
+                      <>
+                        <div className="flex flex-col">
+                          <label className="mb-2 text-gray-700 font-medium">Farm Size</label>
+                          <input
+                            type="text"
+                            name="farmSize"
+                            onChange={handleAdditionalInfoChange}
+                            placeholder="e.g., 5 acres"
+                            className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                          />
+                        </div>
+                        <div className="flex flex-col">
+                          <label className="mb-2 text-gray-700 font-medium">Years of Experience</label>
+                          <input
+                            type="number"
+                            name="yearsOfExperience"
+                            onChange={handleAdditionalInfoChange}
+                            placeholder="e.g., 10"
+                            className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                          />
+                        </div>
+                      </>
+                    )}
 
-              {roleFormData.role === 'organization' && (
-                <div className="flex flex-col">
-                  <label className="mb-2 text-gray-700 font-medium">Organization Name</label>
-                  <input
-                    type="text"
-                    name="organizationName"
-                    onChange={handleAdditionalInfoChange}
-                    required
-                    className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  />
-                </div>
-              )}
+                    {roleFormData.role === 'organization' && (
+                      <div className="flex flex-col">
+                        <label className="mb-2 text-gray-700 font-medium">Organization Name</label>
+                        <input
+                          type="text"
+                          name="organizationName"
+                          onChange={handleAdditionalInfoChange}
+                          required
+                          className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                        />
+                      </div>
+                    )}
 
-              {roleFormData.role === 'expert' && (
-                <div className="flex flex-col">
-                  <label className="mb-2 text-gray-700 font-medium">Expertise Areas (comma separated)</label>
-                  <input
-                    type="text"
-                    name="expertise"
-                    onChange={handleAdditionalInfoChange}
-                    placeholder="e.g., Crop Management, Soil Science"
-                    className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  />
-                </div>
-              )}
+                    {roleFormData.role === 'expert' && (
+                      <div className="flex flex-col">
+                        <label className="mb-2 text-gray-700 font-medium">Expertise Areas (comma separated)</label>
+                        <input
+                          type="text"
+                          name="expertise"
+                          onChange={handleAdditionalInfoChange}
+                          placeholder="e.g., Crop Management, Soil Science"
+                          className="px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                        />
+                      </div>
+                    )}
 
-              <div className="flex flex-col">
-                <label className="mb-2 text-gray-700 font-medium">Documents (PDF, DOC, DOCX, Images)</label>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                  onChange={handleFileChange}
-                  className="px-3 py-2 border border-gray-300 rounded"
-                />
-              </div>
+                    <div className="flex flex-col">
+                      <label className="mb-2 text-gray-700 font-medium">Supporting Documents</label>
+                      <p className="text-sm text-gray-500 mb-3">Upload documents to verify your role application (PDF, DOC, DOCX, Images)</p>
 
-              <div className="flex gap-4">
-                <button type="submit" className="bg-[#2d5016] text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-[#4a7c2a]">Submit Application</button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowRoleForm(false);
-                    setRoleFormData({ role: '', additionalInfo: {} });
-                    setDocuments([]);
-                  }}
-                  className="bg-gray-500 text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-gray-600"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+                      {/* Drag & Drop Area */}
+                      <div
+                        className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-[#2d5016] transition-colors cursor-pointer bg-gray-50"
+                        onClick={() => document.getElementById('doc-upload')?.click()}
+                      >
+                        <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <p className="mt-2 text-sm text-gray-600">Click to upload or drag and drop</p>
+                        <p className="text-xs text-gray-400">PDF, DOC, DOCX, JPG, PNG up to 10MB each</p>
+                        <input
+                          id="doc-upload"
+                          type="file"
+                          multiple
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                          onChange={handleFileChange}
+                          className="hidden"
+                        />
+                      </div>
+
+                      {/* Uploaded Files List */}
+                      {documents.length > 0 && (
+                        <div className="mt-4 space-y-3">
+                          {documents.map((file, index) => (
+                            <div key={index} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-lg">
+                              {/* File Icon */}
+                              <div className="flex-shrink-0 w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                                <svg className="w-5 h-5 text-[#2d5016]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                              </div>
+
+                              {/* File Name */}
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
+                                <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
+                              </div>
+
+                              {/* Document Type Selection */}
+                              <div className="flex flex-col gap-2">
+                                <select
+                                  value={(() => {
+                                    const currentType = documentTypes[index];
+                                    const options = getDocumentTypeOptions(roleFormData.role);
+                                    // If current type is in options, use it. Otherwise, if it's not empty, it's a custom type (so use 'other').
+                                    // If it's empty, use 'other' (to show input).
+                                    const isPredefined = options.some(opt => opt.value === currentType);
+                                    return isPredefined ? currentType : 'other';
+                                  })()}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value === 'other') {
+                                      // If user selects 'other', clear the type so they can type it
+                                      handleDocumentTypeChange(index, '');
+                                    } else {
+                                      handleDocumentTypeChange(index, value);
+                                    }
+                                  }}
+                                  className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                >
+                                  {getDocumentTypeOptions(roleFormData.role).map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                  ))}
+                                </select>
+
+                                {/* Custom Document Type Input */}
+                                {(() => {
+                                  const currentType = documentTypes[index];
+                                  const options = getDocumentTypeOptions(roleFormData.role);
+                                  const isPredefined = options.some(opt => opt.value === currentType);
+
+                                  if (!isPredefined || currentType === 'other') {
+                                    return (
+                                      <input
+                                        type="text"
+                                        placeholder="Specify document type"
+                                        value={currentType === 'other' ? '' : currentType}
+                                        onChange={(e) => handleDocumentTypeChange(index, e.target.value)}
+                                        className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                        autoFocus
+                                      />
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </div>
+
+                              {/* Remove Button */}
+                              <button
+                                type="button"
+                                onClick={() => removeDocument(index)}
+                                className="flex-shrink-0 p-1 text-red-500 hover:bg-red-50 rounded transition-colors border-none bg-transparent cursor-pointer"
+                              >
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex gap-4">
+                      <button type="submit" className="bg-[#2d5016] text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-[#4a7c2a]">Submit Application</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowRoleForm(false);
+                          setRoleFormData({ role: '', additionalInfo: {} });
+                          setDocuments([]);
+                          setDocumentTypes([]);
+                        }}
+                        className="bg-gray-500 text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-gray-600"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
                 )}
               </>
             );
@@ -348,11 +495,10 @@ const Profile: React.FC = () => {
                 <div key={app._id} className="p-4 border border-gray-300 rounded bg-gray-50">
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-medium text-[#2d5016]">{app.role}</span>
-                    <span className={`px-3 py-1 rounded text-xs font-medium ${
-                      app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    <span className={`px-3 py-1 rounded text-xs font-medium ${app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                       app.status === 'approved' ? 'bg-green-100 text-green-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>{app.status}</span>
+                        'bg-red-100 text-red-800'
+                      }`}>{app.status}</span>
                   </div>
                   {app.rejectionReason && (
                     <p className="text-red-800 text-sm mt-2">Reason: {app.rejectionReason}</p>

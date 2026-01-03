@@ -1,10 +1,17 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+// Document metadata interface
+export interface IDocumentMeta {
+  path: string;
+  documentType: string;
+  originalName: string;
+}
+
 export interface IRoleApplication extends Document {
   user: mongoose.Types.ObjectId;
   role: 'farmer' | 'organization' | 'expert';
   status: 'pending' | 'approved' | 'rejected';
-  documents: string[];
+  documents: IDocumentMeta[];
   additionalInfo?: {
     organizationName?: string;
     expertise?: string[];
@@ -16,6 +23,23 @@ export interface IRoleApplication extends Document {
   reviewedAt?: Date;
   rejectionReason?: string;
 }
+
+// Schema for document metadata
+const documentMetaSchema = new Schema<IDocumentMeta>({
+  path: {
+    type: String,
+    required: true,
+  },
+  documentType: {
+    type: String,
+    required: true,
+    default: 'document',
+  },
+  originalName: {
+    type: String,
+    required: true,
+  },
+}, { _id: false });
 
 const roleApplicationSchema = new Schema<IRoleApplication>({
   user: {
@@ -34,7 +58,7 @@ const roleApplicationSchema = new Schema<IRoleApplication>({
     default: 'pending',
   },
   documents: {
-    type: [String],
+    type: [documentMetaSchema],
     default: [],
   },
   additionalInfo: {
@@ -54,4 +78,3 @@ const roleApplicationSchema = new Schema<IRoleApplication>({
 const RoleApplication = mongoose.model<IRoleApplication>('RoleApplication', roleApplicationSchema);
 
 export default RoleApplication;
-

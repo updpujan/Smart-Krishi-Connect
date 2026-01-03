@@ -34,13 +34,18 @@ const CreateProduct: React.FC = () => {
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const filesArray = Array.from(e.target.files);
-      if (filesArray.length > 5) {
+      const newFiles = Array.from(e.target.files);
+      const totalFiles = images.length + newFiles.length;
+      if (totalFiles > 5) {
         setError('Maximum 5 images allowed');
         return;
       }
-      setImages(filesArray);
+      setImages(prev => [...prev, ...newFiles]);
     }
+  };
+
+  const removeImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -294,15 +299,51 @@ const CreateProduct: React.FC = () => {
 
         <div className="mb-6">
           <label className="block mb-2 text-gray-700 font-medium">Product Images (Max 5)</label>
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={handleImageChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-          />
+          <p className="text-sm text-gray-500 mb-3">Add high-quality images of your product</p>
+
+          {/* Drag & Drop Area */}
+          {images.length < 5 && (
+            <div
+              className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-[#2d5016] transition-colors cursor-pointer bg-gray-50"
+              onClick={() => document.getElementById('product-images')?.click()}
+            >
+              <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <p className="mt-2 text-sm text-gray-600">Click to upload product images</p>
+              <p className="text-xs text-gray-400">PNG, JPG, WEBP up to 10MB each ({5 - images.length} remaining)</p>
+              <input
+                id="product-images"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </div>
+          )}
+
+          {/* Image Previews */}
           {images.length > 0 && (
-            <p className="text-sm text-gray-600 mt-2">{images.length} image(s) selected</p>
+            <div className="mt-4 grid grid-cols-2 md:grid-cols-5 gap-4">
+              {images.map((image, index) => (
+                <div key={index} className="relative group">
+                  <img
+                    src={URL.createObjectURL(image)}
+                    alt={`Preview ${index + 1}`}
+                    className="w-full h-24 object-cover rounded-lg border border-gray-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-sm hover:bg-red-600 transition-colors border-none cursor-pointer shadow-md"
+                  >
+                    ×
+                  </button>
+                  <p className="text-xs text-gray-500 mt-1 truncate">{image.name}</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 

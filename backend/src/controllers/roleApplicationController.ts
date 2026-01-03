@@ -1,14 +1,15 @@
 import { Response } from 'express';
-import RoleApplication from '../models/RoleApplication.js';
+import RoleApplication, { IDocumentMeta } from '../models/RoleApplication.js';
 import User from '../models/User.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { getDocumentTypeDisplay } from '../config/upload.js';
 
 // @desc    Apply for role
 // @route   POST /api/role-applications
 // @access  Private
 export const applyForRole = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { role, additionalInfo } = req.body;
+    const { role, additionalInfo, documentTypes } = req.body;
     const files = req.files as Express.Multer.File[];
 
     if (!req.user) {
@@ -43,13 +44,32 @@ export const applyForRole = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const documentPaths = files ? files.map(file => file.path) : [];
+    // Parse document types if sent as JSON string
+    let parsedDocTypes: string[] = [];
+    if (documentTypes) {
+      try {
+        parsedDocTypes = typeof documentTypes === 'string'
+          ? JSON.parse(documentTypes)
+          : documentTypes;
+      } catch (e) {
+        parsedDocTypes = [];
+      }
+    }
+
+    // Create document metadata with types
+    const documents: IDocumentMeta[] = files
+      ? files.map((file, index) => ({
+        path: file.path,
+        documentType: parsedDocTypes[index] || 'document',
+        originalName: file.originalname,
+      }))
+      : [];
 
     const application = await RoleApplication.create({
       user: req.user._id,
       role,
       additionalInfo,
-      documents: documentPaths,
+      documents,
     });
 
     res.status(201).json({
@@ -75,9 +95,32 @@ export const getAllApplications = async (req: AuthRequest, res: Response): Promi
       .populate('reviewedBy', 'name email')
       .sort({ createdAt: -1 });
 
+    // Transform documents to include display names
+    const transformedApps = applications.map(app => {
+      const appObj = app.toObject();
+      if (appObj.documents && Array.isArray(appObj.documents)) {
+        appObj.documents = appObj.documents.map((doc: any) => {
+          // Handle both old format (string) and new format (object)
+          if (typeof doc === 'string') {
+            return {
+              path: doc,
+              documentType: 'document',
+              documentTypeDisplay: 'Document',
+              originalName: doc.split('/').pop() || doc,
+            };
+          }
+          return {
+            ...doc,
+            documentTypeDisplay: getDocumentTypeDisplay(doc.documentType || 'document'),
+          };
+        });
+      }
+      return appObj;
+    });
+
     res.json({
       success: true,
-      data: applications,
+      data: transformedApps,
     });
   } catch (error) {
     res.status(500).json({
@@ -171,4 +214,3 @@ export const reviewApplication = async (req: AuthRequest, res: Response): Promis
     });
   }
 };
-

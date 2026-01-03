@@ -2,25 +2,122 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 
-// Create uploads directory if it doesn't exist
-const uploadDir = process.env.UPLOAD_PATH || './uploads';
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+// Base uploads directory
+const baseUploadDir = process.env.UPLOAD_PATH || './uploads';
 
-// Configure storage
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+// Create folder structure
+const folderStructure = [
+  'roles/farmer',
+  'roles/organization',
+  'roles/expert',
+  'products',
+  'reports',
+  'chat'
+];
+
+// Ensure all directories exist
+folderStructure.forEach(folder => {
+  const fullPath = path.join(baseUploadDir, folder);
+  if (!fs.existsSync(fullPath)) {
+    fs.mkdirSync(fullPath, { recursive: true });
   }
 });
 
-// File filter for documents
-const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+// Helper to generate descriptive filename
+// Format: {docType}_{functionality}_{userId}_{timestamp}.{ext}
+const generateFileName = (
+  docType: string,
+  functionality: string,
+  userId: string,
+  originalName: string
+): string => {
+  const ext = path.extname(originalName).toLowerCase();
+  const timestamp = Date.now();
+  const sanitizedDocType = docType.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+  const sanitizedFunc = functionality.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+  const shortUserId = userId.slice(-12); // Last 12 chars of user ID
+  return `${sanitizedDocType}_${sanitizedFunc}_${shortUserId}_${timestamp}${ext}`;
+};
+
+// Storage for role application documents
+const roleStorage = multer.diskStorage({
+  destination: (req: any, file, cb) => {
+    const role = req.body?.role || 'general';
+    const validRoles = ['farmer', 'organization', 'expert'];
+    const rolePath = validRoles.includes(role) ? role : 'general';
+    const uploadPath = path.join(baseUploadDir, 'roles', rolePath);
+
+    // Ensure directory exists
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const docType = req.body?.documentTypes?.[file.fieldname] || 'document';
+    const role = req.body?.role || 'role';
+    const fileName = generateFileName(docType, role, userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+// Storage for product images
+const productStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'products');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const fileName = generateFileName('product', 'marketplace', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+// Storage for report screenshots
+const reportStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'reports');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const fileName = generateFileName('screenshot', 'report', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+// Storage for chat files
+const chatStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'chat');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    // Determine file type for naming
+    let fileType = 'file';
+    if (file.mimetype.startsWith('image/')) fileType = 'image';
+    else if (file.mimetype.startsWith('video/')) fileType = 'video';
+    else if (file.mimetype.includes('pdf')) fileType = 'pdf';
+
+    const fileName = generateFileName(fileType, 'chat', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+// File filter for documents (role applications)
+const documentFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedTypes = /jpeg|jpg|png|pdf|doc|docx/;
   const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
   const mimetype = allowedTypes.test(file.mimetype);
@@ -32,32 +129,90 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   }
 };
 
+// File filter for product images
+const imageFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedTypes = /jpeg|jpg|png|webp|gif/;
+  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+  const mimetype = file.mimetype.startsWith('image/');
+
+  if (mimetype && extname) {
+    return cb(null, true);
+  } else {
+    cb(new Error('Only image files are allowed'));
+  }
+};
+
 // File filter for chat (images, videos, files)
 const chatFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedTypes = /jpeg|jpg|png|gif|webp|mp4|mov|avi|pdf|doc|docx|txt|zip|rar/;
   const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
   const mimetype = allowedTypes.test(file.mimetype);
 
-  if (mimetype && extname) {
+  if (mimetype || extname) {
     return cb(null, true);
   } else {
     cb(new Error('File type not allowed. Allowed: images, videos, documents'));
   }
 };
 
-export const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB
-  },
-  fileFilter: fileFilter
+// Export upload handlers for each functionality
+export const roleUpload = multer({
+  storage: roleStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: documentFileFilter
+});
+
+export const productUpload = multer({
+  storage: productStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: imageFileFilter
+});
+
+export const reportUpload = multer({
+  storage: reportStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: documentFileFilter
 });
 
 export const chatUpload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB for chat files
-  },
+  storage: chatStorage,
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for chat files
   fileFilter: chatFileFilter
 });
 
+// Legacy export for backward compatibility
+export const upload = roleUpload;
+
+// Helper function to extract document info from filename
+export const parseFileName = (filename: string): { docType: string; functionality: string; userId: string; timestamp: string } | null => {
+  const parts = filename.split('_');
+  if (parts.length >= 4) {
+    const [docType, functionality, userId, timestampWithExt] = parts;
+    const timestamp = timestampWithExt.split('.')[0];
+    return { docType, functionality, userId, timestamp };
+  }
+  return null;
+};
+
+// Helper to get display name for document type
+export const getDocumentTypeDisplay = (docType: string): string => {
+  const displayNames: { [key: string]: string } = {
+    'license': 'License',
+    'certificate': 'Certificate',
+    'idproof': 'ID Proof',
+    'registration': 'Registration Document',
+    'experience': 'Experience Letter',
+    'qualification': 'Qualification Document',
+    'landproof': 'Land Ownership Proof',
+    'businesslicense': 'Business License',
+    'taxdocument': 'Tax Document',
+    'document': 'Document',
+    'screenshot': 'Screenshot',
+    'product': 'Product Image',
+    'image': 'Image',
+    'video': 'Video',
+    'file': 'File',
+    'pdf': 'PDF Document'
+  };
+  return displayNames[docType.toLowerCase()] || docType.charAt(0).toUpperCase() + docType.slice(1);
+};

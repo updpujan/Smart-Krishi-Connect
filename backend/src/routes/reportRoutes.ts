@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   createReport,
   getAllReports,
@@ -7,15 +7,14 @@ import {
   getMyReports,
 } from '../controllers/reportController.js';
 import { protect } from '../middleware/auth.js';
-import { upload } from '../config/upload.js';
+import { reportUpload } from '../config/upload.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
-router.post('/', protect, upload.array('screenshots', 5), createReport);
+router.post('/', protect, reportUpload.array('screenshots', 5), createReport);
 router.get('/my-reports', protect, getMyReports);
 router.get('/', protect, getAllReports);
 router.get('/:id', protect, getReport);
 router.put('/:id', protect, updateReport);
 
 export default router;
-

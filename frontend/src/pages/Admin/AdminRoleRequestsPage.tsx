@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import { RoleApplication } from '../../types';
 
 const AdminRoleRequestsPage: React.FC = () => {
-  const navigate = useNavigate();
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [showDocumentModal, setShowDocumentModal] = useState(false);
+  const [selectedDocument, setSelectedDocument] = useState<{ path: string; type: string } | null>(null);
 
   useEffect(() => {
     fetchApplications();
@@ -26,8 +26,9 @@ const AdminRoleRequestsPage: React.FC = () => {
     }
   };
 
-  const handleViewDocument = (documentPath: string) => {
-    navigate(`/admin/document/${encodeURIComponent(documentPath)}`);
+  const handleViewDocument = (documentPath: string, documentType: string = 'Document') => {
+    setSelectedDocument({ path: documentPath, type: documentType });
+    setShowDocumentModal(true);
   };
 
   const formatAdditionalInfo = (additionalInfo: any): { label: string; value: string | number }[] => {
@@ -60,7 +61,7 @@ const AdminRoleRequestsPage: React.FC = () => {
       const value = parsedInfo[key];
       if (value !== null && value !== undefined) {
         const label = fieldLabels[key] || key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1').trim();
-        
+
         let displayValue: string | number;
         if (Array.isArray(value)) {
           displayValue = value.length > 0 ? value.join(', ') : '(empty)';
@@ -92,7 +93,7 @@ const AdminRoleRequestsPage: React.FC = () => {
         } else {
           displayValue = value;
         }
-        
+
         formatted.push({ label, value: displayValue });
       }
     });
@@ -115,8 +116,8 @@ const AdminRoleRequestsPage: React.FC = () => {
     return <div className="flex items-center justify-center h-full">Loading...</div>;
   }
 
-  const filteredApps = activeTab === 'all' 
-    ? applications 
+  const filteredApps = activeTab === 'all'
+    ? applications
     : applications.filter(app => app.status === activeTab);
 
   return (
@@ -131,41 +132,37 @@ const AdminRoleRequestsPage: React.FC = () => {
         <div className="flex gap-2 border-b border-gray-200">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'all'
-                ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'all'
+              ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             All ({applications.length})
           </button>
           <button
             onClick={() => setActiveTab('pending')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'pending'
-                ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
+              ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             Pending ({applications.filter(app => app.status === 'pending').length})
           </button>
           <button
             onClick={() => setActiveTab('approved')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'approved'
-                ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'approved'
+              ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             Approved ({applications.filter(app => app.status === 'approved').length})
           </button>
           <button
             onClick={() => setActiveTab('rejected')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'rejected'
-                ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
+              ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             Rejected ({applications.filter(app => app.status === 'rejected').length})
           </button>
@@ -185,11 +182,10 @@ const AdminRoleRequestsPage: React.FC = () => {
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
                     <h4 className="text-[#2d5016] text-lg font-semibold">{app.user.name}</h4>
-                    <span className={`px-3 py-1 rounded text-xs font-medium ${
-                      app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    <span className={`px-3 py-1 rounded text-xs font-medium ${app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                       app.status === 'approved' ? 'bg-green-100 text-green-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
+                        'bg-red-100 text-red-800'
+                      }`}>
                       {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
                     </span>
                   </div>
@@ -197,7 +193,7 @@ const AdminRoleRequestsPage: React.FC = () => {
                   {app.user.phone && <p className="text-gray-600 mb-1">Phone: {app.user.phone}</p>}
                   <p className="text-gray-600 mb-1">Role: <strong className="capitalize">{app.role}</strong></p>
                   <p className="text-gray-600 mb-1">Applied: {app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}</p>
-                  
+
                   {app.status !== 'pending' && (
                     <div className="mt-3 p-3 bg-gray-50 rounded">
                       <p className="text-sm text-gray-600">
@@ -263,20 +259,31 @@ const AdminRoleRequestsPage: React.FC = () => {
                     <div className="mt-4">
                       <strong className="block mb-2">Documents:</strong>
                       <div className="flex flex-wrap gap-2">
-                        {app.documents.map((doc, index) => (
-                          <button
-                            key={index}
-                            onClick={() => handleViewDocument(doc)}
-                            className="text-[#2d5016] no-underline px-3 py-1 bg-green-100 rounded text-sm hover:bg-green-200 border-none cursor-pointer transition-colors"
-                          >
-                            View Document {index + 1}
-                          </button>
-                        ))}
+                        {app.documents.map((doc, index) => {
+                          // Handle both new format (object) and legacy format (string)
+                          const isObject = typeof doc === 'object' && doc !== null;
+                          const docPath = isObject ? (doc as any).path : doc;
+                          const docType = isObject ? ((doc as any).documentTypeDisplay || (doc as any).documentType || 'Document') : 'Document';
+
+                          return (
+                            <button
+                              key={index}
+                              onClick={() => handleViewDocument(docPath, docType)}
+                              className="flex items-center gap-2 text-[#2d5016] no-underline px-3 py-2 bg-green-100 rounded text-sm hover:bg-green-200 border-none cursor-pointer transition-colors"
+                            >
+                              <span className="font-medium">{docType}</span>
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                              </svg>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
                 </div>
-                
+
                 {app.status === 'pending' && (
                   <div className="flex flex-col gap-2 md:flex-row">
                     <button
@@ -301,6 +308,110 @@ const AdminRoleRequestsPage: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Document Viewer Modal */}
+      {showDocumentModal && selectedDocument && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+            {/* Modal Header */}
+            <div className="flex justify-between items-center p-4 border-b border-gray-200">
+              <h3 className="text-lg font-semibold text-[#2d5016]">
+                {selectedDocument.type}
+              </h3>
+              <div className="flex items-center gap-3">
+                <a
+                  href={`http://localhost:5000/${selectedDocument.path}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-[#2d5016] hover:underline text-sm font-medium"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                  Open in New Tab
+                </a>
+                <button
+                  onClick={() => {
+                    setShowDocumentModal(false);
+                    setSelectedDocument(null);
+                  }}
+                  className="text-gray-500 hover:text-gray-700 text-2xl font-light border-none bg-transparent cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            {/* Document Content */}
+            <div className="flex-1 overflow-auto p-4 bg-gray-100">
+              {(() => {
+                const documentUrl = `http://localhost:5000/${selectedDocument.path}`;
+                const isPdf = selectedDocument.path.toLowerCase().endsWith('.pdf');
+                const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(selectedDocument.path);
+                const isDoc = /\.(doc|docx)$/i.test(selectedDocument.path);
+
+                if (isPdf) {
+                  return (
+                    <iframe
+                      src={documentUrl}
+                      className="w-full h-[70vh] rounded border border-gray-300"
+                      title="PDF Document Viewer"
+                    />
+                  );
+                } else if (isImage) {
+                  return (
+                    <div className="flex justify-center items-center">
+                      <img
+                        src={documentUrl}
+                        alt={selectedDocument.type}
+                        className="max-w-full max-h-[70vh] object-contain rounded shadow-lg"
+                      />
+                    </div>
+                  );
+                } else if (isDoc) {
+                  return (
+                    <div className="text-center py-12">
+                      <svg className="w-16 h-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <p className="text-gray-600 mb-4">Word documents cannot be previewed in the browser.</p>
+                      <a
+                        href={documentUrl}
+                        download
+                        className="inline-flex items-center gap-2 bg-[#2d5016] text-white px-4 py-2 rounded hover:bg-[#1e3a0f] transition-colors no-underline"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Download Document
+                      </a>
+                    </div>
+                  );
+                } else {
+                  return (
+                    <div className="text-center py-12">
+                      <p className="text-gray-600 mb-4">Preview not available for this file type.</p>
+                      <a
+                        href={documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#2d5016] hover:underline font-medium"
+                      >
+                        Download / Open File
+                      </a>
+                    </div>
+                  );
+                }
+              })()}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-gray-200 text-sm text-gray-500">
+              File: {selectedDocument.path.split('/').pop()}
+            </div>
+          </div>
         </div>
       )}
     </div>

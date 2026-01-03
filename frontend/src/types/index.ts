@@ -77,12 +77,20 @@ export interface Job {
   deadline?: string;
 }
 
+// Document metadata for role applications
+export interface DocumentMeta {
+  path: string;
+  documentType: string;
+  documentTypeDisplay?: string;
+  originalName: string;
+}
+
 export interface RoleApplication {
   _id: string;
   user: User;
   role: 'farmer' | 'organization' | 'expert';
   status: 'pending' | 'approved' | 'rejected';
-  documents: string[];
+  documents: DocumentMeta[] | string[]; // Support both new and legacy format
   additionalInfo?: {
     organizationName?: string;
     expertise?: string[];

@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getPackageRatings,
   createRating,
@@ -6,7 +6,7 @@ import {
 } from '../controllers/ratingController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.get('/package/:packageId', getPackageRatings);
 router.post('/', protect, createRating);
