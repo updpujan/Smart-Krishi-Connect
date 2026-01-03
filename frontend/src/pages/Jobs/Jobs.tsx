@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { Job } from '../../types';
+import ReportButton from '../../components/Report/ReportButton';
 
 const Jobs: React.FC = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -130,7 +131,15 @@ const Jobs: React.FC = () => {
                 </div>
               )}
               <div className="flex justify-between items-center pt-4 border-t border-gray-200 flex-col sm:flex-row gap-4">
-                <span className="text-gray-500 text-sm">Posted by: {typeof job.postedBy === 'object' ? job.postedBy.name : 'Unknown'}</span>
+                <div className="flex items-center gap-4">
+                  <span className="text-gray-500 text-sm">Posted by: {typeof job.postedBy === 'object' ? job.postedBy.name : 'Unknown'}</span>
+                  <ReportButton
+                    referenceType="job"
+                    referenceId={job._id}
+                    reportedUser={typeof job.postedBy === 'object' ? job.postedBy._id : undefined}
+                    variant="link"
+                  />
+                </div>
                 <div className="flex gap-4 items-center">
                   <Link to={`/jobs/${job._id}`} className="bg-[#2d5016] text-white px-4 py-2 rounded no-underline transition-colors hover:bg-[#4a7c2a]">View Details</Link>
                   {isAuthenticated && job.status === 'open' && !job.applicants.includes(user?._id || '') && (

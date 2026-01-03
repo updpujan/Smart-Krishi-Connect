@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { JobApplication, Job } from '../../types';
 import Message from '../../components/Message';
+import ReportButton from '../../components/Report/ReportButton';
 
 const JobApplications: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -118,10 +119,20 @@ const JobApplications: React.FC = () => {
           {applications.map((app) => (
             <div key={app._id} className="bg-white p-6 rounded-lg shadow-md">
               <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="text-[#2d5016] text-xl font-semibold">
-                    {typeof app.applicant === 'object' ? app.applicant.name : 'Unknown'}
-                  </h3>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[#2d5016] text-xl font-semibold">
+                      {typeof app.applicant === 'object' ? app.applicant.name : 'Unknown'}
+                    </h3>
+                    {typeof app.applicant === 'object' && (
+                      <ReportButton
+                        referenceType="other"
+                        referenceId={app._id}
+                        reportedUser={app.applicant._id}
+                        variant="icon"
+                      />
+                    )}
+                  </div>
                   {typeof app.applicant === 'object' && app.applicant.email && (
                     <p className="text-gray-600">{app.applicant.email}</p>
                   )}

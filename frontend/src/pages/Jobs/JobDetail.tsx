@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Job, JobApplication } from '../../types';
 import Message from '../../components/Message';
+import ReportButton from '../../components/Report/ReportButton';
 
 const JobDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -146,10 +147,18 @@ const JobDetail: React.FC = () => {
         )}
 
         <div className="pt-4 border-t border-gray-200">
-          <p className="text-gray-600">
-            <strong>Posted by:</strong> {typeof job.postedBy === 'object' ? job.postedBy.name : 'Unknown'}
-            {typeof job.postedBy === 'object' && job.postedBy.organizationName && ` (${job.postedBy.organizationName})`}
-          </p>
+          <div className="flex justify-between items-center">
+            <p className="text-gray-600">
+              <strong>Posted by:</strong> {typeof job.postedBy === 'object' ? job.postedBy.name : 'Unknown'}
+              {typeof job.postedBy === 'object' && job.postedBy.organizationName && ` (${job.postedBy.organizationName})`}
+            </p>
+            <ReportButton
+              referenceType="job"
+              referenceId={job._id}
+              reportedUser={typeof job.postedBy === 'object' ? job.postedBy._id : undefined}
+              variant="link"
+            />
+          </div>
         </div>
       </div>
 
