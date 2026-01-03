@@ -20,6 +20,7 @@ import ratingRoutes from './routes/ratingRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import expertRoutes from './routes/expertRoutes.js';
 import farmRoutes from './routes/farmRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
 
 // Load env vars
 dotenv.config();
@@ -55,6 +56,7 @@ app.use('/api/ratings', ratingRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/expert', expertRoutes);
 app.use('/api/farm', farmRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
