@@ -3,6 +3,7 @@ import { io, Socket } from 'socket.io-client';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ChatMessage, Subscription } from '../../types';
+import ReportButton from '../Report/ReportButton';
 
 interface ChatProps {
   subscription: Subscription;
@@ -208,8 +209,17 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
         {messages.map((message) => (
           <div
             key={message._id}
-            className={`flex ${isMyMessage(message) ? 'justify-end' : 'justify-start'}`}
+            className={`flex items-start gap-2 ${isMyMessage(message) ? 'justify-end' : 'justify-start'}`}
           >
+            {!isMyMessage(message) && (
+              <ReportButton
+                referenceType="chat"
+                referenceId={message._id}
+                reportedUser={typeof message.sender === 'object' ? message.sender._id : message.sender}
+                variant="icon"
+                className="mt-1"
+              />
+            )}
             <div
               className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
                 isMyMessage(message)
@@ -249,6 +259,15 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
                 {formatTime(message.createdAt)}
               </p>
             </div>
+            {isMyMessage(message) && (
+              <ReportButton
+                referenceType="chat"
+                referenceId={message._id}
+                reportedUser={typeof message.receiver === 'object' ? message.receiver._id : message.receiver}
+                variant="icon"
+                className="mt-1"
+              />
+            )}
           </div>
         ))}
         {typingUser && (
