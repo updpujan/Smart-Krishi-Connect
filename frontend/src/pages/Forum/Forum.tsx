@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ForumPost } from '../../types';
+import ReportButton from '../../components/Report/ReportButton';
 
 const Forum: React.FC = () => {
   const [posts, setPosts] = useState<ForumPost[]>([]);
@@ -230,17 +231,25 @@ const Forum: React.FC = () => {
                     <p className="text-sm text-gray-500">{formatDate(post.createdAt)}</p>
                   </div>
                 </div>
-                {isAuthenticated && user && (
-                  (typeof post.author === 'object' && post.author._id === user._id) || 
-                  (typeof post.author === 'string' && post.author === user._id) ? (
-                    <button
-                      onClick={() => handleDeletePost(post._id)}
-                      className="text-red-500 hover:text-red-700 text-sm"
-                    >
-                      Delete
-                    </button>
-                  ) : null
-                )}
+                <div className="flex items-center gap-2">
+                  <ReportButton
+                    referenceType="post"
+                    referenceId={post._id}
+                    reportedUser={typeof post.author === 'object' ? post.author._id : post.author}
+                    variant="icon"
+                  />
+                  {isAuthenticated && user && (
+                    (typeof post.author === 'object' && post.author._id === user._id) || 
+                    (typeof post.author === 'string' && post.author === user._id) ? (
+                      <button
+                        onClick={() => handleDeletePost(post._id)}
+                        className="text-red-500 hover:text-red-700 text-sm"
+                      >
+                        Delete
+                      </button>
+                    ) : null
+                  )}
+                </div>
               </div>
 
               <p className="text-gray-700 mb-4 whitespace-pre-wrap">{post.content}</p>
@@ -318,17 +327,26 @@ const Forum: React.FC = () => {
                             {formatDate(comment.createdAt)}
                           </span>
                         </div>
-                        {isAuthenticated && user && (
-                          (typeof comment.user === 'object' && comment.user._id === user._id) ||
-                          (typeof comment.user === 'string' && comment.user === user._id) ? (
-                            <button
-                              onClick={() => handleDeleteComment(post._id, comment._id)}
-                              className="text-red-500 hover:text-red-700 text-xs"
-                            >
-                              Delete
-                            </button>
-                          ) : null
-                        )}
+                        <div className="flex items-center gap-2">
+                          <ReportButton
+                            referenceType="comment"
+                            referenceId={comment._id}
+                            reportedUser={typeof comment.user === 'object' ? comment.user._id : comment.user}
+                            variant="icon"
+                            className="text-xs"
+                          />
+                          {isAuthenticated && user && (
+                            (typeof comment.user === 'object' && comment.user._id === user._id) ||
+                            (typeof comment.user === 'string' && comment.user === user._id) ? (
+                              <button
+                                onClick={() => handleDeleteComment(post._id, comment._id)}
+                                className="text-red-500 hover:text-red-700 text-xs"
+                              >
+                                Delete
+                              </button>
+                            ) : null
+                          )}
+                        </div>
                       </div>
                       <p className="text-sm text-gray-700">{comment.text}</p>
                     </div>
