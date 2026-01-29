@@ -21,6 +21,9 @@ import chatRoutes from './routes/chatRoutes.js';
 import expertRoutes from './routes/expertRoutes.js';
 import farmRoutes from './routes/farmRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import cartRoutes from './routes/cartRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
+import vendorRoutes from './routes/vendorRoutes.js';
 
 // Load env vars
 dotenv.config();
@@ -46,6 +49,9 @@ app.use('/uploads', express.static(path.resolve(uploadDir)));
 app.use('/api/auth', authRoutes);
 app.use('/api/role-applications', roleApplicationRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/vendor', vendorRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/consultations', consultationRoutes);
 app.use('/api/admin', adminRoutes);
