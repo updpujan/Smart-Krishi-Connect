@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { JobApplication, Job } from '../../types';
@@ -10,6 +10,8 @@ const JobApplications: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isPortalView = location.pathname.startsWith('/job-portal');
   const [job, setJob] = useState<Job | null>(null);
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +103,7 @@ const JobApplications: React.FC = () => {
       )}
 
       <div className="mb-6">
-        <Link to={`/jobs/${id}`} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Job</Link>
+        <Link to={isPortalView ? `/job-portal/job/${id}` : `/jobs/${id}`} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Job</Link>
       </div>
 
       <div className="mb-8">
@@ -140,11 +142,10 @@ const JobApplications: React.FC = () => {
                     <p className="text-gray-600">{app.applicant.phone}</p>
                   )}
                 </div>
-                <span className={`px-3 py-1 rounded text-sm font-medium ${
-                  app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                  app.status === 'approved' ? 'bg-green-100 text-green-800' :
-                  'bg-red-100 text-red-800'
-                }`}>{app.status}</span>
+                <span className={`px-3 py-1 rounded text-sm font-medium ${app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    app.status === 'approved' ? 'bg-green-100 text-green-800' :
+                      'bg-red-100 text-red-800'
+                  }`}>{app.status}</span>
               </div>
 
               <div className="mb-4">
@@ -217,7 +218,7 @@ const JobApplications: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <h2 className="text-[#2d5016] mb-6 text-2xl font-bold">Review Application</h2>
-            
+
             <form onSubmit={handleReview}>
               <div className="mb-4">
                 <label className="block mb-2 text-gray-700 font-medium">Status *</label>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Job, JobApplication } from '../../types';
@@ -10,6 +10,8 @@ const JobDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isPortalView = location.pathname.startsWith('/job-portal');
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [showApplyForm, setShowApplyForm] = useState(false);
@@ -91,17 +93,16 @@ const JobDetail: React.FC = () => {
       )}
 
       <div className="mb-6">
-        <Link to="/jobs" className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Jobs</Link>
+        <Link to={isPortalView ? '/job-portal/jobs' : '/jobs'} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Jobs</Link>
       </div>
 
       <div className="bg-white p-8 rounded-lg shadow-md mb-6">
         <div className="flex justify-between items-start mb-4">
           <h1 className="text-[#2d5016] text-3xl font-bold">{job.title}</h1>
-          <span className={`px-3 py-1 rounded text-sm font-medium ${
-            job.status === 'open' ? 'bg-green-100 text-green-800' :
-            job.status === 'closed' ? 'bg-red-100 text-red-800' :
-            'bg-blue-100 text-blue-800'
-          }`}>{job.status}</span>
+          <span className={`px-3 py-1 rounded text-sm font-medium ${job.status === 'open' ? 'bg-green-100 text-green-800' :
+              job.status === 'closed' ? 'bg-red-100 text-red-800' :
+                'bg-blue-100 text-blue-800'
+            }`}>{job.status}</span>
         </div>
 
         <div className="mb-6">
@@ -167,7 +168,7 @@ const JobDetail: React.FC = () => {
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-[#2d5016] text-2xl font-bold">Applications</h2>
             <Link
-              to={`/jobs/${id}/applications`}
+              to={isPortalView ? `/job-portal/job/${id}/applications` : `/jobs/${id}/applications`}
               className="bg-[#2d5016] text-white px-4 py-2 rounded no-underline transition-colors hover:bg-[#4a7c2a]"
             >
               View Applications ({job.applicants.length})
@@ -185,7 +186,7 @@ const JobDetail: React.FC = () => {
           ) : showApplyForm ? (
             <form onSubmit={handleApply}>
               <h2 className="text-[#2d5016] mb-4 text-xl font-bold">Apply for this Job</h2>
-              
+
               <div className="mb-4">
                 <label className="block mb-2 text-gray-700 font-medium">Your Experience *</label>
                 <textarea
