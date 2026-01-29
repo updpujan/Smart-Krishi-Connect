@@ -20,7 +20,11 @@ export interface IProduct extends Document {
     pricePerDay?: number;
     availability?: boolean;
   };
+  priceB2B?: number;
+  minQuantityB2B?: number;
   isAvailable: boolean;
+  averageRating: number;
+  numReviews: number;
 }
 
 const productSchema = new Schema<IProduct>({
@@ -72,9 +76,19 @@ const productSchema = new Schema<IProduct>({
     pricePerDay: Number,
     availability: Boolean,
   },
+  priceB2B: Number,
+  minQuantityB2B: Number,
   isAvailable: {
     type: Boolean,
     default: true,
+  },
+  averageRating: {
+    type: Number,
+    default: 0,
+  },
+  numReviews: {
+    type: Number,
+    default: 0,
   },
 }, {
   timestamps: true,

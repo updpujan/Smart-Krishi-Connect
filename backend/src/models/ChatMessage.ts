@@ -1,7 +1,8 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IChatMessage extends Document {
-  subscription: mongoose.Types.ObjectId;
+  subscription?: mongoose.Types.ObjectId;
+  conversation?: mongoose.Types.ObjectId;
   sender: mongoose.Types.ObjectId;
   receiver: mongoose.Types.ObjectId;
   message: string;
@@ -20,7 +21,10 @@ const chatMessageSchema = new Schema<IChatMessage>({
   subscription: {
     type: Schema.Types.ObjectId,
     ref: 'Subscription',
-    required: true,
+  },
+  conversation: {
+    type: Schema.Types.ObjectId,
+    ref: 'Conversation',
   },
   sender: {
     type: Schema.Types.ObjectId,
