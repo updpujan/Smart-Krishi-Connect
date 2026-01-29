@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SocketProvider } from './context/SocketContext';
 import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 
@@ -13,6 +14,11 @@ import AdminRegister from './pages/Auth/AdminRegister';
 import Marketplace from './pages/Marketplace/Marketplace';
 import CreateProduct from './pages/Marketplace/CreateProduct';
 import ProductDetail from './pages/Marketplace/ProductDetail';
+import ProductGroup from './pages/Marketplace/ProductGroup';
+import CartPage from './pages/Marketplace/CartPage';
+import CheckoutPage from './pages/Marketplace/CheckoutPage';
+import OrderHistoryPage from './pages/Buyer/OrderHistoryPage';
+import SellerOrdersPage from './pages/Seller/SellerOrdersPage';
 import Consultant from './pages/Consultant/Consultant';
 import Jobs from './pages/Jobs/Jobs';
 import CreateJob from './pages/Jobs/CreateJob';
@@ -31,6 +37,24 @@ import CreatePackage from './pages/Consultant/CreatePackage';
 import PackageDetail from './pages/Consultant/PackageDetail';
 import ExpertDashboard from './pages/Consultant/ExpertDashboard';
 import Forum from './pages/Forum/Forum';
+import VendorLayout from './components/Layout/VendorLayout';
+import VendorDashboard from './pages/Vendor/VendorDashboard';
+import VendorProducts from './pages/Vendor/VendorProducts';
+import VendorMarket from './pages/Vendor/VendorMarket';
+import VendorOrders from './pages/Vendor/VendorOrders';
+import VendorMessages from './pages/Vendor/VendorMessages';
+import VendorProductGroup from './pages/Vendor/VendorProductGroup';
+import VendorProductDetail from './pages/Vendor/VendorProductDetail';
+import ExpertLayout from './components/Layout/ExpertLayout';
+import ExpertPackages from './pages/Expert/ExpertPackages';
+import ExpertMyPackages from './pages/Expert/ExpertMyPackages';
+import ExpertMessages from './pages/Expert/ExpertMessages';
+import ExpertPackageDetail from './pages/Expert/ExpertPackageDetail';
+import ConsultantDashboard from './pages/Expert/ConsultantDashboard';
+import JobLayout from './components/Layout/JobLayout';
+import JobDashboard from './pages/Jobs/JobDashboard';
+import JobPortal from './pages/Jobs/JobPortal';
+import MyJobs from './pages/Jobs/MyJobs';
 
 const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -80,6 +104,8 @@ const AppContent: React.FC = () => {
         <Route path="document/:documentPath" element={<DocumentViewer />} />
       </Route>
 
+
+
       {/* Regular routes with navbar/footer */}
       <Route
         path="/*"
@@ -102,7 +128,40 @@ const AppContent: React.FC = () => {
                     </PrivateRoute>
                   }
                 />
+                <Route path="/marketplace/group/:productName" element={<ProductGroup />} />
                 <Route path="/marketplace/:id" element={<ProductDetail />} />
+                <Route
+                  path="/cart"
+                  element={
+                    <PrivateRoute>
+                      <CartPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/checkout"
+                  element={
+                    <PrivateRoute>
+                      <CheckoutPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/orders/history"
+                  element={
+                    <PrivateRoute>
+                      <OrderHistoryPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/seller/orders"
+                  element={
+                    <PrivateRoute>
+                      <SellerOrdersPage />
+                    </PrivateRoute>
+                  }
+                />
                 <Route path="/consultant" element={<Consultant />} />
                 <Route
                   path="/consultant/create-package"
@@ -164,6 +223,69 @@ const AppContent: React.FC = () => {
                     </PrivateRoute>
                   }
                 />
+
+                <Route
+                  path="/messages"
+                  element={
+                    <PrivateRoute>
+                      <VendorMessages />
+                    </PrivateRoute>
+                  }
+                />
+
+                {/* Vendor Routes */}
+                <Route
+                  path="/vendor/*"
+                  element={
+                    <PrivateRoute>
+                      <VendorLayout />
+                    </PrivateRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<VendorDashboard />} />
+                  <Route path="products" element={<VendorProducts />} />
+                  <Route path="products/create" element={<CreateProduct />} />
+                  <Route path="market" element={<VendorMarket />} />
+                  <Route path="market/group/:productName" element={<VendorProductGroup />} />
+                  <Route path="market/product/:id" element={<VendorProductDetail />} />
+                  <Route path="orders" element={<VendorOrders />} />
+                  <Route path="messages" element={<VendorMessages />} />
+                </Route>
+
+                {/* Job Portal Routes */}
+                <Route
+                  path="/job-portal/*"
+                  element={
+                    <PrivateRoute>
+                      <JobLayout />
+                    </PrivateRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<JobDashboard />} />
+                  <Route path="jobs" element={<JobPortal />} />
+                  <Route path="my-jobs" element={<MyJobs />} />
+                  <Route path="job/:id" element={<JobDetail />} />
+                  <Route path="job/:id/applications" element={<JobApplications />} />
+                </Route>
+
+                {/* Expert Routes */}
+                <Route
+                  path="/expert/*"
+                  element={
+                    <PrivateRoute>
+                      <ExpertLayout />
+                    </PrivateRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<ConsultantDashboard />} />
+                  <Route path="packages" element={<ExpertPackages />} />
+                  <Route path="my-packages" element={<ExpertMyPackages />} />
+                  <Route path="messages" element={<ExpertMessages />} />
+                  <Route path="package/:id" element={<ExpertPackageDetail />} />
+                </Route>
               </Routes>
             </main>
             <Footer />
@@ -178,7 +300,9 @@ const App: React.FC = () => {
   return (
     <Router>
       <AuthProvider>
-        <AppContent />
+        <SocketProvider>
+          <AppContent />
+        </SocketProvider>
       </AuthProvider>
     </Router>
   );
