@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 const getMockWeatherData = () => {
   const conditions = ['Sunny', 'Cloudy', 'Partly Cloudy', 'Rainy', 'Windy'];
   const randomCondition = conditions[Math.floor(Math.random() * conditions.length)];
-  
+
   return {
     temperature: Math.floor(Math.random() * 15) + 20, // 20-35°C
     humidity: Math.floor(Math.random() * 30) + 50, // 50-80%
@@ -40,7 +40,6 @@ const Home: React.FC = () => {
 
   return (
     <div className="min-h-[calc(100vh-200px)]">
-      {/* Weather Section */}
       <section className="bg-gradient-to-r from-blue-500 to-blue-600 text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
@@ -51,7 +50,7 @@ const Home: React.FC = () => {
                 <p className="text-lg opacity-90">{weather.condition}</p>
               </div>
             </div>
-            
+
             <div className="flex gap-8 items-center">
               <div className="text-center">
                 <div className="text-4xl font-bold">{weather.temperature}°C</div>
@@ -105,19 +104,19 @@ const Home: React.FC = () => {
               <h3 className="text-[#2d5016] mb-4 text-xl font-semibold">Marketplace</h3>
               <p className="text-gray-600 leading-relaxed">Buy and sell agricultural products, equipment, and machinery. B2B, B2C, and rental options available.</p>
             </Link>
-            
+
             <Link to="/consultant" className="bg-white p-8 rounded-lg shadow-md transition-transform hover:-translate-y-1 hover:shadow-lg no-underline text-inherit">
               <div className="text-4xl mb-4">👨‍🌾</div>
               <h3 className="text-[#2d5016] mb-4 text-xl font-semibold">Expert Consultation</h3>
               <p className="text-gray-600 leading-relaxed">Connect with agricultural experts for advice and guidance on farming practices.</p>
             </Link>
-            
+
             <Link to="/jobs" className="bg-white p-8 rounded-lg shadow-md transition-transform hover:-translate-y-1 hover:shadow-lg no-underline text-inherit">
               <div className="text-4xl mb-4">💼</div>
               <h3 className="text-[#2d5016] mb-4 text-xl font-semibold">Job Portal</h3>
               <p className="text-gray-600 leading-relaxed">Find job opportunities in agriculture or post jobs for your farm or organization.</p>
             </Link>
-            
+
             <Link to="/farm-dashboard" className="bg-white p-8 rounded-lg shadow-md transition-transform hover:-translate-y-1 hover:shadow-lg no-underline text-inherit">
               <div className="text-4xl mb-4">📊</div>
               <h3 className="text-[#2d5016] mb-4 text-xl font-semibold">Farm Dashboard</h3>
@@ -127,7 +126,7 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Stats Section */}
+      {/* Stats Section 
       <section className="py-16 px-8">
         <div className="max-w-7xl mx-auto">
           <h2 className="text-center mb-12 text-[#2d5016] text-4xl font-bold">Platform Statistics</h2>
@@ -151,6 +150,7 @@ const Home: React.FC = () => {
           </div>
         </div>
       </section>
+      */}
     </div>
   );
 };
