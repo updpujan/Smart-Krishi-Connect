@@ -110,3 +110,84 @@ export const getExpertPackages = async (req: AuthRequest, res: Response): Promis
   }
 };
 
+// @desc    Get expert dashboard stats
+// @route   GET /api/expert/stats
+// @access  Private (Expert)
+export const getExpertStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    if (!req.user.roles.includes('expert')) {
+      res.status(403).json({
+        success: false,
+        message: 'Only experts can view their stats',
+      });
+      return;
+    }
+
+    // Get all packages (including inactive for count)
+    const allPackages = await ExpertPackage.find({ expert: req.user._id });
+    const totalPackages = allPackages.length;
+    const activePackages = allPackages.filter((pkg) => pkg.isActive).length;
+
+    // Calculate average rating
+    let totalRating = 0;
+    let ratingsCount = 0;
+    allPackages.forEach((pkg) => {
+      if (pkg.averageRating && pkg.totalRatings) {
+        totalRating += pkg.averageRating * pkg.totalRatings;
+        ratingsCount += pkg.totalRatings;
+      }
+    });
+    const averageRating = ratingsCount > 0 ? totalRating / ratingsCount : 0;
+
+    // Get all subscriptions
+    const allSubscriptions = await Subscription.find({
+      expert: req.user._id,
+      paymentStatus: 'completed',
+    })
+      .populate('user', 'name email organizationName')
+      .populate('package', 'title price')
+      .sort({ createdAt: -1 });
+
+    const totalSubscribers = allSubscriptions.length;
+    const now = new Date();
+    const activeSubscribers = allSubscriptions.filter(
+      (sub) => sub.isActive && new Date(sub.endDate) > now
+    ).length;
+
+    // Calculate total earnings from package prices
+    const totalEarnings = allSubscriptions.reduce((sum, sub: any) => {
+      const packageData = sub.package;
+      const price = typeof packageData === 'object' && packageData?.price ? packageData.price : 0;
+      return sum + price;
+    }, 0);
+
+    // Recent subscriptions (last 10)
+    const recentSubscriptions = allSubscriptions.slice(0, 10);
+
+    res.json({
+      success: true,
+      data: {
+        totalEarnings,
+        totalPackages,
+        activePackages,
+        totalSubscribers,
+        activeSubscribers,
+        averageRating,
+        recentSubscriptions,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
