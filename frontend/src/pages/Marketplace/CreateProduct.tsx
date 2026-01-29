@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import Message from '../../components/Message';
@@ -7,6 +7,9 @@ import Message from '../../components/Message';
 const CreateProduct: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isVendorPortal = location.pathname.startsWith('/vendor');
+  const backPath = isVendorPortal ? '/vendor/products' : '/marketplace';
   const [showMessage, setShowMessage] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -23,6 +26,8 @@ const CreateProduct: React.FC = () => {
     district: '',
     pricePerHour: '',
     pricePerDay: '',
+    priceB2B: '',
+    minQuantityB2B: '',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -78,6 +83,11 @@ const CreateProduct: React.FC = () => {
         if (formData.pricePerDay) productData.rentalInfo.pricePerDay = parseFloat(formData.pricePerDay);
       }
 
+      if (formData.type === 'B2B') {
+        if (formData.priceB2B) productData.priceB2B = parseFloat(formData.priceB2B);
+        if (formData.minQuantityB2B) productData.minQuantityB2B = parseInt(formData.minQuantityB2B);
+      }
+
       const formDataToSend = new FormData();
       Object.keys(productData).forEach(key => {
         if (key === 'location' || key === 'rentalInfo') {
@@ -101,7 +111,7 @@ const CreateProduct: React.FC = () => {
         setMessage('Product created successfully!');
         setShowMessage(true);
         setTimeout(() => {
-          navigate('/marketplace');
+          navigate(backPath);
         }, 2000);
       }
     } catch (err: any) {
@@ -128,7 +138,7 @@ const CreateProduct: React.FC = () => {
           type="success"
           onClose={() => {
             setShowMessage(false);
-            navigate('/marketplace');
+            navigate(backPath);
           }}
         />
       )}
@@ -248,6 +258,44 @@ const CreateProduct: React.FC = () => {
           </div>
         )}
 
+        {formData.type === 'B2B' && (
+          <div className="mb-6 p-4 bg-blue-50 rounded border border-blue-200">
+            <h3 className="text-gray-700 mb-4 font-medium">B2B Pricing Information</h3>
+            <p className="text-sm text-gray-500 mb-4">Set wholesale pricing for business buyers. The regular price above will be shown to consumers.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">B2B Price (Rs.) *</label>
+                <input
+                  type="number"
+                  name="priceB2B"
+                  value={formData.priceB2B}
+                  onChange={handleChange}
+                  min="0"
+                  step="0.01"
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="Wholesale price per unit"
+                />
+                <p className="text-xs text-gray-400 mt-1">Lower price for bulk/business orders</p>
+              </div>
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Minimum Order Quantity *</label>
+                <input
+                  type="number"
+                  name="minQuantityB2B"
+                  value={formData.minQuantityB2B}
+                  onChange={handleChange}
+                  min="1"
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., 50"
+                />
+                <p className="text-xs text-gray-400 mt-1">Minimum quantity for B2B pricing</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div>
             <label className="block mb-2 text-gray-700 font-medium">Quantity</label>
@@ -355,7 +403,7 @@ const CreateProduct: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/marketplace')}
+            onClick={() => navigate(backPath)}
             className="bg-gray-500 text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-gray-600"
           >
             Cancel
