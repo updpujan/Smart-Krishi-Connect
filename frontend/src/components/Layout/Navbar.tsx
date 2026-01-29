@@ -21,12 +21,17 @@ const Navbar: React.FC = () => {
           {isAuthenticated ? (
             <>
               <Link to="/" className="text-white no-underline hover:opacity-80 transition-opacity">Home</Link>
-              <Link to="/marketplace" className="text-white no-underline hover:opacity-80 transition-opacity">Marketplace</Link>
-              <Link to="/consultant" className="text-white no-underline hover:opacity-80 transition-opacity">Consultant</Link>
-              {user?.roles.includes('farmer') && (
-                <Link to="/farm-dashboard" className="text-white no-underline hover:opacity-80 transition-opacity">Farm Dashboard</Link>
+              {(!user?.roles.includes('farmer') && !user?.roles.includes('organization')) && (
+                <Link to="/marketplace" className="text-white no-underline hover:opacity-80 transition-opacity">Marketplace</Link>
               )}
-              <Link to="/jobs" className="text-white no-underline hover:opacity-80 transition-opacity">Job Portal</Link>
+              <Link to={user?.roles.includes('expert') ? '/expert' : '/consultant'} className="text-white no-underline hover:opacity-80 transition-opacity">Consultant</Link>
+              {(user?.roles.includes('farmer') || user?.roles.includes('organization')) && (
+                <Link to="/vendor/dashboard" className="text-white no-underline hover:opacity-80 transition-opacity">Vendor Dashboard</Link>
+              )}
+              {(!user?.roles.includes('farmer') && !user?.roles.includes('organization')) && (
+                <Link to="/messages" className="text-white no-underline hover:opacity-80 transition-opacity">Messages</Link>
+              )}
+              <Link to={(user?.roles.includes('farmer') || user?.roles.includes('organization')) ? '/job-portal' : '/jobs'} className="text-white no-underline hover:opacity-80 transition-opacity">Job Portal</Link>
               <Link to="/forum" className="text-white no-underline hover:opacity-80 transition-opacity">Forum</Link>
               <Link to="/profile" className="text-white no-underline hover:opacity-80 transition-opacity">Profile</Link>
               <button onClick={handleLogout} className="bg-[#4a7c2a] text-white border-none px-4 py-2 rounded cursor-pointer transition-colors hover:bg-[#5a8c3a]">Logout</button>
