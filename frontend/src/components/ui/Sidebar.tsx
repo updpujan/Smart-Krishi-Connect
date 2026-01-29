@@ -43,9 +43,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ children, className = '' }) =>
 
   return (
     <aside
-      className={`bg-[#1a1a1a] text-white transition-all duration-300 flex flex-col h-full ${
-        open ? 'w-64' : 'w-16'
-      } ${className}`}
+      className={`bg-white border-r border-gray-200 text-gray-800 transition-all duration-300 flex flex-col h-full ${open ? 'w-64' : 'w-16'
+        } ${className}`}
     >
       {children}
     </aside>
@@ -53,7 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children, className = '' }) =>
 };
 
 export const SidebarHeader: React.FC<{ children: ReactNode }> = ({ children }) => {
-  return <div className="p-4 border-b border-gray-700">{children}</div>;
+  return <div className="p-4 border-b border-gray-200">{children}</div>;
 };
 
 export const SidebarContent: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -61,12 +60,12 @@ export const SidebarContent: React.FC<{ children: ReactNode }> = ({ children }) 
 };
 
 export const SidebarFooter: React.FC<{ children: ReactNode }> = ({ children }) => {
-  return <div className="p-4 border-t border-gray-700">{children}</div>;
+  return <div className="p-4 border-t border-gray-200">{children}</div>;
 };
 
 export const SidebarGroup: React.FC<{ children: ReactNode; label?: string }> = ({ children, label }) => {
   const { open } = useSidebar();
-  
+
   return (
     <div className="px-2 py-2">
       {label && open && (
@@ -93,11 +92,10 @@ export const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({ children, acti
   return (
     <div
       onClick={onClick}
-      className={`px-3 py-2 rounded-lg cursor-pointer transition-colors ${
-        active
-          ? 'bg-[#2d5016] text-white'
-          : 'text-gray-300 hover:bg-gray-800 hover:text-white'
-      }`}
+      className={`px-3 py-2 rounded-lg cursor-pointer transition-colors ${active
+        ? 'bg-[#2d5016] text-white'
+        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+        }`}
     >
       {children}
     </div>
@@ -131,7 +129,7 @@ export const SidebarTrigger: React.FC = () => {
   return (
     <button
       onClick={toggle}
-      className="p-2 rounded-lg hover:bg-gray-800 transition-colors"
+      className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
       aria-label="Toggle sidebar"
     >
       <svg
