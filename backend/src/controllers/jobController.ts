@@ -10,6 +10,7 @@ export const getJobs = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, search, status } = req.query;
     const query: any = {};
+    const now = new Date();
 
     if (category) query.category = category;
     if (status) query.status = status;
@@ -18,6 +19,19 @@ export const getJobs = async (req: Request, res: Response): Promise<void> => {
         { title: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
       ];
+    }
+
+    // For open status, also filter out expired jobs (deadline passed)
+    if (status === 'open' || !status) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { deadline: { $exists: false } },
+          { deadline: null },
+          { deadline: { $gt: now } }
+        ]
+      });
+      if (!status) query.status = 'open';
     }
 
     const jobs = await Job.find(query)
@@ -82,8 +96,8 @@ export const createJob = async (req: AuthRequest, res: Response): Promise<void> 
     const { title, description, category, location, salary, requirements, deadline } = req.body;
 
     // Check if user has required role
-    const postedByType = req.user.roles.includes('farmer') ? 'farmer' : 
-                        req.user.roles.includes('organization') ? 'organization' : null;
+    const postedByType = req.user.roles.includes('farmer') ? 'farmer' :
+      req.user.roles.includes('organization') ? 'organization' : null;
 
     if (!postedByType) {
       res.status(403).json({
@@ -291,7 +305,7 @@ export const reviewJobApplication = async (req: AuthRequest, res: Response): Pro
     application.status = status;
     application.reviewedBy = req.user._id;
     application.reviewedAt = new Date();
-    
+
     if (visitDate) application.visitDate = new Date(visitDate);
     if (appointmentDate) application.appointmentDate = new Date(appointmentDate);
     if (notes) application.notes = notes;
@@ -438,3 +452,103 @@ export const getMyJobApplications = async (req: AuthRequest, res: Response): Pro
   }
 };
 
+// @desc    Get jobs posted by current user
+// @route   GET /api/jobs/my-jobs
+// @access  Private
+export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const jobs = await Job.find({ postedBy: req.user._id })
+      .populate('applicants', 'name email')
+      .sort({ createdAt: -1 });
+
+    // Add application count and expired status for each job
+    const jobsWithDetails = await Promise.all(
+      jobs.map(async (job) => {
+        const applicationCount = await JobApplication.countDocuments({ job: job._id });
+        const isExpired = job.deadline && new Date(job.deadline) < new Date();
+        return {
+          ...job.toObject(),
+          applicationCount,
+          isExpired,
+        };
+      })
+    );
+
+    res.json({
+      success: true,
+      data: jobsWithDetails,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Get job stats for dashboard
+// @route   GET /api/jobs/stats
+// @access  Private
+export const getJobStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const now = new Date();
+
+    // Get all jobs by user
+    const allJobs = await Job.find({ postedBy: req.user._id });
+    const totalJobs = allJobs.length;
+
+    // Count by status
+    const openJobs = allJobs.filter(j => j.status === 'open' && (!j.deadline || new Date(j.deadline) > now)).length;
+    const closedJobs = allJobs.filter(j => j.status === 'closed').length;
+    const filledJobs = allJobs.filter(j => j.status === 'filled').length;
+    const expiredJobs = allJobs.filter(j => j.deadline && new Date(j.deadline) < now && j.status === 'open').length;
+
+    // Get all applications for user's jobs
+    const jobIds = allJobs.map(j => j._id);
+    const allApplications = await JobApplication.find({ job: { $in: jobIds } })
+      .populate('applicant', 'name email organizationName')
+      .populate('job', 'title')
+      .sort({ createdAt: -1 });
+
+    const totalApplications = allApplications.length;
+    const pendingApplications = allApplications.filter(a => a.status === 'pending').length;
+
+    // Recent applications (last 10)
+    const recentApplications = allApplications.slice(0, 10);
+
+    res.json({
+      success: true,
+      data: {
+        totalJobs,
+        openJobs,
+        closedJobs,
+        filledJobs,
+        expiredJobs,
+        totalApplications,
+        pendingApplications,
+        recentApplications,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
