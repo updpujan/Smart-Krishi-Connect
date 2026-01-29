@@ -54,13 +54,19 @@ export const getPackage = async (req: Request, res: Response): Promise<void> => 
 
 // @desc    Get expert's packages
 // @route   GET /api/packages/expert/:expertId
-// @access  Public
-export const getExpertPackages = async (req: Request, res: Response): Promise<void> => {
+// @access  Public (returns all packages if requester is the expert, otherwise only active)
+export const getExpertPackages = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const packages = await ExpertPackage.find({ 
-      expert: req.params.expertId,
-      isActive: true 
-    })
+    const expertId = req.params.expertId;
+    const isOwner = req.user && req.user._id.toString() === expertId;
+
+    // If the requester is the expert themselves, return ALL packages (including disabled)
+    // Otherwise, only return active packages
+    const filter = isOwner
+      ? { expert: expertId }
+      : { expert: expertId, isActive: true };
+
+    const packages = await ExpertPackage.find(filter)
       .populate('expert', 'name email avatar organizationName expertise')
       .sort({ createdAt: -1 });
 
@@ -99,11 +105,11 @@ export const createPackage = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     // Check if expert already has 5 packages (max limit)
-    const packageCount = await ExpertPackage.countDocuments({ 
+    const packageCount = await ExpertPackage.countDocuments({
       expert: req.user._id,
-      isActive: true 
+      isActive: true
     });
-    
+
     if (packageCount >= 5) {
       res.status(400).json({
         success: false,
