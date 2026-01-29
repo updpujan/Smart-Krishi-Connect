@@ -6,7 +6,11 @@ import { ExpertPackage, Subscription, PackageRating } from '../../types';
 import Chat from '../../components/Chat/Chat';
 import ReportButton from '../../components/Report/ReportButton';
 
-const PackageDetail: React.FC = () => {
+interface PackageDetailProps {
+  isExpertView?: boolean;
+}
+
+const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
@@ -262,33 +266,30 @@ const PackageDetail: React.FC = () => {
         <div className="flex border-b border-gray-200">
           <button
             onClick={() => setActiveTab('details')}
-            className={`px-6 py-3 font-medium ${
-              activeTab === 'details'
-                ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-6 py-3 font-medium ${activeTab === 'details'
+              ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             Details
           </button>
           {hasActiveSubscription && (
             <button
               onClick={() => setActiveTab('chat')}
-              className={`px-6 py-3 font-medium ${
-                activeTab === 'chat'
-                  ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
-                  : 'text-gray-600 hover:text-[#2d5016]'
-              }`}
+              className={`px-6 py-3 font-medium ${activeTab === 'chat'
+                ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
+                : 'text-gray-600 hover:text-[#2d5016]'
+                }`}
             >
               Chat
             </button>
           )}
           <button
             onClick={() => setActiveTab('reviews')}
-            className={`px-6 py-3 font-medium ${
-              activeTab === 'reviews'
-                ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
-                : 'text-gray-600 hover:text-[#2d5016]'
-            }`}
+            className={`px-6 py-3 font-medium ${activeTab === 'reviews'
+              ? 'text-[#2d5016] border-b-2 border-[#2d5016]'
+              : 'text-gray-600 hover:text-[#2d5016]'
+              }`}
           >
             Reviews ({ratings.length})
           </button>
@@ -334,9 +335,8 @@ const PackageDetail: React.FC = () => {
                           key={star}
                           type="button"
                           onClick={() => setRating(star)}
-                          className={`text-2xl ${
-                            star <= rating ? 'text-yellow-500' : 'text-gray-300'
-                          } hover:text-yellow-500`}
+                          className={`text-2xl ${star <= rating ? 'text-yellow-500' : 'text-gray-300'
+                            } hover:text-yellow-500`}
                         >
                           ★
                         </button>
