@@ -7,12 +7,12 @@ import {
   updatePackage,
   deletePackage,
 } from '../controllers/packageController.js';
-import { protect } from '../middleware/auth.js';
+import { protect, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
 router.get('/', getPackages);
-router.get('/expert/:expertId', getExpertPackages);
+router.get('/expert/:expertId', optionalAuth, getExpertPackages);
 router.get('/:id', getPackage);
 router.post('/', protect, createPackage);
 router.put('/:id', protect, updatePackage);
