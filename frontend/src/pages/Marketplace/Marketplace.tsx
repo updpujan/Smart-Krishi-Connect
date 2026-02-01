@@ -66,7 +66,7 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
       <div className="mb-8">
         <div className="flex justify-between items-center mb-4 flex-col sm:flex-row gap-4">
           <h1 className="text-[#2d5016] text-3xl font-bold">Marketplace</h1>
-          {canCreateProduct && (
+          {canCreateProduct && !isVendorView && (
             <Link
               to="/marketplace/create"
               className="bg-[#2d5016] text-white px-6 py-3 rounded no-underline transition-colors hover:bg-[#4a7c2a] whitespace-nowrap"
