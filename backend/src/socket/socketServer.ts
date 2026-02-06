@@ -226,10 +226,21 @@ export const initializeSocket = (httpServer: HTTPServer) => {
           return;
         }
 
+        // Determine receiver (the other participant who is not the sender)
+        const receiverId = conversation.participants.find(
+          (p: any) => p.toString() !== socket.userId
+        );
+
+        if (!receiverId) {
+          socket.emit('error', { message: 'Recipient not found in conversation' });
+          return;
+        }
+
         // Save message to database
         const chatMessage = await ChatMessage.create({
           conversation: conversationId,
           sender: socket.userId,
+          receiver: receiverId,
           message,
           messageType: 'text',
           isRead: false,
@@ -246,13 +257,17 @@ export const initializeSocket = (httpServer: HTTPServer) => {
         const populatedMessage = await ChatMessage.findById(chatMessage._id)
           .populate('sender', 'name email avatar organizationName');
 
-        // Emit to all users in the conversation room
-        io.to(`conversation_${conversationId}`).emit('new_conversation_message', populatedMessage);
+        // Emit to all users in the conversation room (excluding sender to avoid duplicates)
+        socket.to(`conversation_${conversationId}`).emit('new_conversation_message', populatedMessage);
+
+        // Also emit to sender separately as confirmation (ensures sender sees their message)
+        socket.emit('conversation_message_sent', populatedMessage);
       } catch (error) {
         console.error('Error sending conversation message:', error);
         socket.emit('error', { message: 'Failed to send message' });
       }
     });
+
 
     // Typing indicator for conversations
     socket.on('conversation_typing', (data: { conversationId: string; isTyping: boolean }) => {
