@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Product } from '../../types';
@@ -26,6 +26,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
   const [reviewSuccess, setReviewSuccess] = useState('');
   const [quantity, setQuantity] = useState(1);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     fetchProduct();
@@ -115,14 +116,21 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       const sellerId = typeof product?.seller === 'object' ? product.seller._id : product?.seller;
       const response = await api.post('/chat/conversation', { recipientId: sellerId });
       if (response.data.success) {
-        // Navigate to messages page
-        navigate('/messages');
+        // Navigate to the correct messages page based on current route
+        const messagesPath = location.pathname.startsWith('/vendor') ? '/vendor/messages' : '/messages';
+        navigate(messagesPath, {
+          state: {
+            conversationId: response.data.data._id,
+            conversation: response.data.data
+          }
+        });
       }
     } catch (err) {
       console.error('Failed to start chat', err);
       setError('Failed to start chat');
     }
   };
+
 
   const handleBuy = async () => {
     if (!isAuthenticated) {

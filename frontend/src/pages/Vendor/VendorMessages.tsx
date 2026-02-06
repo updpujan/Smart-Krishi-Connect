@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -40,6 +41,25 @@ const VendorMessages: React.FC = () => {
     const { socket, isConnected } = useSocket();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const location = useLocation();
+
+    // Auto-select conversation if passed from navigation (e.g., from product page)
+    useEffect(() => {
+        const state = location.state as { conversationId?: string; conversation?: Conversation } | null;
+        if (state?.conversation) {
+            setActiveConversation(state.conversation);
+            // Add to conversations list if not already present
+            setConversations(prev => {
+                const exists = prev.some(c => c._id === state.conversation!._id);
+                if (!exists) {
+                    return [state.conversation!, ...prev];
+                }
+                return prev;
+            });
+            // Clear the navigation state to avoid re-selecting on refresh
+            window.history.replaceState({}, document.title);
+        }
+    }, [location.state]);
 
     useEffect(() => {
         fetchConversations();
@@ -52,8 +72,24 @@ const VendorMessages: React.FC = () => {
         // Join conversation room
         socket.emit('join_conversation', activeConversation._id);
 
-        // Listen for new messages
+        // Listen for new messages (from other users)
         const handleNewMessage = (msg: ChatMsg) => {
+            setMessages(prev => {
+                // Avoid duplicates
+                if (prev.some(m => m._id === msg._id)) return prev;
+                return [...prev, msg];
+            });
+
+            // Update conversation list
+            setConversations(prev => prev.map(conv =>
+                conv._id === activeConversation._id
+                    ? { ...conv, lastMessage: msg.message, updatedAt: new Date().toISOString() }
+                    : conv
+            ).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
+        };
+
+        // Listen for sent message confirmation (for sender to see their own message)
+        const handleMessageSent = (msg: ChatMsg) => {
             setMessages(prev => {
                 // Avoid duplicates
                 if (prev.some(m => m._id === msg._id)) return prev;
@@ -76,16 +112,19 @@ const VendorMessages: React.FC = () => {
         };
 
         socket.on('new_conversation_message', handleNewMessage);
+        socket.on('conversation_message_sent', handleMessageSent);
         socket.on('conversation_user_typing', handleTyping);
 
         // Cleanup: leave room on conversation change
         return () => {
             socket.emit('leave_conversation', activeConversation._id);
             socket.off('new_conversation_message', handleNewMessage);
+            socket.off('conversation_message_sent', handleMessageSent);
             socket.off('conversation_user_typing', handleTyping);
             setOtherUserTyping(false);
         };
     }, [socket, activeConversation, user?._id]);
+
 
     useEffect(() => {
         if (activeConversation) {
