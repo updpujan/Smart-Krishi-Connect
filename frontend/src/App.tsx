@@ -30,6 +30,7 @@ import AdminLayout from './components/Admin/AdminLayout';
 import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
 import AdminReportsPage from './pages/Admin/AdminReportsPage';
 import AdminRoleRequestsPage from './pages/Admin/AdminRoleRequestsPage';
+import AdminProductRequestsPage from './pages/Admin/AdminProductRequestsPage';
 import AdminSystemPage from './pages/Admin/AdminSystemPage';
 import DocumentViewer from './pages/Admin/DocumentViewer';
 import ConsultationRequest from './pages/Consultant/ConsultationRequest';
@@ -100,6 +101,7 @@ const AppContent: React.FC = () => {
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="role-requests" element={<AdminRoleRequestsPage />} />
+        <Route path="product-requests" element={<AdminProductRequestsPage />} />
         <Route path="system" element={<AdminSystemPage />} />
         <Route path="document/:documentPath" element={<DocumentViewer />} />
       </Route>
