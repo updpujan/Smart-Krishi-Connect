@@ -9,7 +9,7 @@ import { AuthRequest } from '../middleware/auth.js';
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    const query: any = { isAvailable: true };
+    const query: any = { isAvailable: true, status: 'verified' };
 
     if (category) query.category = category;
     if (type) query.type = type;
@@ -343,6 +343,7 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
         $match: {
           name: { $regex: query, $options: 'i' },
           isAvailable: true,
+          status: 'verified',
         },
       },
       {
@@ -370,7 +371,7 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
 export const getGroupedProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    const matchStage: any = { isAvailable: true };
+    const matchStage: any = { isAvailable: true, status: 'verified' };
 
     if (category) matchStage.category = category;
     if (type) matchStage.type = type;
@@ -424,6 +425,7 @@ export const getProductsByName = async (req: Request, res: Response): Promise<vo
     const products = await Product.find({
       name: { $regex: `^${name}$`, $options: 'i' },
       isAvailable: true,
+      status: 'verified',
     })
       .populate('seller', 'name email phone organizationName')
       .sort({ createdAt: -1 });
@@ -432,6 +434,84 @@ export const getProductsByName = async (req: Request, res: Response): Promise<vo
       success: true,
       data: products,
       productName: name,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get all products for admin review
+// @route   GET /api/products/admin/pending
+// @access  Private (Admin)
+export const getPendingProducts = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user || req.user.role !== 'admin') {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    const { status } = req.query;
+    const query: any = {};
+
+    if (status && ['pending', 'verified', 'rejected'].includes(status as string)) {
+      query.status = status;
+    }
+
+    const products = await Product.find(query)
+      .populate('seller', 'name email phone organizationName')
+      .populate('reviewedBy', 'name email')
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, data: products });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Verify (approve/reject) a product
+// @route   PUT /api/products/admin/:id/review
+// @access  Private (Admin)
+export const verifyProduct = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user || req.user.role !== 'admin') {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    const { status, rejectionReason } = req.body;
+
+    if (!status || !['verified', 'rejected'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Valid status (verified/rejected) is required' });
+      return;
+    }
+
+    const product = await Product.findById(req.params.id);
+
+    if (!product) {
+      res.status(404).json({ success: false, message: 'Product not found' });
+      return;
+    }
+
+    product.status = status;
+    product.reviewedBy = req.user._id;
+    product.reviewedAt = new Date();
+
+    if (status === 'rejected' && rejectionReason) {
+      product.rejectionReason = rejectionReason;
+    } else {
+      product.rejectionReason = undefined;
+    }
+
+    await product.save();
+
+    const updatedProduct = await Product.findById(req.params.id)
+      .populate('seller', 'name email phone organizationName')
+      .populate('reviewedBy', 'name email');
+
+    res.json({
+      success: true,
+      message: `Product ${status === 'verified' ? 'approved' : 'rejected'} successfully`,
+      data: updatedProduct,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });

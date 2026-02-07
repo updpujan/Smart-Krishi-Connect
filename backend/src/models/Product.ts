@@ -25,6 +25,10 @@ export interface IProduct extends Document {
   isAvailable: boolean;
   averageRating: number;
   numReviews: number;
+  status: 'pending' | 'verified' | 'rejected';
+  rejectionReason?: string;
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
 }
 
 const productSchema = new Schema<IProduct>({
@@ -89,6 +93,21 @@ const productSchema = new Schema<IProduct>({
   numReviews: {
     type: Number,
     default: 0,
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'verified', 'rejected'],
+    default: 'pending',
+  },
+  rejectionReason: {
+    type: String,
+  },
+  reviewedBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  reviewedAt: {
+    type: Date,
   },
 }, {
   timestamps: true,

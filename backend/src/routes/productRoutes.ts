@@ -11,6 +11,8 @@ import {
   getProductNameSuggestions,
   getGroupedProducts,
   getProductsByName,
+  getPendingProducts,
+  verifyProduct,
 } from '../controllers/productController.js';
 import { protect } from '../middleware/auth.js';
 import { productUpload } from '../config/upload.js';
@@ -21,6 +23,10 @@ const router: Router = express.Router();
 router.get('/suggestions', getProductNameSuggestions);
 router.get('/grouped', getGroupedProducts);
 router.get('/by-name/:name', getProductsByName);
+
+// Admin routes for product verification
+router.get('/admin/pending', protect, getPendingProducts);
+router.put('/admin/:id/review', protect, verifyProduct);
 
 router.get('/', getProducts);
 router.get('/seller/my-products', protect, getSellerProducts);
