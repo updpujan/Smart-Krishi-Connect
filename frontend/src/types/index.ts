@@ -52,6 +52,8 @@ export interface Product {
     pricePerDay?: number;
     availability?: boolean;
   };
+  pricePerHour?: number;
+  pricePerDay?: number;
   priceB2B?: number;
   minQuantityB2B?: number;
   isAvailable: boolean;
