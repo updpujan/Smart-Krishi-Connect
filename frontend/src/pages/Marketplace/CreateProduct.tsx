@@ -277,8 +277,8 @@ const CreateProduct: React.FC = () => {
                   onClick={() => handleSelectSuggestion(suggestion)}
                   onMouseEnter={() => setHighlightedIndex(index)}
                   className={`px-4 py-3 cursor-pointer transition-colors ${index === highlightedIndex
-                      ? 'bg-[#2d5016] text-white'
-                      : 'hover:bg-gray-100 text-gray-700'
+                    ? 'bg-[#2d5016] text-white'
+                    : 'hover:bg-gray-100 text-gray-700'
                     }`}
                 >
                   {suggestion}
@@ -302,61 +302,193 @@ const CreateProduct: React.FC = () => {
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">Price (Rs.) *</label>
-            <input
-              type="number"
-              name="price"
-              value={formData.price}
-              onChange={handleChange}
-              required
-              min="0"
-              step="0.01"
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-              placeholder="0.00"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">Category *</label>
-            <select
-              name="category"
-              value={formData.category}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            >
-              <option value="">Select category</option>
-              <option value="seeds">Seeds</option>
-              <option value="fertilizers">Fertilizers</option>
-              <option value="pesticides">Pesticides</option>
-              <option value="equipment">Equipment</option>
-              <option value="machinery">Machinery</option>
-              <option value="other">Other</option>
-            </select>
+        {/* Type Selection - Right after Description */}
+        <div className="mb-6">
+          <label className="block mb-2 text-gray-700 font-medium">Product Type *</label>
+          <p className="text-sm text-gray-500 mb-3">Choose how you want to sell this product</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${formData.type === 'B2C' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200 hover:border-gray-300'}`}>
+              <input
+                type="radio"
+                name="type"
+                value="B2C"
+                checked={formData.type === 'B2C'}
+                onChange={handleChange}
+                className="mr-3"
+              />
+              <div>
+                <div className="font-medium text-gray-700">B2C</div>
+                <div className="text-xs text-gray-500">Direct to consumers</div>
+              </div>
+            </label>
+            <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${formData.type === 'B2B' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200 hover:border-gray-300'}`}>
+              <input
+                type="radio"
+                name="type"
+                value="B2B"
+                checked={formData.type === 'B2B'}
+                onChange={handleChange}
+                className="mr-3"
+              />
+              <div>
+                <div className="font-medium text-gray-700">B2B</div>
+                <div className="text-xs text-gray-500">Business to business</div>
+              </div>
+            </label>
+            <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${formData.type === 'rental' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200 hover:border-gray-300'}`}>
+              <input
+                type="radio"
+                name="type"
+                value="rental"
+                checked={formData.type === 'rental'}
+                onChange={handleChange}
+                className="mr-3"
+              />
+              <div>
+                <div className="font-medium text-gray-700">Rental</div>
+                <div className="text-xs text-gray-500">Equipment for rent</div>
+              </div>
+            </label>
           </div>
         </div>
 
+        {/* Category */}
         <div className="mb-6">
-          <label className="block mb-2 text-gray-700 font-medium">Type *</label>
+          <label className="block mb-2 text-gray-700 font-medium">Category *</label>
           <select
-            name="type"
-            value={formData.type}
+            name="category"
+            value={formData.category}
             onChange={handleChange}
             required
             className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
           >
-            <option value="">Select type</option>
-            <option value="B2B">B2B (Business to Business)</option>
-            <option value="B2C">B2C (Business to Consumer)</option>
-            <option value="rental">Rental</option>
+            <option value="">Select category</option>
+            <option value="seeds">Seeds</option>
+            <option value="fertilizers">Fertilizers</option>
+            <option value="pesticides">Pesticides</option>
+            <option value="equipment">Equipment</option>
+            <option value="machinery">Machinery</option>
+            <option value="other">Other</option>
           </select>
         </div>
 
+        {/* B2C-specific fields */}
+        {formData.type === 'B2C' && (
+          <div className="mb-6 p-4 bg-green-50 rounded border border-green-200">
+            <h3 className="text-gray-700 mb-4 font-medium">B2C Product Details</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Price per Unit (Rs.) *</label>
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  required
+                  min="0"
+                  step="0.01"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Unit *</label>
+                <input
+                  type="text"
+                  name="unit"
+                  value={formData.unit}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., kg, pieces"
+                />
+              </div>
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Total Quantity *</label>
+                <input
+                  type="number"
+                  name="quantity"
+                  value={formData.quantity}
+                  onChange={handleChange}
+                  required
+                  min="0"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., 100"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* B2B-specific fields */}
+        {formData.type === 'B2B' && (
+          <div className="mb-6 p-4 bg-blue-50 rounded border border-blue-200">
+            <h3 className="text-gray-700 mb-4 font-medium">B2B Product Details</h3>
+            <p className="text-sm text-gray-500 mb-4">B2B products are only visible to registered businesses in the B2B section.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Price per Unit (Rs.) *</label>
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  required
+                  min="0"
+                  step="0.01"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Unit *</label>
+                <input
+                  type="text"
+                  name="unit"
+                  value={formData.unit}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., kg, pieces"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Total Quantity *</label>
+                <input
+                  type="number"
+                  name="quantity"
+                  value={formData.quantity}
+                  onChange={handleChange}
+                  required
+                  min="0"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., 100"
+                />
+              </div>
+              <div>
+                <label className="block mb-2 text-gray-700 font-medium">Minimum Order Quantity *</label>
+                <input
+                  type="number"
+                  name="minQuantityB2B"
+                  value={formData.minQuantityB2B}
+                  onChange={handleChange}
+                  required
+                  min="1"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="e.g., 50"
+                />
+                <p className="text-xs text-gray-400 mt-1">Minimum quantity for orders</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Rental-specific fields */}
         {formData.type === 'rental' && (
-          <div className="mb-6 p-4 bg-gray-50 rounded">
-            <h3 className="text-gray-700 mb-4 font-medium">Rental Information</h3>
+          <div className="mb-6 p-4 bg-orange-50 rounded border border-orange-200">
+            <h3 className="text-gray-700 mb-4 font-medium">Rental Details</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block mb-2 text-gray-700 font-medium">Price per Hour (Rs.)</label>
@@ -368,87 +500,43 @@ const CreateProduct: React.FC = () => {
                   min="0"
                   step="0.01"
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block mb-2 text-gray-700 font-medium">Price per Day (Rs.)</label>
+                <label className="block mb-2 text-gray-700 font-medium">Price per Day (Rs.) *</label>
                 <input
                   type="number"
                   name="pricePerDay"
                   value={formData.pricePerDay}
                   onChange={handleChange}
+                  required
                   min="0"
                   step="0.01"
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                  placeholder="0.00"
                 />
               </div>
+            </div>
+            <div className="mt-4">
+              <label className="block mb-2 text-gray-700 font-medium">Base Price (Rs.) *</label>
+              <input
+                type="number"
+                name="price"
+                value={formData.price}
+                onChange={handleChange}
+                required
+                min="0"
+                step="0.01"
+                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                placeholder="Display price for listing"
+              />
+              <p className="text-xs text-gray-400 mt-1">This price is shown in the product listing</p>
             </div>
           </div>
         )}
 
-        {formData.type === 'B2B' && (
-          <div className="mb-6 p-4 bg-blue-50 rounded border border-blue-200">
-            <h3 className="text-gray-700 mb-4 font-medium">B2B Pricing Information</h3>
-            <p className="text-sm text-gray-500 mb-4">Set wholesale pricing for business buyers. The regular price above will be shown to consumers.</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block mb-2 text-gray-700 font-medium">B2B Price (Rs.) *</label>
-                <input
-                  type="number"
-                  name="priceB2B"
-                  value={formData.priceB2B}
-                  onChange={handleChange}
-                  min="0"
-                  step="0.01"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="Wholesale price per unit"
-                />
-                <p className="text-xs text-gray-400 mt-1">Lower price for bulk/business orders</p>
-              </div>
-              <div>
-                <label className="block mb-2 text-gray-700 font-medium">Minimum Order Quantity *</label>
-                <input
-                  type="number"
-                  name="minQuantityB2B"
-                  value={formData.minQuantityB2B}
-                  onChange={handleChange}
-                  min="1"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="e.g., 50"
-                />
-                <p className="text-xs text-gray-400 mt-1">Minimum quantity for B2B pricing</p>
-              </div>
-            </div>
-          </div>
-        )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">Quantity</label>
-            <input
-              type="number"
-              name="quantity"
-              value={formData.quantity}
-              onChange={handleChange}
-              min="0"
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-              placeholder="e.g., 100"
-            />
-          </div>
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">Unit</label>
-            <input
-              type="text"
-              name="unit"
-              value={formData.unit}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-              placeholder="e.g., kg, pieces, bags"
-            />
-          </div>
-        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div>

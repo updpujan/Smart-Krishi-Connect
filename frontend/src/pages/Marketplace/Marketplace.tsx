@@ -117,7 +117,6 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
             className="px-3 py-2 border border-gray-300 rounded text-base min-w-[150px]"
           >
             <option value="">All Types</option>
-            <option value="B2B">B2B</option>
             <option value="B2C">B2C</option>
             <option value="rental">Rental</option>
           </select>
