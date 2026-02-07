@@ -10,7 +10,11 @@ import {
   getReviews,
   getProductNameSuggestions,
   getGroupedProducts,
+  getGroupedB2BProducts,
+  getGroupedRentalProducts,
   getProductsByName,
+  getB2BProductsByName,
+  getRentalProductsByName,
   getPendingProducts,
   verifyProduct,
 } from '../controllers/productController.js';
@@ -22,7 +26,11 @@ const router: Router = express.Router();
 // New grouped/suggestions routes (must be before /:id to avoid conflicts)
 router.get('/suggestions', getProductNameSuggestions);
 router.get('/grouped', getGroupedProducts);
+router.get('/b2b/grouped', getGroupedB2BProducts);
+router.get('/rentals/grouped', getGroupedRentalProducts);
 router.get('/by-name/:name', getProductsByName);
+router.get('/b2b/by-name/:name', getB2BProductsByName);
+router.get('/rentals/by-name/:name', getRentalProductsByName);
 
 // Admin routes for product verification
 router.get('/admin/pending', protect, getPendingProducts);

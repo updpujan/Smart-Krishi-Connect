@@ -9,7 +9,8 @@ import { AuthRequest } from '../middleware/auth.js';
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    const query: any = { isAvailable: true, status: 'verified' };
+    // Exclude B2B from marketplace - only B2C and rental visible to public
+    const query: any = { isAvailable: true, status: 'verified', type: { $in: ['B2C', 'rental'] } };
 
     if (category) query.category = category;
     if (type) query.type = type;
@@ -344,6 +345,7 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
           name: { $regex: query, $options: 'i' },
           isAvailable: true,
           status: 'verified',
+          type: { $in: ['B2C', 'rental'] },
         },
       },
       {
@@ -371,7 +373,8 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
 export const getGroupedProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    const matchStage: any = { isAvailable: true, status: 'verified' };
+    // Exclude B2B from marketplace
+    const matchStage: any = { isAvailable: true, status: 'verified', type: { $in: ['B2C', 'rental'] } };
 
     if (category) matchStage.category = category;
     if (type) matchStage.type = type;
@@ -409,6 +412,125 @@ export const getGroupedProducts = async (req: Request, res: Response): Promise<v
   }
 };
 
+// @desc    Get B2B products grouped by name (for B2B marketplace)
+// @route   GET /api/products/b2b/grouped
+// @access  Public
+export const getGroupedB2BProducts = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { category, search } = req.query;
+    const matchStage: any = { isAvailable: true, status: 'verified', type: 'B2B' };
+
+    if (category) matchStage.category = category;
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const groupedProducts = await Product.aggregate([
+      { $match: matchStage },
+      {
+        $group: {
+          _id: { $toLower: '$name' },
+          name: { $first: '$name' },
+          count: { $sum: 1 },
+          lowestPrice: { $min: '$price' },
+          highestPrice: { $max: '$price' },
+          sampleImage: { $first: { $arrayElemAt: ['$images', 0] } },
+          category: { $first: '$category' },
+          type: { $first: '$type' },
+          totalQuantity: { $sum: { $ifNull: ['$quantity', 0] } },
+          minOrderQty: { $min: '$minQuantityB2B' },
+        },
+      },
+      { $sort: { count: -1, name: 1 } },
+    ]);
+
+    res.json({
+      success: true,
+      data: groupedProducts,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get Rental products grouped by name (for Rental marketplace)
+// @route   GET /api/products/rentals/grouped
+// @access  Public
+export const getGroupedRentalProducts = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { category, search } = req.query;
+    const matchStage: any = { isAvailable: true, status: 'verified', type: 'rental' };
+
+    if (category) matchStage.category = category;
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const groupedProducts = await Product.aggregate([
+      { $match: matchStage },
+      {
+        $group: {
+          _id: { $toLower: '$name' },
+          name: { $first: '$name' },
+          count: { $sum: 1 },
+          lowestPricePerHour: { $min: '$pricePerHour' },
+          highestPricePerHour: { $max: '$pricePerHour' },
+          lowestPricePerDay: { $min: '$pricePerDay' },
+          highestPricePerDay: { $max: '$pricePerDay' },
+          sampleImage: { $first: { $arrayElemAt: ['$images', 0] } },
+          category: { $first: '$category' },
+          type: { $first: '$type' },
+        },
+      },
+      { $sort: { count: -1, name: 1 } },
+    ]);
+
+    res.json({
+      success: true,
+      data: groupedProducts,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get all Rental products by name (for Rental marketplace)
+// @route   GET /api/products/rentals/by-name/:name
+// @access  Public
+export const getRentalProductsByName = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+
+    if (!name) {
+      res.status(400).json({ success: false, message: 'Product name is required' });
+      return;
+    }
+
+    const products = await Product.find({
+      name: { $regex: `^${name}$`, $options: 'i' },
+      isAvailable: true,
+      status: 'verified',
+      type: 'rental',
+    })
+      .populate('seller', 'name email phone organizationName')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      data: products,
+      productName: name,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
 // @desc    Get all products by name
 // @route   GET /api/products/by-name/:name
 // @access  Public
@@ -426,6 +548,38 @@ export const getProductsByName = async (req: Request, res: Response): Promise<vo
       name: { $regex: `^${name}$`, $options: 'i' },
       isAvailable: true,
       status: 'verified',
+      type: { $in: ['B2C', 'rental'] },
+    })
+      .populate('seller', 'name email phone organizationName')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      data: products,
+      productName: name,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get all B2B products by name (for B2B marketplace)
+// @route   GET /api/products/b2b/by-name/:name
+// @access  Public
+export const getB2BProductsByName = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+
+    if (!name) {
+      res.status(400).json({ success: false, message: 'Product name is required' });
+      return;
+    }
+
+    const products = await Product.find({
+      name: { $regex: `^${name}$`, $options: 'i' },
+      isAvailable: true,
+      status: 'verified',
+      type: 'B2B',
     })
       .populate('seller', 'name email phone organizationName')
       .sort({ createdAt: -1 });
