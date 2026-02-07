@@ -46,6 +46,10 @@ import VendorOrders from './pages/Vendor/VendorOrders';
 import VendorMessages from './pages/Vendor/VendorMessages';
 import VendorProductGroup from './pages/Vendor/VendorProductGroup';
 import VendorProductDetail from './pages/Vendor/VendorProductDetail';
+import VendorB2BMarket from './pages/Vendor/VendorB2BProducts';
+import VendorB2BProductGroup from './pages/Vendor/VendorB2BProductGroup';
+import VendorRentalMarket from './pages/Vendor/VendorRentals';
+import VendorRentalProductGroup from './pages/Vendor/VendorRentalProductGroup';
 import ExpertLayout from './components/Layout/ExpertLayout';
 import ExpertPackages from './pages/Expert/ExpertPackages';
 import ExpertMyPackages from './pages/Expert/ExpertMyPackages';
@@ -248,6 +252,12 @@ const AppContent: React.FC = () => {
                   <Route path="dashboard" element={<VendorDashboard />} />
                   <Route path="products" element={<VendorProducts />} />
                   <Route path="products/create" element={<CreateProduct />} />
+                  <Route path="b2b-market" element={<VendorB2BMarket />} />
+                  <Route path="b2b-market/group/:productName" element={<VendorB2BProductGroup />} />
+                  <Route path="b2b-market/product/:id" element={<VendorProductDetail />} />
+                  <Route path="rental-market" element={<VendorRentalMarket />} />
+                  <Route path="rental-market/group/:productName" element={<VendorRentalProductGroup />} />
+                  <Route path="rental-market/product/:id" element={<VendorProductDetail />} />
                   <Route path="market" element={<VendorMarket />} />
                   <Route path="market/group/:productName" element={<VendorProductGroup />} />
                   <Route path="market/product/:id" element={<VendorProductDetail />} />
