@@ -60,6 +60,8 @@ import JobLayout from './components/Layout/JobLayout';
 import JobDashboard from './pages/Jobs/JobDashboard';
 import JobPortal from './pages/Jobs/JobPortal';
 import MyJobs from './pages/Jobs/MyJobs';
+import PaymentCallback from './pages/Payment/PaymentCallback';
+import AdminPaymentsPage from './pages/Admin/AdminPaymentsPage';
 
 const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -107,6 +109,7 @@ const AppContent: React.FC = () => {
         <Route path="role-requests" element={<AdminRoleRequestsPage />} />
         <Route path="product-requests" element={<AdminProductRequestsPage />} />
         <Route path="system" element={<AdminSystemPage />} />
+        <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="document/:documentPath" element={<DocumentViewer />} />
       </Route>
 
@@ -125,6 +128,7 @@ const AppContent: React.FC = () => {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/admin/register" element={<AdminRegister />} />
+                <Route path="/payment/callback" element={<PaymentCallback />} />
                 <Route path="/marketplace" element={<Marketplace />} />
                 <Route
                   path="/marketplace/create"

@@ -33,7 +33,7 @@ const CheckoutPage: React.FC = () => {
         country: 'Nepal',
     });
 
-    const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
+    const [paymentMethod, setPaymentMethod] = useState('khalti');
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -70,18 +70,30 @@ const CheckoutPage: React.FC = () => {
         setError('');
 
         try {
-            // Simulate payment processing for "online" payment
-            if (paymentMethod === 'online') {
-                await new Promise(resolve => setTimeout(resolve, 2000)); // Fake 2s delay
-            }
+            // Use Khalti payment
+            if (paymentMethod === 'khalti') {
+                const response = await api.post('/payments/initiate-product', {
+                    shippingAddress: formData,
+                });
 
-            const response = await api.post('/orders', {
-                shippingAddress: formData,
-                paymentMethod,
-            });
+                if (response.data.success && response.data.data.payment_url) {
+                    // Redirect to Khalti payment page
+                    window.location.href = response.data.data.payment_url;
+                    return;
+                } else {
+                    setError('Failed to initiate payment');
+                    setLoading(false);
+                }
+            } else {
+                // Cash on Delivery
+                const response = await api.post('/orders', {
+                    shippingAddress: formData,
+                    paymentMethod: 'cash_on_delivery',
+                });
 
-            if (response.data.success) {
-                navigate('/orders/history?status=success');
+                if (response.data.success) {
+                    navigate('/orders/history?status=success');
+                }
             }
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to place order');
@@ -189,6 +201,30 @@ const CheckoutPage: React.FC = () => {
                     <div className="bg-white rounded-lg shadow-md p-6">
                         <h2 className="text-xl font-semibold text-gray-800 mb-6">Payment Method</h2>
                         <div className="space-y-4">
+                            {/* Khalti Payment Option */}
+                            <div
+                                className={`p-4 border rounded-lg cursor-pointer flex items-center gap-3 ${paymentMethod === 'khalti' ? 'border-[#5C2D91] bg-purple-50' : 'border-gray-200'}`}
+                                onClick={() => setPaymentMethod('khalti')}
+                            >
+                                <input
+                                    type="radio"
+                                    name="payment"
+                                    checked={paymentMethod === 'khalti'}
+                                    onChange={() => setPaymentMethod('khalti')}
+                                    className="text-[#5C2D91] focus:ring-[#5C2D91]"
+                                />
+                                <div className="flex items-center gap-3 flex-1">
+                                    <div className="w-12 h-8 bg-[#5C2D91] rounded flex items-center justify-center">
+                                        <span className="text-white font-bold text-xs">KHALTI</span>
+                                    </div>
+                                    <div>
+                                        <h3 className="font-medium text-gray-900">Pay with Khalti</h3>
+                                        <p className="text-sm text-gray-500">Digital wallet, eBanking, Mobile Banking, Cards</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Cash on Delivery Option */}
                             <div
                                 className={`p-4 border rounded-lg cursor-pointer flex items-center gap-3 ${paymentMethod === 'cash_on_delivery' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200'}`}
                                 onClick={() => setPaymentMethod('cash_on_delivery')}
@@ -202,24 +238,7 @@ const CheckoutPage: React.FC = () => {
                                 />
                                 <div>
                                     <h3 className="font-medium text-gray-900">Cash on Delivery</h3>
-                                    <p className="text-sm text-gray-500">Pay when you receive your order</p>
-                                </div>
-                            </div>
-
-                            <div
-                                className={`p-4 border rounded-lg cursor-pointer flex items-center gap-3 ${paymentMethod === 'online' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200'}`}
-                                onClick={() => setPaymentMethod('online')}
-                            >
-                                <input
-                                    type="radio"
-                                    name="payment"
-                                    checked={paymentMethod === 'online'}
-                                    onChange={() => setPaymentMethod('online')}
-                                    className="text-[#2d5016] focus:ring-[#2d5016]"
-                                />
-                                <div>
-                                    <h3 className="font-medium text-gray-900">Online Payment (Simulated)</h3>
-                                    <p className="text-sm text-gray-500">Pay securely with e-sewa / khalti (Mock)</p>
+                                    <p className="text-sm text-gray-500">Pay when you receive your order (B2B/Rental only)</p>
                                 </div>
                             </div>
                         </div>

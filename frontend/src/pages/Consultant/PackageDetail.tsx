@@ -76,23 +76,22 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
       return;
     }
 
-    if (!window.confirm(`Purchase this package for ${packageData?.currency} ${packageData?.price.toLocaleString()}?`)) {
+    if (!window.confirm(`Purchase this package for ${packageData?.currency} ${packageData?.price.toLocaleString()}? You will be redirected to Khalti for payment.`)) {
       return;
     }
 
     setIsSubscribing(true);
     try {
-      const response = await api.post('/subscriptions', { packageId: id });
-      if (response.data.success) {
-        alert('Payment successful! You can now chat with the expert.');
-        setSubscription(response.data.data);
-        setActiveTab('chat');
-        await fetchPackage(); // Refresh to update ratings
+      const response = await api.post('/payments/initiate-subscription', { packageId: id });
+      if (response.data.success && response.data.data.payment_url) {
+        // Redirect to Khalti payment page
+        window.location.href = response.data.data.payment_url;
+      } else {
+        alert('Failed to initiate payment');
       }
     } catch (error: any) {
-      console.error('Error purchasing package:', error);
-      alert(error.response?.data?.message || 'Failed to purchase package');
-    } finally {
+      console.error('Error initiating payment:', error);
+      alert(error.response?.data?.message || 'Failed to initiate payment');
       setIsSubscribing(false);
     }
   };
@@ -100,21 +99,23 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
   const handleRenew = async () => {
     if (!subscription) return;
 
-    if (!window.confirm(`Renew subscription for ${packageData?.currency} ${packageData?.price.toLocaleString()}?`)) {
+    if (!window.confirm(`Renew subscription for ${packageData?.currency} ${packageData?.price.toLocaleString()}? You will be redirected to Khalti for payment.`)) {
       return;
     }
 
     setIsRenewing(true);
     try {
-      const response = await api.post(`/subscriptions/${subscription._id}/renew`);
-      if (response.data.success) {
-        alert('Subscription renewed successfully!');
-        setSubscription(response.data.data);
+      const response = await api.post('/payments/initiate-subscription', { packageId: id });
+      if (response.data.success && response.data.data.payment_url) {
+        // Redirect to Khalti payment page
+        window.location.href = response.data.data.payment_url;
+      } else {
+        alert('Failed to initiate renewal payment');
+        setIsRenewing(false);
       }
     } catch (error: any) {
-      console.error('Error renewing subscription:', error);
-      alert(error.response?.data?.message || 'Failed to renew subscription');
-    } finally {
+      console.error('Error initiating renewal payment:', error);
+      alert(error.response?.data?.message || 'Failed to initiate renewal payment');
       setIsRenewing(false);
     }
   };

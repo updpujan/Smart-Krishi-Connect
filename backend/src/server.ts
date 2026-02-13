@@ -24,6 +24,7 @@ import reportRoutes from './routes/reportRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 
 // Load env vars
 dotenv.config();
@@ -63,6 +64,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/expert', expertRoutes);
 app.use('/api/farm', farmRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
