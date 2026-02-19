@@ -33,6 +33,12 @@ import AdminRoleRequestsPage from './pages/Admin/AdminRoleRequestsPage';
 import AdminProductRequestsPage from './pages/Admin/AdminProductRequestsPage';
 import AdminSystemPage from './pages/Admin/AdminSystemPage';
 import DocumentViewer from './pages/Admin/DocumentViewer';
+import AdminUsersPage from './pages/Admin/AdminUsersPage';
+import AdminProductsManagePage from './pages/Admin/AdminProductsPage';
+import AdminJobsPage from './pages/Admin/AdminJobsPage';
+import AdminForumPage from './pages/Admin/AdminForumPage';
+import AdminConsultantsPage from './pages/Admin/AdminConsultantsPage';
+import AdminOrdersPage from './pages/Admin/AdminOrdersPage';
 import ConsultationRequest from './pages/Consultant/ConsultationRequest';
 import CreatePackage from './pages/Consultant/CreatePackage';
 import PackageDetail from './pages/Consultant/PackageDetail';
@@ -56,6 +62,7 @@ import ExpertMyPackages from './pages/Expert/ExpertMyPackages';
 import ExpertMessages from './pages/Expert/ExpertMessages';
 import ExpertPackageDetail from './pages/Expert/ExpertPackageDetail';
 import ConsultantDashboard from './pages/Expert/ConsultantDashboard';
+import ExpertAvailabilityPage from './pages/Expert/ExpertAvailabilityPage';
 import JobLayout from './components/Layout/JobLayout';
 import JobDashboard from './pages/Jobs/JobDashboard';
 import JobPortal from './pages/Jobs/JobPortal';
@@ -110,6 +117,12 @@ const AppContent: React.FC = () => {
         <Route path="product-requests" element={<AdminProductRequestsPage />} />
         <Route path="system" element={<AdminSystemPage />} />
         <Route path="payments" element={<AdminPaymentsPage />} />
+        <Route path="users" element={<AdminUsersPage />} />
+        <Route path="products-manage" element={<AdminProductsManagePage />} />
+        <Route path="jobs-manage" element={<AdminJobsPage />} />
+        <Route path="forum-manage" element={<AdminForumPage />} />
+        <Route path="consultants-manage" element={<AdminConsultantsPage />} />
+        <Route path="orders-manage" element={<AdminOrdersPage />} />
         <Route path="document/:documentPath" element={<DocumentViewer />} />
       </Route>
 
@@ -300,6 +313,7 @@ const AppContent: React.FC = () => {
                   <Route path="packages" element={<ExpertPackages />} />
                   <Route path="my-packages" element={<ExpertMyPackages />} />
                   <Route path="messages" element={<ExpertMessages />} />
+                  <Route path="availability" element={<ExpertAvailabilityPage />} />
                   <Route path="package/:id" element={<ExpertPackageDetail />} />
                 </Route>
               </Routes>
