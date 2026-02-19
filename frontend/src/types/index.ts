@@ -163,11 +163,51 @@ export interface ExpertPackage {
   description: string;
   price: number;
   currency: string;
-  duration: number; // Duration in days
+  duration: number; // Duration in hours
   expertise: string[];
+  image?: string;
   isActive: boolean;
   averageRating?: number;
   totalRatings?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TimeRange {
+  startTime: string;
+  endTime: string;
+}
+
+export interface DaySlot {
+  dayOfWeek: number;
+  timeRanges: TimeRange[];
+}
+
+export interface ExpertAvailability {
+  _id: string;
+  expert: string;
+  dateFrom: string;
+  dateTo: string;
+  slots: DaySlot[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Booking {
+  _id: string;
+  user: User;
+  expert: User;
+  package: ExpertPackage;
+  subscription: string;
+  selectedDate: string;
+  selectedDay: number;
+  startTime: string;
+  endTime: string;
+  status: 'confirmed' | 'completed' | 'cancelled';
+  zoomMeetingId?: string;
+  zoomJoinUrl?: string;
+  zoomStartUrl?: string;
+  zoomPassword?: string;
   createdAt: string;
   updatedAt: string;
 }

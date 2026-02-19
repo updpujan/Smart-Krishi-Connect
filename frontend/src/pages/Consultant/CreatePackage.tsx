@@ -9,10 +9,11 @@ const CreatePackage: React.FC = () => {
     title: '',
     description: '',
     price: '',
-    currency: 'NPR',
-    duration: '30',
+    duration: '1',
     expertise: [] as string[],
   });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [expertiseInput, setExpertiseInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [existingPackages, setExistingPackages] = useState<ExpertPackage[]>([]);
@@ -44,41 +45,32 @@ const CreatePackage: React.FC = () => {
     setLoading(true);
 
     try {
-      const packageData = {
-        ...formData,
-        price: parseFloat(formData.price),
-        duration: parseInt(formData.duration),
-      };
+      const data = new FormData();
+      data.append('title', formData.title);
+      data.append('description', formData.description);
+      data.append('price', formData.price);
+      data.append('duration', formData.duration);
+      data.append('expertise', JSON.stringify(formData.expertise));
+      if (imageFile) {
+        data.append('image', imageFile);
+      }
 
       if (editingPackageId) {
-        // Update existing package
-        const response = await api.put(`/packages/${editingPackageId}`, packageData);
+        const response = await api.put(`/packages/${editingPackageId}`, data, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (response.data.success) {
           alert('Package updated successfully!');
-          setEditingPackageId(null);
-          setFormData({
-            title: '',
-            description: '',
-            price: '',
-            currency: 'NPR',
-            duration: '30',
-            expertise: [],
-          });
+          resetForm();
           fetchExistingPackages();
         }
       } else {
-        // Create new package
-        const response = await api.post('/packages', packageData);
+        const response = await api.post('/packages', data, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (response.data.success) {
           alert('Package created successfully!');
-          setFormData({
-            title: '',
-            description: '',
-            price: '',
-            currency: 'NPR',
-            duration: '30',
-            expertise: [],
-          });
+          resetForm();
           fetchExistingPackages();
         }
       }
@@ -87,6 +79,29 @@ const CreatePackage: React.FC = () => {
       alert(error.response?.data?.message || 'Failed to save package');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setEditingPackageId(null);
+    setFormData({
+      title: '',
+      description: '',
+      price: '',
+      duration: '1',
+      expertise: [],
+    });
+    setImageFile(null);
+    setImagePreview(null);
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result as string);
+      reader.readAsDataURL(file);
     }
   };
 
@@ -142,19 +157,28 @@ const CreatePackage: React.FC = () => {
             {existingPackages.map((pkg) => (
               <div key={pkg._id} className="border border-gray-200 rounded p-4">
                 <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-lg mb-2">{pkg.title}</h3>
-                    <p className="text-gray-600 text-sm mb-2 line-clamp-2">{pkg.description}</p>
-                    <div className="flex items-center gap-4 text-sm">
-                      <span className="font-semibold text-[#2d5016]">
-                        {pkg.currency} {pkg.price.toLocaleString()}
-                      </span>
-                      <span className="text-gray-500">Duration: {pkg.duration} days</span>
-                      {pkg.averageRating && pkg.averageRating > 0 && (
-                        <span className="text-yellow-500">
-                          ★ {pkg.averageRating.toFixed(1)} ({pkg.totalRatings} reviews)
+                  <div className="flex gap-4 flex-1">
+                    {pkg.image && (
+                      <img
+                        src={pkg.image.startsWith('http') ? pkg.image : `http://localhost:5000${pkg.image}`}
+                        alt={pkg.title}
+                        className="w-20 h-20 object-cover rounded"
+                      />
+                    )}
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg mb-2">{pkg.title}</h3>
+                      <p className="text-gray-600 text-sm mb-2 line-clamp-2">{pkg.description}</p>
+                      <div className="flex items-center gap-4 text-sm">
+                        <span className="font-semibold text-[#2d5016]">
+                          NRS {pkg.price.toLocaleString()}
                         </span>
-                      )}
+                        <span className="text-gray-500">Duration: {pkg.duration} hour(s)</span>
+                        {pkg.averageRating && pkg.averageRating > 0 && (
+                          <span className="text-yellow-500">
+                            ★ {pkg.averageRating.toFixed(1)} ({pkg.totalRatings} reviews)
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-2 ml-4">
@@ -165,10 +189,12 @@ const CreatePackage: React.FC = () => {
                           title: pkg.title,
                           description: pkg.description,
                           price: pkg.price.toString(),
-                          currency: pkg.currency,
                           duration: pkg.duration.toString(),
                           expertise: pkg.expertise || [],
                         });
+                        if (pkg.image) {
+                          setImagePreview(pkg.image.startsWith('http') ? pkg.image : `http://localhost:5000${pkg.image}`);
+                        }
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className="bg-blue-500 text-white px-4 py-2 rounded text-sm hover:bg-blue-600"
@@ -182,15 +208,7 @@ const CreatePackage: React.FC = () => {
                             await api.delete(`/packages/${pkg._id}`);
                             alert('Package deleted successfully!');
                             if (editingPackageId === pkg._id) {
-                              setEditingPackageId(null);
-                              setFormData({
-                                title: '',
-                                description: '',
-                                price: '',
-                                currency: 'NPR',
-                                duration: '30',
-                                expertise: [],
-                              });
+                              resetForm();
                             }
                             fetchExistingPackages();
                           } catch (error: any) {
@@ -235,7 +253,7 @@ const CreatePackage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
-            <label className="block text-gray-700 font-medium mb-2">Price *</label>
+            <label className="block text-gray-700 font-medium mb-2">Price (NRS) *</label>
             <input
               type="number"
               value={formData.price}
@@ -248,18 +266,15 @@ const CreatePackage: React.FC = () => {
           </div>
           <div>
             <label className="block text-gray-700 font-medium mb-2">Currency</label>
-            <select
-              value={formData.currency}
-              onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#2d5016]"
-            >
-              <option value="NPR">NPR</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-            </select>
+            <input
+              type="text"
+              value="NRS"
+              disabled
+              className="w-full px-4 py-2 border border-gray-200 rounded bg-gray-100 text-gray-600 cursor-not-allowed"
+            />
           </div>
           <div>
-            <label className="block text-gray-700 font-medium mb-2">Duration (days) *</label>
+            <label className="block text-gray-700 font-medium mb-2">Duration (hours) *</label>
             <input
               type="number"
               value={formData.duration}
@@ -269,6 +284,22 @@ const CreatePackage: React.FC = () => {
               required
             />
           </div>
+        </div>
+
+        {/* Package Image */}
+        <div className="mb-4">
+          <label className="block text-gray-700 font-medium mb-2">Package Image</label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#2d5016]"
+          />
+          {imagePreview && (
+            <div className="mt-2">
+              <img src={imagePreview} alt="Preview" className="w-32 h-32 object-cover rounded border" />
+            </div>
+          )}
         </div>
 
         <div className="mb-4">
@@ -325,17 +356,7 @@ const CreatePackage: React.FC = () => {
           {editingPackageId && (
             <button
               type="button"
-              onClick={() => {
-                setEditingPackageId(null);
-                setFormData({
-                  title: '',
-                  description: '',
-                  price: '',
-                  currency: 'NPR',
-                  duration: '30',
-                  expertise: [],
-                });
-              }}
+              onClick={resetForm}
               className="bg-gray-300 text-gray-700 px-6 py-2 rounded hover:bg-gray-400"
             >
               Cancel Edit
@@ -355,4 +376,3 @@ const CreatePackage: React.FC = () => {
 };
 
 export default CreatePackage;
-

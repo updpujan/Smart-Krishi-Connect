@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage } from '../../types';
 import ReportButton from '../../components/Report/ReportButton';
+import MeetingsDropdown from '../../components/MeetingsDropdown';
 
 const Consultant: React.FC = () => {
   const [packages, setPackages] = useState<ExpertPackage[]>([]);
@@ -61,6 +62,7 @@ const Consultant: React.FC = () => {
             <p className="text-gray-600">Connect with agricultural experts for personalized consultation</p>
           </div>
           <div className="flex gap-4 items-center">
+            {isAuthenticated && <MeetingsDropdown />}
             {canCreatePackage && (
               <Link
                 to="/consultant/create-package"
@@ -105,10 +107,10 @@ const Consultant: React.FC = () => {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   {typeof pkg.expert === 'object' && pkg.expert.avatar ? (
-                    <img 
-                      src={pkg.expert.avatar} 
-                      alt={pkg.expert.name} 
-                      className="w-12 h-12 rounded-full object-cover" 
+                    <img
+                      src={pkg.expert.avatar}
+                      alt={pkg.expert.name}
+                      className="w-12 h-12 rounded-full object-cover"
                     />
                   ) : (
                     <div className="w-12 h-12 rounded-full bg-[#2d5016] text-white flex items-center justify-center font-semibold">
@@ -134,6 +136,14 @@ const Consultant: React.FC = () => {
                 )}
               </div>
 
+              {pkg.image && (
+                <img
+                  src={pkg.image.startsWith('http') ? pkg.image : `http://localhost:5000${pkg.image}`}
+                  alt={pkg.title}
+                  className="w-full h-40 object-cover rounded-t-lg mb-4 -mt-6 -mx-6" style={{ width: 'calc(100% + 3rem)' }}
+                />
+              )}
+
               <h4 className="text-[#2d5016] text-xl font-semibold mb-2">{pkg.title}</h4>
               <p className="text-gray-600 text-sm mb-4 line-clamp-3">{pkg.description}</p>
 
@@ -153,9 +163,9 @@ const Consultant: React.FC = () => {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <p className="text-2xl font-bold text-[#2d5016]">
-                    {pkg.currency} {pkg.price.toLocaleString()}
+                    NRS {pkg.price.toLocaleString()}
                   </p>
-                  <p className="text-xs text-gray-500">per {pkg.duration} days</p>
+                  <p className="text-xs text-gray-500">{pkg.duration} hour(s) consultation</p>
                 </div>
                 {pkg.averageRating && pkg.averageRating > 0 && (
                   <div className="text-right">

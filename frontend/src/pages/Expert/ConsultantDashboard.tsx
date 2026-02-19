@@ -78,7 +78,7 @@ const ConsultantDashboard: React.FC = () => {
                             </svg>
                         </span>
                     </div>
-                    <p className="text-2xl font-bold text-gray-800">NPR {stats.totalEarnings.toLocaleString()}</p>
+                    <p className="text-2xl font-bold text-gray-800">NRS {stats.totalEarnings.toLocaleString()}</p>
                 </div>
 
                 {/* Active Packages */}
@@ -157,11 +157,11 @@ const ConsultantDashboard: React.FC = () => {
                                                 {typeof sub.package === 'object' ? sub.package.title : 'Package'}
                                             </td>
                                             <td className="py-3 text-gray-500">{formatDate(sub.createdAt)}</td>
-                                            <td className="py-3 text-gray-900 font-medium">NPR {sub.amount?.toLocaleString() || 0}</td>
+                                            <td className="py-3 text-gray-900 font-medium">NRS {sub.amount?.toLocaleString() || 0}</td>
                                             <td className="py-3">
                                                 <span className={`px-2 py-0.5 rounded text-xs ${sub.isActive && new Date(sub.endDate) > new Date()
-                                                        ? 'bg-green-50 text-green-700 border border-green-200'
-                                                        : 'bg-red-50 text-red-700 border border-red-200'
+                                                    ? 'bg-green-50 text-green-700 border border-green-200'
+                                                    : 'bg-red-50 text-red-700 border border-red-200'
                                                     }`}>
                                                     {sub.isActive && new Date(sub.endDate) > new Date() ? 'Active' : 'Expired'}
                                                 </span>

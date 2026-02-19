@@ -32,8 +32,8 @@ const ExpertPackages: React.FC = () => {
     return (
         <div className="p-8">
             <div className="mb-8">
-                <h1 className="text-[#2d5016] text-3xl font-bold mb-2">Job Portal</h1>
-                <p className="text-gray-600">Browse all available expert consultation packages</p>
+                <h1 className="text-[#2d5016] text-3xl font-bold mb-2">Consultant Packages</h1>
+                <p className="text-gray-600">Browse all available consultant packages</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
