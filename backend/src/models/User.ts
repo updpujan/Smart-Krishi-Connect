@@ -1,6 +1,14 @@
 import mongoose, { Document, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
+export interface IModerationEntry {
+  action: 'warning' | 'block_feature' | 'unblock_feature' | 'suspend' | 'unsuspend' | 'ban' | 'unban';
+  reason: string;
+  details?: string; // e.g. which feature was blocked
+  performedBy: mongoose.Types.ObjectId;
+  date: Date;
+}
+
 export interface IUser extends Document {
   name: string;
   email: string;
@@ -22,8 +30,25 @@ export interface IUser extends Document {
   expertise?: string[];
   isVerified: boolean;
   isActive: boolean;
+  // Moderation fields
+  suspendedUntil?: Date;
+  warningCount: number;
+  blockedFeatures: string[];
+  moderationHistory: IModerationEntry[];
   comparePassword(enteredPassword: string): Promise<boolean>;
 }
+
+const moderationEntrySchema = new Schema({
+  action: {
+    type: String,
+    enum: ['warning', 'block_feature', 'unblock_feature', 'suspend', 'unsuspend', 'ban', 'unban'],
+    required: true,
+  },
+  reason: { type: String, required: true },
+  details: String,
+  performedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  date: { type: Date, default: Date.now },
+}, { _id: false });
 
 const userSchema = new Schema<IUser>({
   name: {
@@ -93,12 +118,29 @@ const userSchema = new Schema<IUser>({
     type: Boolean,
     default: true,
   },
+  // Moderation fields
+  suspendedUntil: {
+    type: Date,
+    default: null,
+  },
+  warningCount: {
+    type: Number,
+    default: 0,
+  },
+  blockedFeatures: {
+    type: [String],
+    default: [],
+  },
+  moderationHistory: {
+    type: [moderationEntrySchema],
+    default: [],
+  },
 }, {
   timestamps: true,
 });
 
 // Hash password before saving
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) {
     return next();
   }
@@ -108,7 +150,7 @@ userSchema.pre('save', async function(next) {
 });
 
 // Compare password method
-userSchema.methods.comparePassword = async function(enteredPassword: string): Promise<boolean> {
+userSchema.methods.comparePassword = async function (enteredPassword: string): Promise<boolean> {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
