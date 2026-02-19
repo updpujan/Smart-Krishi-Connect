@@ -149,3 +149,47 @@ export const SidebarTrigger: React.FC = () => {
   );
 };
 
+interface SidebarMenuSubProps {
+  children: ReactNode;
+  label: string;
+  icon?: ReactNode;
+  defaultOpen?: boolean;
+  isActive?: boolean;
+}
+
+export const SidebarMenuSub: React.FC<SidebarMenuSubProps> = ({ children, label, icon, defaultOpen = false, isActive = false }) => {
+  const [expanded, setExpanded] = useState(defaultOpen);
+  const { open: sidebarOpen } = useSidebar();
+
+  return (
+    <div>
+      <div
+        onClick={() => setExpanded(!expanded)}
+        className={`px-3 py-2 rounded-lg cursor-pointer transition-colors flex items-center justify-between ${isActive
+            ? 'bg-[#2d5016]/10 text-[#2d5016]'
+            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+          }`}
+      >
+        <div className="flex items-center gap-3">
+          {icon && <span className="flex-shrink-0">{icon}</span>}
+          {sidebarOpen && <span className="flex-1">{label}</span>}
+        </div>
+        {sidebarOpen && (
+          <svg
+            className={`w-4 h-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        )}
+      </div>
+      {expanded && sidebarOpen && (
+        <div className="ml-4 mt-1 space-y-1 border-l-2 border-gray-200 pl-2">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
