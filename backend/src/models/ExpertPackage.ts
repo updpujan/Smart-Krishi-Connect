@@ -6,8 +6,9 @@ export interface IExpertPackage extends Document {
   description: string;
   price: number;
   currency: string;
-  duration: number; // Duration in days (e.g., 30 for monthly)
+  duration: number; // Duration in hours (e.g., 1 for 1 hour consultation)
   expertise: string[]; // Areas of expertise
+  image?: string;
   isActive: boolean;
   averageRating?: number;
   totalRatings?: number;
@@ -37,13 +38,16 @@ const expertPackageSchema = new Schema<IExpertPackage>({
   },
   currency: {
     type: String,
-    default: 'NPR',
+    default: 'NRS',
   },
   duration: {
     type: Number,
     required: true,
     min: 1,
-    default: 30, // Default 30 days (monthly)
+    default: 1, // Default 1 hour
+  },
+  image: {
+    type: String,
   },
   expertise: [{
     type: String,
