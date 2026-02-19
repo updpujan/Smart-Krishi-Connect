@@ -118,7 +118,7 @@ export const createPackage = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const { title, description, price, currency, duration, expertise } = req.body;
+    const { title, description, price, duration, expertise } = req.body;
 
     if (!title || !description || !price || !duration) {
       res.status(400).json({
@@ -128,14 +128,22 @@ export const createPackage = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    // Handle image upload
+    let imagePath: string | undefined;
+    if (req.file) {
+      const baseUrl = process.env.BASE_URL || '';
+      imagePath = `${baseUrl}/uploads/packages/${req.file.filename}`;
+    }
+
     const packageData = await ExpertPackage.create({
       expert: req.user._id,
       title,
       description,
       price,
-      currency: currency || 'NPR',
-      duration: duration || 30,
-      expertise: expertise || [],
+      currency: 'NRS',
+      duration: duration || 1,
+      expertise: expertise ? (typeof expertise === 'string' ? JSON.parse(expertise) : expertise) : [],
+      image: imagePath,
     });
 
     const populatedPackage = await ExpertPackage.findById(packageData._id)
@@ -185,9 +193,24 @@ export const updatePackage = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    // Build update data
+    const updateData: any = { ...req.body };
+    updateData.currency = 'NRS'; // Always force NRS
+
+    // Parse expertise if it's a string (from FormData)
+    if (updateData.expertise && typeof updateData.expertise === 'string') {
+      updateData.expertise = JSON.parse(updateData.expertise);
+    }
+
+    // Handle image upload
+    if (req.file) {
+      const baseUrl = process.env.BASE_URL || '';
+      updateData.image = `${baseUrl}/uploads/packages/${req.file.filename}`;
+    }
+
     const updatedPackage = await ExpertPackage.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      updateData,
       { new: true, runValidators: true }
     ).populate('expert', 'name email avatar organizationName expertise');
 
