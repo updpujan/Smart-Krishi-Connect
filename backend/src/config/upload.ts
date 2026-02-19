@@ -12,7 +12,8 @@ const folderStructure = [
   'roles/expert',
   'products',
   'reports',
-  'chat'
+  'chat',
+  'packages'
 ];
 
 // Ensure all directories exist
@@ -178,6 +179,28 @@ export const chatUpload = multer({
   storage: chatStorage,
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for chat files
   fileFilter: chatFileFilter
+});
+
+// Storage for package images
+const packageStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'packages');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const fileName = generateFileName('package', 'consultant', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+export const packageUpload = multer({
+  storage: packageStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: imageFileFilter
 });
 
 // Legacy export for backward compatibility
