@@ -6,7 +6,10 @@ import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import Subscription from '../models/Subscription.js';
 import ExpertPackage from '../models/ExpertPackage.js';
+import Booking from '../models/Booking.js';
+import ChatMessage from '../models/ChatMessage.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { createZoomMeeting } from '../utils/zoomService.js';
 import mongoose from 'mongoose';
 
 // Khalti API configuration
@@ -159,10 +162,15 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
 // @access  Private
 export const initiateSubscriptionPayment = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const { packageId } = req.body;
+        const { packageId, selectedDate, selectedDay, startTime, endTime } = req.body;
 
         if (!req.user) {
             res.status(401).json({ success: false, message: 'Not authenticated' });
+            return;
+        }
+
+        if (!selectedDate || startTime === undefined || !endTime) {
+            res.status(400).json({ success: false, message: 'selectedDate, startTime, and endTime are required' });
             return;
         }
 
@@ -186,6 +194,25 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
                 success: false,
                 message: 'You already have an active subscription with this expert',
             });
+            return;
+        }
+
+        // Check if the slot is already booked
+        const slotDate = new Date(selectedDate);
+        const startOfDay = new Date(slotDate);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(slotDate);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        const existingBooking = await Booking.findOne({
+            expert: (packageData.expert as any)._id,
+            selectedDate: { $gte: startOfDay, $lte: endOfDay },
+            startTime,
+            status: { $ne: 'cancelled' },
+        });
+
+        if (existingBooking) {
+            res.status(400).json({ success: false, message: 'This time slot is already booked' });
             return;
         }
 
@@ -221,6 +248,10 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
                 expertId: expert._id.toString(),
                 expertName: expert.name,
                 duration: packageData.duration,
+                selectedDate,
+                selectedDay: selectedDay !== undefined ? selectedDay : new Date(selectedDate).getDay(),
+                startTime,
+                endTime,
             }),
         };
 
@@ -342,9 +373,13 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 return;
             }
 
+            // Fetch expert user data for email
+            const expertUser = await mongoose.model('User').findById(merchantExtra.expertId);
+
+            // Create subscription with 5-day chat window
             const startDate = new Date();
             const endDate = new Date();
-            endDate.setDate(endDate.getDate() + merchantExtra.duration);
+            endDate.setDate(endDate.getDate() + 5); // Chat expires after 5 days
 
             const subscription = await Subscription.create({
                 package: merchantExtra.packageId,
@@ -354,6 +389,63 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 endDate,
                 paymentStatus: 'completed',
                 paymentDate: new Date(),
+            });
+
+            // Create booking with selected date/time
+            const bookingData: any = {
+                user: userId,
+                expert: merchantExtra.expertId,
+                package: merchantExtra.packageId,
+                subscription: subscription._id,
+                selectedDate: new Date(merchantExtra.selectedDate),
+                selectedDay: merchantExtra.selectedDay,
+                startTime: merchantExtra.startTime,
+                endTime: merchantExtra.endTime,
+                status: 'confirmed',
+            };
+
+            // Try to create Zoom meeting
+            try {
+                const meetingTopic = `${packageData.title} - Consultation`;
+                const meetingDate = new Date(merchantExtra.selectedDate);
+                const [hours, minutes] = merchantExtra.startTime.split(':').map(Number);
+                meetingDate.setHours(hours, minutes, 0, 0);
+                const meetingStartTime = meetingDate.toISOString();
+                const durationMinutes = packageData.duration * 60; // duration is in hours
+
+                const zoomResult = await createZoomMeeting(meetingTopic, meetingStartTime, durationMinutes);
+                bookingData.zoomMeetingId = zoomResult.meetingId;
+                bookingData.zoomJoinUrl = zoomResult.joinUrl;
+                bookingData.zoomStartUrl = zoomResult.startUrl;
+                bookingData.zoomPassword = zoomResult.password;
+            } catch (zoomError: any) {
+                console.error('Zoom meeting creation failed:', zoomError.message);
+                // Continue without Zoom — booking still valid
+            }
+
+            const booking = await Booking.create(bookingData);
+
+            // Auto-send Zoom meeting details via chat messages
+            const meetingDateStr = new Date(merchantExtra.selectedDate).toLocaleDateString('en-US', {
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+            });
+            const zoomLink = bookingData.zoomJoinUrl || 'Zoom link will be provided soon';
+            const meetingMessage = `📅 Meeting Scheduled!\n\n` +
+                `📦 Package: ${packageData.title}\n` +
+                `📆 Date: ${meetingDateStr}\n` +
+                `⏰ Time: ${merchantExtra.startTime} - ${merchantExtra.endTime}\n` +
+                `🔗 Zoom Link: ${zoomLink}\n` +
+                (bookingData.zoomPassword ? `🔑 Password: ${bookingData.zoomPassword}\n` : '') +
+                `\n💬 Chat is available for 5 days from purchase.`;
+
+            // Send single meeting notification message (user → expert)
+            await ChatMessage.create({
+                subscription: subscription._id,
+                sender: userId,
+                receiver: merchantExtra.expertId,
+                message: meetingMessage,
+                messageType: 'text',
+                isRead: false,
             });
 
             // Create payment record
@@ -372,7 +464,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 sellers: [{
                     seller: merchantExtra.expertId,
                     sellerName: merchantExtra.expertName,
-                    sellerEmail: '',
+                    sellerEmail: expertUser?.email || user.email || 'N/A',
                     amount: lookupData.total_amount,
                 }],
                 subscriptionId: subscription._id,
@@ -388,6 +480,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 data: {
                     payment,
                     subscription,
+                    booking,
                     paymentType: 'subscription',
                 },
             });
