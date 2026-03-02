@@ -59,25 +59,33 @@ export interface Product {
   isAvailable: boolean;
 }
 
+export interface CustomField {
+  label: string;
+  type: 'text' | 'textarea' | 'file' | 'dropdown' | 'number' | 'date';
+  options?: string[];
+  required: boolean;
+}
+
 export interface Job {
   _id: string;
   title: string;
   description: string;
-  category: string;
+  category: string[];
   location?: {
     city?: string;
     district?: string;
   };
   salary?: {
-    min?: number;
-    max?: number;
+    type: 'negotiable' | 'amount' | 'both';
+    amount?: number;
     currency?: string;
   };
   requirements?: string[];
+  customFields?: CustomField[];
   postedBy: User;
   postedByType: 'farmer' | 'organization';
   applicants: string[];
-  status: 'open' | 'closed' | 'filled';
+  status: 'open' | 'closed' | 'filled' | 'deleted';
   deadline?: string;
 }
 
@@ -123,20 +131,37 @@ export interface Consultation {
   scheduledAt?: string;
 }
 
+export interface CustomFieldAnswer {
+  fieldLabel: string;
+  fieldType: string;
+  value: string;
+  originalFileName?: string;
+}
+
 export interface JobApplication {
   _id: string;
   job: string | Job;
   applicant: User;
-  experience: string;
-  additionalInfo?: string;
+  documents?: string[];
+  customFieldAnswers?: CustomFieldAnswer[];
   status: 'pending' | 'approved' | 'rejected';
   reviewedBy?: User;
   reviewedAt?: string;
-  visitDate?: string;
   appointmentDate?: string;
   notes?: string;
-  rejectionReason?: string;
   createdAt?: string;
+}
+
+export interface JobNotification {
+  _id: string;
+  user: string;
+  type: 'applied' | 'approved' | 'rejected';
+  job: { _id: string; title: string } | string;
+  application?: string;
+  message?: string;
+  appointmentDate?: string;
+  isRead: boolean;
+  createdAt: string;
 }
 
 export interface ForumComment {
