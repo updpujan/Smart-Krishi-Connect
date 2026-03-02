@@ -402,14 +402,15 @@ export const getAllJobsAdmin = async (req: AuthRequest, res: Response): Promise<
       query.$or = [
         { title: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
+        { category: { $elemMatch: { $regex: search as string, $options: 'i' } } },
       ];
     }
     if (statusFilter) query.status = statusFilter;
-    if (categoryFilter) query.category = { $regex: categoryFilter, $options: 'i' };
 
     const total = await Job.countDocuments(query);
     const jobs = await Job.find(query)
       .populate('postedBy', 'name email')
+      .populate('deletedBy', 'name')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit);
@@ -455,7 +456,7 @@ export const getJobByIdAdmin = async (req: AuthRequest, res: Response): Promise<
   }
 };
 
-// @desc    Moderate a job (close, remove)
+// @desc    Moderate a job (delete - soft delete)
 // @route   PUT /api/admin/jobs-manage/:id/moderate
 // @access  Private/Admin
 export const moderateJob = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -469,13 +470,10 @@ export const moderateJob = async (req: AuthRequest, res: Response): Promise<void
     }
 
     switch (action) {
-      case 'close':
-        job.status = 'closed';
+      case 'delete':
+        job.status = 'deleted';
+        job.deletedBy = req.user!._id;
         break;
-      case 'remove':
-        await Job.findByIdAndDelete(req.params.id);
-        res.json({ success: true, message: 'Job removed successfully' });
-        return;
       default:
         res.status(400).json({ success: false, message: 'Invalid action' });
         return;
