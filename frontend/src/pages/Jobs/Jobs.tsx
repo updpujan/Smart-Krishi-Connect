@@ -1,35 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import api from '../../utils/api';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Job } from '../../types';
+import api from '../../utils/api';
+import { Job, JobNotification } from '../../types';
 import ReportButton from '../../components/Report/ReportButton';
 
+const formatSalary = (salary?: Job['salary']) => {
+  if (!salary || !salary.type) return 'Not specified';
+  if (salary.type === 'negotiable') return 'Negotiable';
+  const formatted = salary.amount ? `${salary.currency || 'NPR'} ${salary.amount.toLocaleString()}` : '';
+  if (salary.type === 'amount') return formatted;
+  if (salary.type === 'both') return `${formatted} (Negotiable)`;
+  return 'Not specified';
+};
+
 const Jobs: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({
-    category: '',
-    search: '',
-    status: 'open',
-  });
-  const { isAuthenticated, user } = useAuth();
+  const [search, setSearch] = useState('');
+
+  // Notification state
+  const [notifications, setNotifications] = useState<JobNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     fetchJobs();
-  }, [filters]);
+    if (isAuthenticated) {
+      fetchNotifications();
+    }
+  }, [isAuthenticated]);
 
   const fetchJobs = async () => {
     try {
-      const params = new URLSearchParams();
-      if (filters.category) params.append('category', filters.category);
-      if (filters.search) params.append('search', filters.search);
-      if (filters.status) params.append('status', filters.status);
-
-      const response = await api.get(`/jobs?${params.toString()}`);
-      if (response.data.success) {
-        setJobs(response.data.data);
-      }
+      setLoading(true);
+      const params: any = {};
+      if (search) params.search = search;
+      const { data } = await api.get('/jobs', { params });
+      setJobs(data.data);
     } catch (error) {
       console.error('Error fetching jobs:', error);
     } finally {
@@ -37,125 +47,194 @@ const Jobs: React.FC = () => {
     }
   };
 
-  const handleApply = (jobId: string) => {
-    if (!isAuthenticated) {
-      alert('Please login to apply for jobs');
-      return;
+  const fetchNotifications = async () => {
+    try {
+      const { data } = await api.get('/jobs/notifications');
+      setNotifications(data.data.notifications);
+      setUnreadCount(data.data.unreadCount);
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
     }
-    // Navigate to job detail page to fill application form
-    window.location.href = `/jobs/${jobId}`;
   };
 
-  if (loading) {
-    return <div className="text-center py-16 text-gray-600">Loading...</div>;
-  }
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchJobs();
+  };
 
-  const canCreateJob = isAuthenticated && user && (user.roles.includes('farmer') || user.roles.includes('organization'));
+  const openNotifications = async () => {
+    setShowNotifications(true);
+    if (unreadCount > 0) {
+      try {
+        await api.put('/jobs/notifications/read');
+        setUnreadCount(0);
+        setNotifications(notifications.map(n => ({ ...n, isRead: true })));
+      } catch (error) {
+        console.error('Error marking notifications read:', error);
+      }
+    }
+  };
+
+  const getNotificationIcon = (type: string) => {
+    switch (type) {
+      case 'applied': return '📨';
+      case 'approved': return '✅';
+      case 'rejected': return '❌';
+      default: return '🔔';
+    }
+  };
+
+  const getNotificationColor = (type: string) => {
+    switch (type) {
+      case 'applied': return '#e3f2fd';
+      case 'approved': return '#e8f5e9';
+      case 'rejected': return '#ffebee';
+      default: return '#f5f5f5';
+    }
+  };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-4 flex-col sm:flex-row gap-4">
-          <h1 className="text-[#2d5016] text-3xl font-bold">Job Portal</h1>
-          {canCreateJob && (
-            <Link
-              to="/jobs/create"
-              className="bg-[#2d5016] text-white px-6 py-3 rounded no-underline transition-colors hover:bg-[#4a7c2a] whitespace-nowrap"
-            >
+    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '2rem' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: '700' }}>Job Portal</h1>
+        <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+          {isAuthenticated && (
+            <div style={{ position: 'relative' }}>
+              <button
+                onClick={openNotifications}
+                style={{ background: 'none', border: '1px solid #ccc', borderRadius: '50%', width: '42px', height: '42px', cursor: 'pointer', fontSize: '1.3rem', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}
+              >
+                🔔
+                {unreadCount > 0 && (
+                  <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#e53935', color: 'white', borderRadius: '50%', width: '20px', height: '20px', fontSize: '0.7rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+          {isAuthenticated && (user?.roles?.includes('farmer') || user?.roles?.includes('organization')) && (
+            <Link to="/jobs/create" style={{ padding: '0.6rem 1.2rem', background: '#2e7d32', color: 'white', borderRadius: '8px', textDecoration: 'none', fontWeight: '600', fontSize: '0.9rem' }}>
               + Create Job Post
             </Link>
           )}
         </div>
-        <div className="flex gap-4 flex-wrap">
-          <input
-            type="text"
-            placeholder="Search jobs..."
-            value={filters.search}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="px-3 py-2 border border-gray-300 rounded text-base flex-1 min-w-[200px]"
-          />
-          <select
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            className="px-3 py-2 border border-gray-300 rounded text-base min-w-[150px]"
-          >
-            <option value="">All Categories</option>
-            <option value="farm-worker">Farm Worker</option>
-            <option value="manager">Manager</option>
-            <option value="technician">Technician</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
       </div>
 
-      {!isAuthenticated && (
-        <div className="bg-blue-50 border border-blue-200 rounded p-4 mb-8 text-center">
-          <p>Please <Link to="/login" className="text-[#2d5016] font-medium hover:underline">login</Link> to apply for jobs</p>
+      {/* Search bar */}
+      <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by title, description, or category..."
+          style={{ flex: 1, padding: '0.7rem 1rem', borderRadius: '8px', border: '1px solid #ccc', fontSize: '1rem' }}
+        />
+        <button type="submit" style={{ padding: '0.7rem 1.5rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontWeight: '600' }}>Search</button>
+      </form>
+
+      {/* Jobs List */}
+      {loading ? (
+        <p style={{ textAlign: 'center', padding: '3rem', color: '#666' }}>Loading jobs...</p>
+      ) : jobs.length === 0 ? (
+        <p style={{ textAlign: 'center', padding: '3rem', color: '#666' }}>No jobs found.</p>
+      ) : (
+        <div style={{ display: 'grid', gap: '1rem' }}>
+          {jobs.map((job) => {
+            const hasApplied = isAuthenticated && user && job.applicants.includes(user._id);
+            return (
+              <div key={job._id} style={{ background: 'white', borderRadius: '12px', padding: '1.2rem 1.5rem', border: '1px solid #e0e0e0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                      <h3 style={{ fontSize: '1.2rem', fontWeight: '600', margin: 0 }}>{job.title}</h3>
+                      <span style={{ padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '600', background: job.status === 'open' ? '#e8f5e9' : '#fafafa', color: job.status === 'open' ? '#2e7d32' : '#757575' }}>
+                        {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
+                      </span>
+                      {hasApplied && (
+                        <span style={{ padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '600', background: '#e3f2fd', color: '#1565c0' }}>Applied</span>
+                      )}
+                    </div>
+                    <p style={{ color: '#555', margin: '0.3rem 0', fontSize: '0.95rem' }}>{job.description.length > 150 ? job.description.substring(0, 150) + '...' : job.description}</p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', margin: '0.4rem 0' }}>
+                      {job.category.map((cat, i) => (
+                        <span key={i} style={{ background: '#f3e5f5', color: '#7b1fa2', padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '500' }}>{cat}</span>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.85rem', color: '#666', marginTop: '0.3rem' }}>
+                      {job.location && (job.location.city || job.location.district) && (
+                        <span>📍 {[job.location.city, job.location.district].filter(Boolean).join(', ')}</span>
+                      )}
+                      <span>💰 {formatSalary(job.salary)}</span>
+                      {job.deadline && <span>📅 Deadline: {new Date(job.deadline).toLocaleDateString()}</span>}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', marginLeft: '1rem', flexShrink: 0 }}>
+                    <Link to={`/jobs/${job._id}`} style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#f5f5f5', color: '#333', textDecoration: 'none', fontSize: '0.85rem', fontWeight: '600', border: '1px solid #e0e0e0' }}>
+                      View Details
+                    </Link>
+                    {isAuthenticated && job.status === 'open' && !hasApplied && (
+                      <button
+                        onClick={() => navigate(`/jobs/${job._id}`)}
+                        style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '600' }}
+                      >
+                        Apply Now
+                      </button>
+                    )}
+                    {isAuthenticated && <ReportButton referenceType="job" referenceId={job._id} reportedUser={typeof job.postedBy === 'object' ? job.postedBy._id : job.postedBy} />}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <div className="flex flex-col gap-6">
-        {jobs.length === 0 ? (
-          <div className="text-center py-16 text-gray-600">No jobs found</div>
-        ) : (
-          jobs.map((job) => (
-            <div key={job._id} className="bg-white p-8 rounded-lg shadow-md">
-              <div className="flex justify-between items-start mb-4">
-                <h3 className="text-[#2d5016] flex-1 text-xl font-semibold">{job.title}</h3>
-                <span className={`px-3 py-1 rounded text-xs font-medium ${
-                  job.status === 'open' ? 'bg-green-100 text-green-800' :
-                  job.status === 'closed' ? 'bg-red-100 text-red-800' :
-                  'bg-blue-100 text-blue-800'
-                }`}>{job.status}</span>
-              </div>
-              <p className="text-gray-600 mb-4 leading-relaxed">{job.description.substring(0, 200)}...</p>
-              <div className="flex flex-wrap gap-4 mb-4 text-sm text-gray-600">
-                {job.location && (
-                  <span>📍 {job.location.city || job.location.district}</span>
-                )}
-                {job.salary && (
-                  <span>💰 Rs. {job.salary.min} - {job.salary.max} {job.salary.currency}</span>
-                )}
-                {job.deadline && (
-                  <span>📅 Deadline: {new Date(job.deadline).toLocaleDateString()}</span>
-                )}
-              </div>
-              {job.requirements && job.requirements.length > 0 && (
-                <div className="mb-4 p-4 bg-gray-50 rounded">
-                  <strong className="block mb-2">Requirements:</strong>
-                  <ul className="list-disc pl-6">
-                    {job.requirements.map((req, index) => (
-                      <li key={index}>{req}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="flex justify-between items-center pt-4 border-t border-gray-200 flex-col sm:flex-row gap-4">
-                <div className="flex items-center gap-4">
-                  <span className="text-gray-500 text-sm">Posted by: {typeof job.postedBy === 'object' ? job.postedBy.name : 'Unknown'}</span>
-                  <ReportButton
-                    referenceType="job"
-                    referenceId={job._id}
-                    reportedUser={typeof job.postedBy === 'object' ? job.postedBy._id : undefined}
-                    variant="link"
-                  />
-                </div>
-                <div className="flex gap-4 items-center">
-                  <Link to={`/jobs/${job._id}`} className="bg-[#2d5016] text-white px-4 py-2 rounded no-underline transition-colors hover:bg-[#4a7c2a]">View Details</Link>
-                  {isAuthenticated && job.status === 'open' && !job.applicants.includes(user?._id || '') && (
-                    <button onClick={() => handleApply(job._id)} className="bg-green-500 text-white px-4 py-2 rounded border-none cursor-pointer transition-colors hover:bg-green-600">
-                      Apply Now
-                    </button>
-                  )}
-                  {isAuthenticated && job.applicants.includes(user?._id || '') && (
-                    <span className="bg-blue-100 text-blue-800 px-4 py-2 rounded text-sm font-medium">Applied</span>
-                  )}
-                </div>
-              </div>
+      {/* Notification Overlay */}
+      {showNotifications && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '5rem' }} onClick={() => setShowNotifications(false)}>
+          <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '500px', maxHeight: '70vh', overflow: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ padding: '1.2rem 1.5rem', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Notifications</h2>
+              <button onClick={() => setShowNotifications(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.5rem', color: '#666' }}>×</button>
             </div>
-          ))
-        )}
-      </div>
+            <div style={{ padding: '0.5rem' }}>
+              {notifications.length === 0 ? (
+                <p style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>No notifications yet</p>
+              ) : (
+                notifications.map((notif) => (
+                  <div key={notif._id} style={{ padding: '0.8rem 1rem', margin: '0.3rem', borderRadius: '10px', background: notif.isRead ? 'white' : getNotificationColor(notif.type), border: `1px solid ${notif.isRead ? '#f0f0f0' : '#e0e0e0'}` }}>
+                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
+                      <span style={{ fontSize: '1.2rem' }}>{getNotificationIcon(notif.type)}</span>
+                      <div style={{ flex: 1 }}>
+                        <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: notif.isRead ? '400' : '600' }}>{notif.message}</p>
+                        {notif.appointmentDate && (
+                          <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: '#2e7d32', fontWeight: '500' }}>
+                            📅 Appointment: {new Date(notif.appointmentDate).toLocaleString()}
+                          </p>
+                        )}
+                        <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.75rem', color: '#999' }}>
+                          {new Date(notif.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Login prompt */}
+      {!isAuthenticated && (
+        <div style={{ textAlign: 'center', padding: '1.5rem', background: '#fff3e0', borderRadius: '12px', marginTop: '1.5rem' }}>
+          <p style={{ margin: 0, color: '#e65100' }}>
+            <Link to="/login" style={{ color: '#e65100', fontWeight: '600' }}>Log in</Link> to apply for jobs
+          </p>
+        </div>
+      )}
     </div>
   );
 };
