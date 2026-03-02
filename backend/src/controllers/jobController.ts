@@ -1,41 +1,49 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import Job from '../models/Job.js';
 import JobApplication from '../models/JobApplication.js';
+import JobNotification from '../models/JobNotification.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-// @desc    Get all jobs
+// @desc    Get all jobs (public)
 // @route   GET /api/jobs
 // @access  Public
-export const getJobs = async (req: Request, res: Response): Promise<void> => {
+export const getJobs = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { category, search, status } = req.query;
-    const query: any = {};
+    const { search, status } = req.query;
+
+    const query: any = {
+      status: { $ne: 'deleted' },
+    };
+
+    // Filter out expired open jobs (past deadline)
     const now = new Date();
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [
+        { status: { $ne: 'open' } },
+        { deadline: { $exists: false } },
+        { deadline: null },
+        { deadline: { $gte: now } },
+      ],
+    });
 
-    if (category) query.category = category;
-    if (status) query.status = status;
+    // Search across title, description, and category
     if (search) {
-      query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-      ];
-    }
-
-    // For open status, also filter out expired jobs (deadline passed)
-    if (status === 'open' || !status) {
-      query.$and = query.$and || [];
       query.$and.push({
         $or: [
-          { deadline: { $exists: false } },
-          { deadline: null },
-          { deadline: { $gt: now } }
-        ]
+          { title: { $regex: search, $options: 'i' } },
+          { description: { $regex: search, $options: 'i' } },
+          { category: { $elemMatch: { $regex: search as string, $options: 'i' } } },
+        ],
       });
-      if (!status) query.status = 'open';
+    }
+
+    if (status && status !== 'deleted') {
+      query.status = status;
     }
 
     const jobs = await Job.find(query)
-      .populate('postedBy', 'name email phone organizationName')
+      .populate('postedBy', 'name email organizationName')
       .populate('applicants', 'name email')
       .sort({ createdAt: -1 });
 
@@ -54,18 +62,24 @@ export const getJobs = async (req: Request, res: Response): Promise<void> => {
 // @desc    Get single job
 // @route   GET /api/jobs/:id
 // @access  Public
-export const getJob = async (req: Request, res: Response): Promise<void> => {
+export const getJob = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const job = await Job.findById(req.params.id)
       .populate('postedBy', 'name email phone organizationName')
       .populate('applicants', 'name email');
 
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
+    }
+
+    // Don't return deleted jobs to non-admin users
+    if (job.status === 'deleted') {
+      const isAdmin = req.user?.role === 'admin';
+      if (!isAdmin) {
+        res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
     }
 
     res.json({
@@ -80,48 +94,50 @@ export const getJob = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// @desc    Create job
+// @desc    Create a job
 // @route   POST /api/jobs
-// @access  Private (Farmer/Organization)
+// @access  Private (farmers, organizations)
 export const createJob = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
+    const user = req.user!;
 
-    const { title, description, category, location, salary, requirements, deadline } = req.body;
-
-    // Check if user has required role
-    const postedByType = req.user.roles.includes('farmer') ? 'farmer' :
-      req.user.roles.includes('organization') ? 'organization' : null;
-
-    if (!postedByType) {
+    // Check if user has the right role
+    if (!user.roles?.includes('farmer') && !user.roles?.includes('organization')) {
       res.status(403).json({
         success: false,
-        message: 'Only farmers and organizations can create jobs',
+        message: 'Only farmers and organizations can create job posts',
       });
       return;
     }
 
-    const job = await Job.create({
+    const {
       title,
       description,
       category,
       location,
       salary,
       requirements,
+      customFields,
       deadline,
-      postedBy: req.user._id,
+    } = req.body;
+
+    const postedByType = user.roles?.includes('organization') ? 'organization' : 'farmer';
+
+    const job = await Job.create({
+      title,
+      description,
+      category: Array.isArray(category) ? category : category ? [category] : [],
+      location,
+      salary,
+      requirements: Array.isArray(requirements) ? requirements : requirements ? [requirements] : [],
+      customFields: customFields || [],
+      postedBy: user._id,
       postedByType,
+      deadline: deadline ? new Date(deadline) : undefined,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Job created successfully',
       data: job,
     });
   } catch (error) {
@@ -132,78 +148,102 @@ export const createJob = async (req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-// @desc    Apply for job
+// @desc    Apply for a job
 // @route   POST /api/jobs/:id/apply
 // @access  Private
 export const applyForJob = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
-    const { experience, additionalInfo } = req.body;
-    const jobId = req.params.id;
-
-    const job = await Job.findById(jobId);
+    const job = await Job.findById(req.params.id);
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
 
     if (job.status !== 'open') {
-      res.status(400).json({
-        success: false,
-        message: 'Job is not open for applications',
-      });
+      res.status(400).json({ success: false, message: 'This job is no longer accepting applications' });
       return;
     }
 
-    // Check if already applied
+    // Check deadline
+    if (job.deadline && new Date(job.deadline) < new Date()) {
+      res.status(400).json({ success: false, message: 'Application deadline has passed' });
+      return;
+    }
+
+    // Check for duplicate application
     const existingApplication = await JobApplication.findOne({
-      job: jobId,
-      applicant: req.user._id,
+      job: job._id,
+      applicant: req.user!._id,
     });
 
     if (existingApplication) {
-      res.status(400).json({
-        success: false,
-        message: 'You have already applied for this job',
-      });
+      res.status(400).json({ success: false, message: 'You have already applied for this job' });
       return;
     }
 
-    // Create job application
-    const application = await JobApplication.create({
-      job: jobId,
-      applicant: req.user._id,
-      experience,
-      additionalInfo,
+    // Get document file paths from multer upload
+    const documents = (req.files as Express.Multer.File[])?.map(
+      (file) => `cv_resume/${file.filename}`
+    ) || [];
+
+    // Parse customFieldAnswers from body (sent as JSON string)
+    let customFieldAnswers: any[] = [];
+    if (req.body.customFieldAnswers) {
+      try {
+        customFieldAnswers = typeof req.body.customFieldAnswers === 'string'
+          ? JSON.parse(req.body.customFieldAnswers)
+          : req.body.customFieldAnswers;
+      } catch {
+        customFieldAnswers = [];
+      }
+    }
+
+    // Map file-type custom field answers to actual uploaded file paths
+    // The uploaded files array contains CV docs first, then custom field files in order
+    const uploadedFiles = (req.files as Express.Multer.File[]) || [];
+    const fileFieldCount = customFieldAnswers.filter((a: any) => a.fieldType === 'file' && a.value).length;
+    // Custom field files are the last N files in the uploaded array
+    const customFieldFileStart = uploadedFiles.length - fileFieldCount;
+    let fileIndex = customFieldFileStart;
+    customFieldAnswers = customFieldAnswers.map((answer: any) => {
+      if (answer.fieldType === 'file' && answer.value && fileIndex < uploadedFiles.length) {
+        const uploadedFile = uploadedFiles[fileIndex];
+        fileIndex++;
+        return {
+          ...answer,
+          originalFileName: answer.value, // Original filename for display
+          value: `cv_resume/${uploadedFile.filename}`, // Server path for download
+        };
+      }
+      return answer;
     });
 
-    // Add to job applicants array
-    job.applicants.push(req.user._id);
+    const application = await JobApplication.create({
+      job: job._id,
+      applicant: req.user!._id,
+      documents,
+      customFieldAnswers,
+    });
+
+    // Add applicant to job's applicants array
+    job.applicants.push(req.user!._id);
     await job.save();
+
+    // Create notification for the applicant (applied successfully)
+    await JobNotification.create({
+      user: req.user!._id,
+      type: 'applied',
+      job: job._id,
+      application: application._id,
+      message: `Successfully applied for "${job.title}"`,
+    });
 
     res.status(201).json({
       success: true,
-      message: 'Application submitted successfully',
       data: application,
+      message: 'Application submitted successfully',
     });
-  } catch (error: any) {
-    if (error.code === 11000) {
-      res.status(400).json({
-        success: false,
-        message: 'You have already applied for this job',
-      });
-      return;
-    }
+  } catch (error) {
     res.status(500).json({
       success: false,
       message: (error as Error).message,
@@ -211,40 +251,29 @@ export const applyForJob = async (req: AuthRequest, res: Response): Promise<void
   }
 };
 
-// @desc    Get job applications (for job creator)
+// @desc    Get applications for a job (job poster or admin)
 // @route   GET /api/jobs/:id/applications
 // @access  Private
 export const getJobApplications = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
     const job = await Job.findById(req.params.id);
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
 
-    // Only job creator can see applications
-    if (job.postedBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to view applications for this job',
-      });
+    // Only job poster or admin can view applications
+    const isAdmin = req.user!.role === 'admin';
+    const isJobPoster = job.postedBy.toString() === req.user!._id.toString();
+
+    if (!isAdmin && !isJobPoster) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
 
-    const applications = await JobApplication.find({ job: req.params.id })
-      .populate('applicant', 'name email phone address')
-      .populate('reviewedBy', 'name email')
+    const applications = await JobApplication.find({ job: job._id })
+      .populate('applicant', 'name email phone')
+      .populate('reviewedBy', 'name')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -259,66 +288,70 @@ export const getJobApplications = async (req: AuthRequest, res: Response): Promi
   }
 };
 
-// @desc    Review job application (approve/reject)
+// @desc    Review a job application (approve/reject)
 // @route   PUT /api/jobs/:jobId/applications/:applicationId
 // @access  Private
 export const reviewJobApplication = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
     const { jobId, applicationId } = req.params;
-    const { status, visitDate, appointmentDate, notes, rejectionReason } = req.body;
 
     const job = await Job.findById(jobId);
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
 
-    // Only job creator can review applications
-    if (job.postedBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to review applications for this job',
-      });
+    // Only job poster or admin can review
+    const isAdmin = req.user!.role === 'admin';
+    const isJobPoster = job.postedBy.toString() === req.user!._id.toString();
+
+    if (!isAdmin && !isJobPoster) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    const { status, appointmentDate, notes } = req.body;
+
+    if (!['approved', 'rejected'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Status must be approved or rejected' });
       return;
     }
 
     const application = await JobApplication.findById(applicationId);
     if (!application) {
-      res.status(404).json({
-        success: false,
-        message: 'Application not found',
-      });
+      res.status(404).json({ success: false, message: 'Application not found' });
       return;
     }
 
     application.status = status;
-    application.reviewedBy = req.user._id;
+    application.reviewedBy = req.user!._id;
     application.reviewedAt = new Date();
 
-    if (visitDate) application.visitDate = new Date(visitDate);
-    if (appointmentDate) application.appointmentDate = new Date(appointmentDate);
-    if (notes) application.notes = notes;
-    if (status === 'rejected' && rejectionReason) {
-      application.rejectionReason = rejectionReason;
+    if (status === 'approved' && appointmentDate) {
+      application.appointmentDate = new Date(appointmentDate);
+    }
+    if (notes) {
+      application.notes = notes;
     }
 
     await application.save();
 
+    // Create notification for the applicant
+    await JobNotification.create({
+      user: application.applicant,
+      type: status,
+      job: job._id,
+      application: application._id,
+      message: status === 'approved'
+        ? `Your application for "${job.title}" has been approved${notes ? `: ${notes}` : ''}`
+        : `Your application for "${job.title}" has been rejected${notes ? `: ${notes}` : ''}`,
+      appointmentDate: status === 'approved' && appointmentDate ? new Date(appointmentDate) : undefined,
+    });
+
     res.json({
       success: true,
-      message: `Application ${status} successfully`,
       data: application,
+      message: `Application ${status} successfully`,
     });
   } catch (error) {
     res.status(500).json({
@@ -328,46 +361,32 @@ export const reviewJobApplication = async (req: AuthRequest, res: Response): Pro
   }
 };
 
-// @desc    Update job
+// @desc    Update a job
 // @route   PUT /api/jobs/:id
 // @access  Private
 export const updateJob = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
     const job = await Job.findById(req.params.id);
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
 
-    // Check if user is the poster or admin
-    if (job.postedBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to update this job',
-      });
+    const isAdmin = req.user!.role === 'admin';
+    const isJobPoster = job.postedBy.toString() === req.user!._id.toString();
+
+    if (!isAdmin && !isJobPoster) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
 
-    const updatedJob = await Job.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
+    const updatedJob = await Job.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
 
     res.json({
       success: true,
-      message: 'Job updated successfully',
       data: updatedJob,
     });
   } catch (error) {
@@ -378,38 +397,28 @@ export const updateJob = async (req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-// @desc    Delete job
+// @desc    Delete a job
 // @route   DELETE /api/jobs/:id
 // @access  Private
 export const deleteJob = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
     const job = await Job.findById(req.params.id);
     if (!job) {
-      res.status(404).json({
-        success: false,
-        message: 'Job not found',
-      });
+      res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
 
-    // Check if user is the poster or admin
-    if (job.postedBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to delete this job',
-      });
+    const isAdmin = req.user!.role === 'admin';
+    const isJobPoster = job.postedBy.toString() === req.user!._id.toString();
+
+    if (!isAdmin && !isJobPoster) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
 
-    await Job.findByIdAndDelete(req.params.id);
+    job.status = 'deleted';
+    job.deletedBy = req.user!._id;
+    await job.save();
 
     res.json({
       success: true,
@@ -423,21 +432,17 @@ export const deleteJob = async (req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-// @desc    Get user's job applications
+// @desc    Get my job applications (as applicant)
 // @route   GET /api/jobs/my-applications
 // @access  Private
 export const getMyJobApplications = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
-    const applications = await JobApplication.find({ applicant: req.user._id })
-      .populate('job', 'title description')
+    const applications = await JobApplication.find({ applicant: req.user!._id })
+      .populate({
+        path: 'job',
+        select: 'title description category status deadline postedBy salary location',
+        populate: { path: 'postedBy', select: 'name email' },
+      })
       .sort({ createdAt: -1 });
 
     res.json({
@@ -452,28 +457,21 @@ export const getMyJobApplications = async (req: AuthRequest, res: Response): Pro
   }
 };
 
-// @desc    Get jobs posted by current user
+// @desc    Get my posted jobs
 // @route   GET /api/jobs/my-jobs
 // @access  Private
 export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
+    const jobs = await Job.find({
+      postedBy: req.user!._id,
+    }).populate('deletedBy', 'name').sort({ createdAt: -1 });
 
-    const jobs = await Job.find({ postedBy: req.user._id })
-      .populate('applicants', 'name email')
-      .sort({ createdAt: -1 });
+    const now = new Date();
 
-    // Add application count and expired status for each job
-    const jobsWithDetails = await Promise.all(
+    const jobsWithStats = await Promise.all(
       jobs.map(async (job) => {
         const applicationCount = await JobApplication.countDocuments({ job: job._id });
-        const isExpired = job.deadline && new Date(job.deadline) < new Date();
+        const isExpired = job.deadline ? new Date(job.deadline) < now : false;
         return {
           ...job.toObject(),
           applicationCount,
@@ -484,7 +482,7 @@ export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> 
 
     res.json({
       success: true,
-      data: jobsWithDetails,
+      data: jobsWithStats,
     });
   } catch (error) {
     res.status(500).json({
@@ -499,38 +497,33 @@ export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> 
 // @access  Private
 export const getJobStats = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
+    const userId = req.user!._id;
     const now = new Date();
 
-    // Get all jobs by user
-    const allJobs = await Job.find({ postedBy: req.user._id });
-    const totalJobs = allJobs.length;
+    // Only count non-deleted jobs
+    const myJobs = await Job.find({ postedBy: userId, status: { $ne: 'deleted' } });
 
-    // Count by status
-    const openJobs = allJobs.filter(j => j.status === 'open' && (!j.deadline || new Date(j.deadline) > now)).length;
-    const closedJobs = allJobs.filter(j => j.status === 'closed').length;
-    const filledJobs = allJobs.filter(j => j.status === 'filled').length;
-    const expiredJobs = allJobs.filter(j => j.deadline && new Date(j.deadline) < now && j.status === 'open').length;
+    const totalJobs = myJobs.length;
+    const openJobs = myJobs.filter((j) => j.status === 'open').length;
+    const closedJobs = myJobs.filter((j) => j.status === 'closed').length;
+    const filledJobs = myJobs.filter((j) => j.status === 'filled').length;
+    const expiredJobs = myJobs.filter(
+      (j) => j.status === 'open' && j.deadline && new Date(j.deadline) < now
+    ).length;
 
-    // Get all applications for user's jobs
-    const jobIds = allJobs.map(j => j._id);
-    const allApplications = await JobApplication.find({ job: { $in: jobIds } })
-      .populate('applicant', 'name email organizationName')
+    const jobIds = myJobs.map((j) => j._id);
+
+    const totalApplications = await JobApplication.countDocuments({ job: { $in: jobIds } });
+    const pendingApplications = await JobApplication.countDocuments({
+      job: { $in: jobIds },
+      status: 'pending',
+    });
+
+    const recentApplications = await JobApplication.find({ job: { $in: jobIds } })
+      .populate('applicant', 'name email')
       .populate('job', 'title')
-      .sort({ createdAt: -1 });
-
-    const totalApplications = allApplications.length;
-    const pendingApplications = allApplications.filter(a => a.status === 'pending').length;
-
-    // Recent applications (last 10)
-    const recentApplications = allApplications.slice(0, 10);
+      .sort({ createdAt: -1 })
+      .limit(10);
 
     res.json({
       success: true,
@@ -544,6 +537,69 @@ export const getJobStats = async (req: AuthRequest, res: Response): Promise<void
         pendingApplications,
         recentApplications,
       },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Get my job notifications
+// @route   GET /api/jobs/notifications
+// @access  Private
+export const getMyNotifications = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const notifications = await JobNotification.find({ user: req.user!._id })
+      .populate('job', 'title')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    const unreadCount = await JobNotification.countDocuments({
+      user: req.user!._id,
+      isRead: false,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        notifications,
+        unreadCount,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Mark notifications as read
+// @route   PUT /api/jobs/notifications/read
+// @access  Private
+export const markNotificationsRead = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { notificationIds } = req.body;
+
+    if (notificationIds && Array.isArray(notificationIds)) {
+      // Mark specific notifications as read
+      await JobNotification.updateMany(
+        { _id: { $in: notificationIds }, user: req.user!._id },
+        { isRead: true }
+      );
+    } else {
+      // Mark all notifications as read
+      await JobNotification.updateMany(
+        { user: req.user!._id, isRead: false },
+        { isRead: true }
+      );
+    }
+
+    res.json({
+      success: true,
+      message: 'Notifications marked as read',
     });
   } catch (error) {
     res.status(500).json({
