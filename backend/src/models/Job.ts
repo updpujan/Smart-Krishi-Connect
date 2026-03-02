@@ -1,81 +1,110 @@
-import mongoose, { Document, Schema } from 'mongoose';
+import mongoose, { Schema, Document } from 'mongoose';
+
+export interface ICustomField {
+  label: string;
+  type: 'text' | 'textarea' | 'file' | 'dropdown' | 'number' | 'date';
+  options?: string[];
+  required: boolean;
+}
 
 export interface IJob extends Document {
   title: string;
   description: string;
-  category: string;
+  category: string[];
   location?: {
     city?: string;
     district?: string;
   };
   salary?: {
-    min?: number;
-    max?: number;
+    type: 'negotiable' | 'amount' | 'both';
+    amount?: number;
     currency?: string;
   };
   requirements?: string[];
+  customFields?: ICustomField[];
   postedBy: mongoose.Types.ObjectId;
   postedByType: 'farmer' | 'organization';
   applicants: mongoose.Types.ObjectId[];
-  status: 'open' | 'closed' | 'filled';
+  status: 'open' | 'closed' | 'filled' | 'deleted';
+  deletedBy?: mongoose.Types.ObjectId;
   deadline?: Date;
 }
 
-const jobSchema = new Schema<IJob>({
-  title: {
+const customFieldSchema = new Schema({
+  label: { type: String, required: true },
+  type: {
     type: String,
+    enum: ['text', 'textarea', 'file', 'dropdown', 'number', 'date'],
     required: true,
-    trim: true,
+    default: 'text'
   },
-  description: {
-    type: String,
-    required: true,
-  },
-  category: {
-    type: String,
-    required: true,
-  },
-  location: {
-    city: String,
-    district: String,
-  },
-  salary: {
-    min: Number,
-    max: Number,
-    currency: {
+  options: [{ type: String }],
+  required: { type: Boolean, default: false }
+}, { _id: false });
+
+const jobSchema = new Schema<IJob>(
+  {
+    title: {
       type: String,
-      default: 'NPR',
+      required: [true, 'Job title is required'],
+      trim: true,
+    },
+    description: {
+      type: String,
+      required: [true, 'Job description is required'],
+    },
+    category: [{
+      type: String,
+      trim: true,
+    }],
+    location: {
+      city: { type: String },
+      district: { type: String },
+    },
+    salary: {
+      type: {
+        type: String,
+        enum: ['negotiable', 'amount', 'both'],
+      },
+      amount: { type: Number },
+      currency: { type: String, default: 'NPR' },
+    },
+    requirements: [{ type: String }],
+    customFields: [customFieldSchema],
+    postedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    postedByType: {
+      type: String,
+      enum: ['farmer', 'organization'],
+      required: true,
+    },
+    applicants: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    status: {
+      type: String,
+      enum: ['open', 'closed', 'filled', 'deleted'],
+      default: 'open',
+    },
+    deletedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    deadline: {
+      type: Date,
     },
   },
-  requirements: {
-    type: [String],
-    default: [],
-  },
-  postedBy: {
-    type: Schema.Types.ObjectId,
-    ref: 'User',
-    required: true,
-  },
-  postedByType: {
-    type: String,
-    enum: ['farmer', 'organization'],
-    required: true,
-  },
-  applicants: [{
-    type: Schema.Types.ObjectId,
-    ref: 'User',
-  }],
-  status: {
-    type: String,
-    enum: ['open', 'closed', 'filled'],
-    default: 'open',
-  },
-  deadline: Date,
-}, {
-  timestamps: true,
-});
+  {
+    timestamps: true,
+  }
+);
 
 const Job = mongoose.model<IJob>('Job', jobSchema);
 
 export default Job;
-
