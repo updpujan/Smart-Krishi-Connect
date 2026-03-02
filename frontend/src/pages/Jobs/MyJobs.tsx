@@ -1,41 +1,58 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import api from '../../utils/api';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../utils/api';
+
+import { CustomField } from '../../types';
 
 interface JobWithDetails {
     _id: string;
     title: string;
     description: string;
-    category: string;
+    category: string[];
     location?: { city?: string; district?: string };
-    salary?: { min?: number; max?: number; currency?: string };
-    status: 'open' | 'closed' | 'filled';
+    salary?: { type: 'negotiable' | 'amount' | 'both'; amount?: number; currency?: string };
+    requirements?: string[];
+    customFields?: CustomField[];
+    status: 'open' | 'closed' | 'filled' | 'deleted';
+    deletedBy?: { _id: string; name: string };
     deadline?: string;
     applicationCount: number;
     isExpired: boolean;
     createdAt: string;
 }
 
+const formatSalary = (salary?: JobWithDetails['salary']) => {
+    if (!salary || !salary.type) return 'Not specified';
+    if (salary.type === 'negotiable') return 'Negotiable';
+    const formatted = salary.amount ? `${salary.currency || 'NPR'} ${salary.amount.toLocaleString()}` : '';
+    if (salary.type === 'amount') return formatted;
+    if (salary.type === 'both') return `${formatted} (Negotiable)`;
+    return 'Not specified';
+};
+
 const MyJobs: React.FC = () => {
+    const { user } = useAuth();
     const [jobs, setJobs] = useState<JobWithDetails[]>([]);
     const [loading, setLoading] = useState(true);
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [formData, setFormData] = useState({
         title: '',
         description: '',
-        category: 'farm-worker',
         city: '',
         district: '',
-        salaryMin: '',
-        salaryMax: '',
+        salaryType: 'negotiable' as 'negotiable' | 'amount' | 'both',
+        salaryAmount: '',
+        salaryCurrency: 'NPR',
         deadline: '',
-        requirements: [] as string[],
     });
+    const [categories, setCategories] = useState<string[]>([]);
+    const [categoryInput, setCategoryInput] = useState('');
+    const [requirements, setRequirements] = useState<string[]>([]);
     const [requirementInput, setRequirementInput] = useState('');
+    const [customFields, setCustomFields] = useState<CustomField[]>([]);
     const [saving, setSaving] = useState(false);
-    const { user } = useAuth();
-    const navigate = useNavigate();
+
 
     useEffect(() => {
         fetchMyJobs();
@@ -56,30 +73,29 @@ const MyJobs: React.FC = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (categories.length === 0) {
+            alert('Please add at least one category');
+            return;
+        }
         setSaving(true);
         try {
-            const jobData = {
+            const salary: any = { type: formData.salaryType, currency: formData.salaryCurrency };
+            if (formData.salaryType === 'amount' || formData.salaryType === 'both') {
+                salary.amount = Number(formData.salaryAmount);
+            }
+
+            await api.post('/jobs', {
                 title: formData.title,
                 description: formData.description,
-                category: formData.category,
-                location: {
-                    city: formData.city,
-                    district: formData.district,
-                },
-                salary: {
-                    min: formData.salaryMin ? parseInt(formData.salaryMin) : undefined,
-                    max: formData.salaryMax ? parseInt(formData.salaryMax) : undefined,
-                    currency: 'NPR',
-                },
+                category: categories,
+                location: { city: formData.city, district: formData.district },
+                salary,
+                requirements,
+                customFields: customFields.filter(f => f.label.trim() !== ''),
                 deadline: formData.deadline || undefined,
-                requirements: formData.requirements,
-            };
-            await api.post('/jobs', jobData);
-            setShowCreateForm(false);
-            setFormData({
-                title: '', description: '', category: 'farm-worker', city: '', district: '',
-                salaryMin: '', salaryMax: '', deadline: '', requirements: [],
             });
+            setShowCreateForm(false);
+            resetForm();
             fetchMyJobs();
         } catch (error: any) {
             alert(error.response?.data?.message || 'Failed to create job');
@@ -88,194 +104,248 @@ const MyJobs: React.FC = () => {
         }
     };
 
+    const resetForm = () => {
+        setFormData({ title: '', description: '', city: '', district: '', salaryType: 'negotiable', salaryAmount: '', salaryCurrency: 'NPR', deadline: '' });
+        setCategories([]);
+        setCategoryInput('');
+        setRequirements([]);
+        setRequirementInput('');
+        setCustomFields([]);
+    };
+
     const handleStatusChange = async (jobId: string, newStatus: string) => {
         try {
             await api.put(`/jobs/${jobId}`, { status: newStatus });
             fetchMyJobs();
-        } catch (error) {
-            alert('Failed to update job status');
+        } catch (error: any) {
+            alert(error.response?.data?.message || 'Failed to update status');
         }
     };
 
     const handleDelete = async (jobId: string) => {
-        if (!window.confirm('Delete this job?')) return;
+        if (!window.confirm('Are you sure you want to delete this job?')) return;
         try {
             await api.delete(`/jobs/${jobId}`);
             fetchMyJobs();
-        } catch (error) {
-            alert('Failed to delete job');
+        } catch (error: any) {
+            alert(error.response?.data?.message || 'Failed to delete job');
+        }
+    };
+
+    // Category helpers
+    const addCategory = () => {
+        const trimmed = categoryInput.trim();
+        if (trimmed && !categories.includes(trimmed)) {
+            setCategories([...categories, trimmed]);
+            setCategoryInput('');
         }
     };
 
     const addRequirement = () => {
-        if (requirementInput.trim() && !formData.requirements.includes(requirementInput.trim())) {
-            setFormData({ ...formData, requirements: [...formData.requirements, requirementInput.trim()] });
+        const trimmed = requirementInput.trim();
+        if (trimmed && !requirements.includes(trimmed)) {
+            setRequirements([...requirements, trimmed]);
             setRequirementInput('');
         }
     };
 
+    // Custom field helpers
+    const addCustomField = () => {
+        setCustomFields([...customFields, { label: '', type: 'text', required: false }]);
+    };
+
+    const updateCustomField = (index: number, field: Partial<CustomField>) => {
+        const updated = [...customFields];
+        updated[index] = { ...updated[index], ...field };
+        setCustomFields(updated);
+    };
+
     const getStatusBadge = (job: JobWithDetails) => {
-        if (job.isExpired) {
-            return <span className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Expired</span>;
+        if (job.status === 'deleted') {
+            const isSelfDeleted = job.deletedBy?._id === user?._id;
+            const deleterLabel = isSelfDeleted ? (job.deletedBy?.name || 'You') : 'Admin';
+            return <span style={{ background: '#ffebee', color: '#c62828', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600' }}>Deleted by {deleterLabel}</span>;
         }
-        switch (job.status) {
-            case 'open': return <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">Open</span>;
-            case 'closed': return <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">Closed</span>;
-            case 'filled': return <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Filled</span>;
-            default: return null;
+        if (job.isExpired && job.status === 'open') {
+            return <span style={{ background: '#fff3e0', color: '#e65100', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600' }}>Expired</span>;
         }
+        const colors: Record<string, { bg: string; text: string }> = {
+            open: { bg: '#e8f5e9', text: '#2e7d32' },
+            closed: { bg: '#ffebee', text: '#c62828' },
+            filled: { bg: '#e3f2fd', text: '#1565c0' },
+        };
+        const c = colors[job.status] || { bg: '#f5f5f5', text: '#666' };
+        return <span style={{ background: c.bg, color: c.text, padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600' }}>{job.status}</span>;
     };
 
     if (loading) return <div className="text-center py-16 text-gray-600">Loading...</div>;
 
     return (
         <div className="p-8">
-            <div className="flex justify-between items-center mb-8">
-                <div>
-                    <h1 className="text-[#2d5016] text-3xl font-bold mb-2">My Jobs</h1>
-                    <p className="text-gray-600">Manage your job postings</p>
-                </div>
-                <button
-                    onClick={() => setShowCreateForm(true)}
-                    className="bg-[#2d5016] text-white px-6 py-3 rounded hover:bg-[#4a7c2a]"
-                >
-                    + Create Job
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <h1 className="text-[#2d5016] text-3xl font-bold">My Jobs</h1>
+                <button onClick={() => setShowCreateForm(!showCreateForm)} style={{ padding: '0.6rem 1.2rem', background: showCreateForm ? '#c62828' : '#2e7d32', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                    {showCreateForm ? 'Cancel' : '+ Create Job'}
                 </button>
             </div>
 
-            {/* Create Modal */}
+            {/* Create Job Form */}
             {showCreateForm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-                        <h2 className="text-2xl font-bold mb-4">Create Job Post</h2>
-                        <form onSubmit={handleSubmit}>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 font-medium mb-2">Title *</label>
-                                <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded" required />
+                <div style={{ background: 'white', padding: '1.5rem', borderRadius: '12px', marginBottom: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
+                    <h2 style={{ marginBottom: '1rem', fontSize: '1.3rem', fontWeight: '700' }}>Create New Job</h2>
+                    <form onSubmit={handleSubmit}>
+                        {/* Title */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Title *</label>
+                            <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} required style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
+                        </div>
+                        {/* Description */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Description *</label>
+                            <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} required rows={4} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc', resize: 'vertical' }} />
+                        </div>
+                        {/* Categories */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Categories *</label>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.3rem' }}>
+                                {categories.map((cat, i) => (
+                                    <span key={i} style={{ background: '#e8f5e9', color: '#2e7d32', padding: '0.2rem 0.5rem', borderRadius: '16px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                                        {cat} <button type="button" onClick={() => setCategories(categories.filter((_, ci) => ci !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c62828', fontWeight: 'bold' }}>×</button>
+                                    </span>
+                                ))}
                             </div>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 font-medium mb-2">Description *</label>
-                                <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded" rows={4} required />
+                            <div style={{ display: 'flex', gap: '0.3rem' }}>
+                                <input type="text" value={categoryInput} onChange={(e) => setCategoryInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } }} placeholder="Add category..." style={{ flex: 1, padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
+                                <button type="button" onClick={addCategory} style={{ padding: '0.5rem 1rem', background: '#2e7d32', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">Category</label>
-                                    <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded">
-                                        <option value="farm-worker">Farm Worker</option>
-                                        <option value="manager">Manager</option>
-                                        <option value="technician">Technician</option>
-                                        <option value="other">Other</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">Deadline</label>
-                                    <input type="date" value={formData.deadline} onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" />
-                                </div>
+                        </div>
+                        {/* Location */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem' }}>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>City</label>
+                                <input type="text" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">City</label>
-                                    <input type="text" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" />
-                                </div>
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">District</label>
-                                    <input type="text" value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" />
-                                </div>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>District</label>
+                                <input type="text" value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">Min Salary (NPR)</label>
-                                    <input type="number" value={formData.salaryMin} onChange={(e) => setFormData({ ...formData, salaryMin: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" />
-                                </div>
-                                <div>
-                                    <label className="block text-gray-700 font-medium mb-2">Max Salary (NPR)</label>
-                                    <input type="number" value={formData.salaryMax} onChange={(e) => setFormData({ ...formData, salaryMax: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" />
-                                </div>
+                        </div>
+                        {/* Salary */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Salary</label>
+                            <select value={formData.salaryType} onChange={(e) => setFormData({ ...formData, salaryType: e.target.value as any })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc', marginBottom: '0.3rem' }}>
+                                <option value="negotiable">Negotiable</option>
+                                <option value="amount">Amount</option>
+                                <option value="both">Both (Amount + Negotiable)</option>
+                            </select>
+                            {(formData.salaryType === 'amount' || formData.salaryType === 'both') && (
+                                <input type="number" value={formData.salaryAmount} onChange={(e) => setFormData({ ...formData, salaryAmount: e.target.value })} placeholder="Enter amount" style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc', marginTop: '0.3rem' }} />
+                            )}
+                        </div>
+                        {/* Requirements */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Requirements</label>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.3rem' }}>
+                                {requirements.map((r, i) => (
+                                    <span key={i} style={{ background: '#e3f2fd', color: '#1565c0', padding: '0.2rem 0.5rem', borderRadius: '16px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                                        {r} <button type="button" onClick={() => setRequirements(requirements.filter((_, ri) => ri !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c62828', fontWeight: 'bold' }}>×</button>
+                                    </span>
+                                ))}
                             </div>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 font-medium mb-2">Requirements</label>
-                                <div className="flex gap-2 mb-2">
-                                    <input type="text" value={requirementInput} onChange={(e) => setRequirementInput(e.target.value)}
-                                        onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addRequirement())}
-                                        placeholder="Add requirement" className="flex-1 px-4 py-2 border border-gray-300 rounded" />
-                                    <button type="button" onClick={addRequirement} className="bg-[#2d5016] text-white px-4 py-2 rounded">Add</button>
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                    {formData.requirements.map((req, i) => (
-                                        <span key={i} className="bg-green-100 text-green-800 px-3 py-1 rounded text-sm flex items-center gap-2">
-                                            {req}
-                                            <button type="button" onClick={() => setFormData({ ...formData, requirements: formData.requirements.filter((_, idx) => idx !== i) })} className="hover:text-red-600">×</button>
-                                        </span>
-                                    ))}
-                                </div>
+                            <div style={{ display: 'flex', gap: '0.3rem' }}>
+                                <input type="text" value={requirementInput} onChange={(e) => setRequirementInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRequirement(); } }} placeholder="Add requirement..." style={{ flex: 1, padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
+                                <button type="button" onClick={addRequirement} style={{ padding: '0.5rem 1rem', background: '#1565c0', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
                             </div>
-                            <div className="flex gap-4 justify-end">
-                                <button type="button" onClick={() => setShowCreateForm(false)} className="bg-gray-300 text-gray-700 px-6 py-2 rounded">Cancel</button>
-                                <button type="submit" disabled={saving} className="bg-[#2d5016] text-white px-6 py-2 rounded disabled:opacity-50">{saving ? 'Saving...' : 'Create Job'}</button>
-                            </div>
-                        </form>
-                    </div>
+                        </div>
+                        {/* Deadline */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Deadline</label>
+                            <input type="date" value={formData.deadline} onChange={(e) => setFormData({ ...formData, deadline: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }} />
+                        </div>
+                        {/* Custom Fields */}
+                        <div style={{ marginBottom: '1rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.3rem', fontWeight: '600' }}>Custom Application Fields</label>
+                            <p style={{ color: '#666', fontSize: '0.8rem', marginBottom: '0.3rem' }}>Custom fields applicants must fill when applying</p>
+                            {customFields.map((field, i) => (
+                                <div key={i} style={{ background: '#f9f9f9', padding: '0.8rem', borderRadius: '8px', marginBottom: '0.3rem', border: '1px solid #e0e0e0' }}>
+                                    <div style={{ display: 'flex', gap: '0.3rem', marginBottom: '0.3rem' }}>
+                                        <input type="text" value={field.label} onChange={(e) => updateCustomField(i, { label: e.target.value })} placeholder="Field label" style={{ flex: 2, padding: '0.4rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.9rem' }} />
+                                        <select value={field.type} onChange={(e) => updateCustomField(i, { type: e.target.value as CustomField['type'] })} style={{ flex: 1, padding: '0.4rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.9rem' }}>
+                                            <option value="text">Text</option>
+                                            <option value="textarea">Long Text</option>
+                                            <option value="number">Number</option>
+                                            <option value="date">Date</option>
+                                            <option value="file">File</option>
+                                            <option value="dropdown">Dropdown</option>
+                                        </select>
+                                        <button type="button" onClick={() => setCustomFields(customFields.filter((_, ci) => ci !== i))} style={{ background: '#ef5350', color: 'white', border: 'none', borderRadius: '6px', padding: '0.3rem 0.6rem', cursor: 'pointer', fontSize: '0.8rem' }}>✕</button>
+                                    </div>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                                        <input type="checkbox" checked={field.required} onChange={(e) => updateCustomField(i, { required: e.target.checked })} />Required
+                                    </label>
+                                    {field.type === 'dropdown' && (
+                                        <div style={{ marginTop: '0.3rem' }}>
+                                            {(field.options || []).map((opt, oi) => (
+                                                <div key={oi} style={{ display: 'flex', gap: '0.2rem', marginBottom: '0.2rem' }}>
+                                                    <input type="text" value={opt} onChange={(e) => { const opts = [...(field.options || [])]; opts[oi] = e.target.value; updateCustomField(i, { options: opts }); }} placeholder={`Option ${oi + 1}`} style={{ flex: 1, padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc', fontSize: '0.8rem' }} />
+                                                    <button type="button" onClick={() => { const opts = (field.options || []).filter((_, c) => c !== oi); updateCustomField(i, { options: opts }); }} style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer' }}>×</button>
+                                                </div>
+                                            ))}
+                                            <button type="button" onClick={() => updateCustomField(i, { options: [...(field.options || []), ''] })} style={{ background: '#e8eaf6', color: '#283593', border: 'none', borderRadius: '4px', padding: '0.2rem 0.5rem', cursor: 'pointer', fontSize: '0.75rem' }}>+ Option</button>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                            <button type="button" onClick={addCustomField} style={{ background: '#fff3e0', color: '#e65100', border: '1px dashed #e65100', borderRadius: '8px', padding: '0.4rem 0.8rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem' }}>+ Add Custom Field</button>
+                        </div>
+                        <button type="submit" disabled={saving} style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', background: saving ? '#aaa' : '#2e7d32', color: 'white', border: 'none', cursor: saving ? 'default' : 'pointer', fontWeight: '700', fontSize: '1rem' }}>
+                            {saving ? 'Creating...' : 'Create Job'}
+                        </button>
+                    </form>
                 </div>
             )}
 
             {/* Jobs List */}
             {jobs.length === 0 ? (
-                <div className="bg-white rounded-lg shadow-md p-8 text-center">
-                    <h3 className="text-xl font-semibold text-gray-700 mb-2">No Jobs Yet</h3>
-                    <p className="text-gray-500 mb-4">Create your first job post to start receiving applications.</p>
-                    <button onClick={() => setShowCreateForm(true)} className="bg-[#2d5016] text-white px-6 py-2 rounded">Create Job</button>
-                </div>
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#999' }}>No jobs posted yet.</div>
             ) : (
-                <div className="space-y-6">
+                <div style={{ display: 'grid', gap: '1rem' }}>
                     {jobs.map((job) => (
-                        <div key={job._id} className="bg-white rounded-lg shadow-md overflow-hidden">
-                            <div className="p-6 border-b border-gray-100">
-                                <div className="flex justify-between items-start">
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-3 mb-2">
-                                            <h3 className="text-xl font-bold text-[#2d5016]">{job.title}</h3>
-                                            {getStatusBadge(job)}
-                                        </div>
-                                        <p className="text-gray-600 text-sm mb-2">{job.description.substring(0, 150)}...</p>
-                                        <div className="flex items-center gap-4 text-sm text-gray-500">
-                                            <span>📍 {job.location?.city || job.location?.district || 'Not specified'}</span>
-                                            {job.salary?.min && <span>💰 NPR {job.salary.min.toLocaleString()} - {job.salary.max?.toLocaleString()}</span>}
-                                            {job.deadline && <span>📅 Deadline: {new Date(job.deadline).toLocaleDateString()}</span>}
-                                        </div>
+                        <div key={job._id} style={{ background: 'white', borderRadius: '12px', padding: '1.2rem 1.5rem', border: '1px solid #e0e0e0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '600' }}>{job.title}</h3>
+                                        {getStatusBadge(job)}
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        {!job.isExpired && job.status === 'open' && (
-                                            <button onClick={() => handleStatusChange(job._id, 'closed')}
-                                                className="px-4 py-2 rounded text-sm font-medium bg-yellow-100 text-yellow-800 hover:bg-yellow-200">Close</button>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', margin: '0.3rem 0' }}>
+                                        {job.category.map((cat, i) => (
+                                            <span key={i} style={{ background: '#f3e5f5', color: '#7b1fa2', padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '500' }}>{cat}</span>
+                                        ))}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem', color: '#666', marginTop: '0.3rem' }}>
+                                        {job.location && (job.location.city || job.location.district) && (
+                                            <span>📍 {[job.location.city, job.location.district].filter(Boolean).join(', ')}</span>
                                         )}
-                                        {job.status === 'closed' && (
-                                            <button onClick={() => handleStatusChange(job._id, 'open')}
-                                                className="px-4 py-2 rounded text-sm font-medium bg-green-100 text-green-800 hover:bg-green-200">Reopen</button>
-                                        )}
-                                        <button onClick={() => handleDelete(job._id)} className="bg-red-500 text-white px-4 py-2 rounded text-sm hover:bg-red-600">Delete</button>
+                                        <span>💰 {formatSalary(job.salary)}</span>
+                                        <span>📋 {job.applicationCount} applications</span>
+                                        {job.deadline && <span>📅 {new Date(job.deadline).toLocaleDateString()}</span>}
                                     </div>
                                 </div>
-                            </div>
-                            <div className="p-6 bg-gray-50">
-                                <div className="flex justify-between items-center">
-                                    <h4 className="font-semibold text-gray-700">Applications ({job.applicationCount})</h4>
-                                    {job.applicationCount > 0 && (
-                                        <Link to={`/job-portal/job/${job._id}/applications`} className="text-[#2d5016] hover:underline font-medium">
-                                            View Applicants →
-                                        </Link>
+                                <div style={{ display: 'flex', gap: '0.4rem', marginLeft: '1rem', flexShrink: 0 }}>
+                                    {job.status !== 'deleted' && (
+                                        <Link to={`/job-portal/job/${job._id}/applications`} style={{ padding: '0.4rem 0.8rem', background: '#e3f2fd', color: '#1565c0', borderRadius: '8px', textDecoration: 'none', fontSize: '0.8rem', fontWeight: '600' }}>Applications</Link>
+                                    )}
+                                    {job.status === 'open' && (
+                                        <button onClick={() => handleStatusChange(job._id, 'closed')} style={{ padding: '0.4rem 0.8rem', background: '#fff3e0', color: '#e65100', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}>Close</button>
+                                    )}
+                                    {job.status === 'closed' && (
+                                        <button onClick={() => handleStatusChange(job._id, 'open')} style={{ padding: '0.4rem 0.8rem', background: '#e8f5e9', color: '#2e7d32', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}>Reopen</button>
+                                    )}
+                                    {job.status !== 'deleted' && (
+                                        <button onClick={() => handleDelete(job._id)} style={{ padding: '0.4rem 0.8rem', background: '#ffebee', color: '#c62828', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}>Delete</button>
                                     )}
                                 </div>
-                                {job.applicationCount === 0 && (
-                                    <p className="text-gray-500 text-sm mt-2">No applications yet</p>
-                                )}
                             </div>
                         </div>
                     ))}
