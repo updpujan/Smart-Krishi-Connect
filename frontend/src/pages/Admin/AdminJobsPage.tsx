@@ -1,263 +1,294 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 interface JobData {
     _id: string;
     title: string;
     description: string;
-    category: string;
+    category: string[];
     location?: { city?: string; district?: string };
-    salary?: { min?: number; max?: number; currency?: string };
+    salary?: { type: 'negotiable' | 'amount' | 'both'; amount?: number; currency?: string };
     requirements?: string[];
     postedBy: { _id: string; name: string; email: string };
     postedByType: string;
     applicants: string[];
     status: string;
+    deletedBy?: { _id: string; name: string };
     deadline?: string;
     createdAt: string;
+}
+
+interface CustomFieldAnswerData {
+    fieldLabel: string;
+    fieldType: string;
+    value: string;
+    originalFileName?: string;
 }
 
 interface ApplicationData {
     _id: string;
     applicant: { _id: string; name: string; email: string };
-    experience: string;
+    documents?: string[];
+    customFieldAnswers?: CustomFieldAnswerData[];
     status: string;
+    appointmentDate?: string;
+    notes?: string;
     createdAt: string;
 }
+
+const formatSalary = (salary?: JobData['salary']) => {
+    if (!salary || !salary.type) return 'N/A';
+    if (salary.type === 'negotiable') return 'Negotiable';
+    const formatted = salary.amount ? `${salary.currency || 'NPR'} ${salary.amount.toLocaleString()}` : '';
+    if (salary.type === 'amount') return formatted;
+    if (salary.type === 'both') return `${formatted} (Negotiable)`;
+    return 'N/A';
+};
 
 const AdminJobsPage: React.FC = () => {
     const [jobs, setJobs] = useState<JobData[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    const [categoryFilter, setCategoryFilter] = useState('');
     const [page, setPage] = useState(1);
-    const [pagination, setPagination] = useState({ total: 0, pages: 1 });
+    const [totalPages, setTotalPages] = useState(1);
+
+    // Detail / Application view
     const [selectedJob, setSelectedJob] = useState<JobData | null>(null);
     const [applications, setApplications] = useState<ApplicationData[]>([]);
-    const [detailLoading, setDetailLoading] = useState(false);
-    const [actionLoading, setActionLoading] = useState(false);
+    const [loadingApps, setLoadingApps] = useState(false);
 
     const fetchJobs = useCallback(async () => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
-            params.set('page', page.toString());
-            params.set('limit', '20');
-            if (search) params.set('search', search);
-            if (statusFilter) params.set('status', statusFilter);
-            if (categoryFilter) params.set('category', categoryFilter);
+            params.append('page', page.toString());
+            params.append('limit', '20');
+            if (search) params.append('search', search);
+            if (statusFilter) params.append('status', statusFilter);
 
-            const res = await api.get(`/admin/jobs-manage?${params.toString()}`);
-            if (res.data.success) {
-                setJobs(res.data.data.jobs);
-                setPagination(res.data.data.pagination);
+            const { data } = await api.get(`/admin/jobs-manage?${params.toString()}`);
+            if (data.success) {
+                setJobs(data.data.jobs);
+                setTotalPages(data.data.pagination.pages);
             }
-        } catch (err) { console.error('Error fetching jobs:', err); }
-        finally { setLoading(false); }
-    }, [page, search, statusFilter, categoryFilter]);
+        } catch (error) {
+            console.error('Error fetching jobs:', error);
+        } finally {
+            setLoading(false);
+        }
+    }, [page, search, statusFilter]);
 
-    useEffect(() => { fetchJobs(); }, [fetchJobs]);
-    useEffect(() => { setPage(1); }, [search, statusFilter, categoryFilter]);
+    useEffect(() => {
+        fetchJobs();
+    }, [fetchJobs]);
 
     const openJobDetail = async (job: JobData) => {
         setSelectedJob(job);
-        setDetailLoading(true);
+        setLoadingApps(true);
         try {
-            const res = await api.get(`/admin/jobs-manage/${job._id}`);
-            if (res.data.success) {
-                setSelectedJob(res.data.data.job);
-                setApplications(res.data.data.applications);
+            const { data } = await api.get(`/admin/jobs-manage/${job._id}`);
+            if (data.success) {
+                setApplications(data.data.applications || []);
             }
-        } catch (err) { console.error('Error fetching job detail:', err); }
-        finally { setDetailLoading(false); }
+        } catch (error) {
+            console.error('Error:', error);
+        } finally {
+            setLoadingApps(false);
+        }
     };
 
     const handleModerate = async (action: string) => {
         if (!selectedJob) return;
-        setActionLoading(true);
+        if (!window.confirm(`Are you sure you want to ${action} this job?`)) return;
         try {
             await api.put(`/admin/jobs-manage/${selectedJob._id}/moderate`, { action });
-            if (action === 'remove') {
-                setSelectedJob(null);
-            } else {
-                const res = await api.get(`/admin/jobs-manage/${selectedJob._id}`);
-                if (res.data.success) setSelectedJob(res.data.data.job);
-            }
+            setSelectedJob(null);
             fetchJobs();
-        } catch (err) { console.error('Error moderating job:', err); }
-        finally { setActionLoading(false); }
+        } catch (error: any) {
+            alert(error.response?.data?.message || 'Failed to moderate');
+        }
     };
 
-    const getStatusBadge = (status: string) => {
-        if (status === 'closed') return { label: 'Closed', color: 'bg-gray-100 text-gray-700' };
-        if (status === 'filled') return { label: 'Filled', color: 'bg-blue-100 text-blue-700' };
-        return { label: 'Open', color: 'bg-green-100 text-green-700' };
+    const getStatusBadge = (status: string, deletedBy?: { _id: string; name: string }, postedById?: string) => {
+        if (status === 'deleted') {
+            const isAdminDeleted = !deletedBy || (postedById && deletedBy._id !== postedById);
+            const label = isAdminDeleted ? `Admin (${deletedBy?.name || 'Admin'})` : deletedBy?.name || 'Unknown';
+            return <span style={{ background: '#ffebee', color: '#c62828', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600' }}>Deleted by {label}</span>;
+        }
+        const colors: Record<string, { bg: string; text: string }> = {
+            open: { bg: '#e8f5e9', text: '#2e7d32' },
+            closed: { bg: '#fff3e0', text: '#e65100' },
+            filled: { bg: '#e3f2fd', text: '#1565c0' },
+        };
+        const c = colors[status] || { bg: '#f5f5f5', text: '#666' };
+        return <span style={{ background: c.bg, color: c.text, padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600' }}>{status}</span>;
     };
 
     return (
-        <div className="p-6 min-h-full">
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">Job Management</h1>
-                <p className="text-gray-500 text-sm mt-1">Manage all job listings, view applicants, and moderate content</p>
-            </div>
+        <div style={{ padding: '1.5rem' }}>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: '700', marginBottom: '1rem' }}>Job Management</h1>
 
-            {/* Search & Filters */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
-                <div className="flex flex-wrap gap-3">
-                    <div className="flex-1 min-w-[240px]">
-                        <div className="relative">
-                            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                            <input type="text" placeholder="Search jobs..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 focus:border-[#2d5016]" />
-                        </div>
-                    </div>
-                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30">
-                        <option value="">All Status</option>
-                        <option value="open">Open</option>
-                        <option value="closed">Closed</option>
-                        <option value="filled">Filled</option>
-                    </select>
-                    <input type="text" placeholder="Filter by category..." value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30" />
-                </div>
+            {/* Filters */}
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                    placeholder="Search by title, description, or category..."
+                    style={{ flex: 1, minWidth: '200px', padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }}
+                />
+                <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #ccc' }}>
+                    <option value="">All Statuses</option>
+                    <option value="open">Open</option>
+                    <option value="closed">Closed</option>
+                    <option value="filled">Filled</option>
+                    <option value="deleted">Deleted</option>
+                </select>
+                <button onClick={fetchJobs} style={{ padding: '0.5rem 1rem', background: '#2d5016', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Search</button>
             </div>
 
             {/* Jobs Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                {loading ? (
-                    <div className="flex items-center justify-center py-20 text-gray-500">Loading jobs...</div>
-                ) : jobs.length === 0 ? (
-                    <div className="flex items-center justify-center py-20 text-gray-500">No jobs found</div>
-                ) : (
-                    <>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="bg-gray-50 border-b border-gray-200">
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Title</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Category</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Posted By</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Applicants</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Status</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Deadline</th>
-                                        <th className="text-left px-4 py-3 font-semibold text-gray-600">Date</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {jobs.map(job => {
-                                        const badge = getStatusBadge(job.status);
-                                        return (
-                                            <tr key={job._id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => openJobDetail(job)}>
-                                                <td className="px-4 py-3 font-medium text-gray-800 max-w-[200px] truncate">{job.title}</td>
-                                                <td className="px-4 py-3 text-gray-600 capitalize">{job.category}</td>
-                                                <td className="px-4 py-3 text-gray-600">{job.postedBy?.name || '—'}</td>
-                                                <td className="px-4 py-3 text-gray-600">{job.applicants?.length || 0}</td>
-                                                <td className="px-4 py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${badge.color}`}>{badge.label}</span></td>
-                                                <td className="px-4 py-3 text-gray-500 text-xs">{job.deadline ? new Date(job.deadline).toLocaleDateString() : '—'}</td>
-                                                <td className="px-4 py-3 text-gray-500 text-xs">{new Date(job.createdAt).toLocaleDateString()}</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
-                            <span className="text-xs text-gray-500">Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, pagination.total)} of {pagination.total}</span>
-                            <div className="flex gap-1">
-                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1 text-xs rounded border disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                                <span className="px-3 py-1 text-xs text-gray-600">Page {page} of {pagination.pages}</span>
-                                <button disabled={page >= pagination.pages} onClick={() => setPage(p => p + 1)} className="px-3 py-1 text-xs rounded border disabled:opacity-40 hover:bg-gray-100">Next</button>
-                            </div>
-                        </div>
-                    </>
-                )}
-            </div>
+            {loading ? (
+                <p>Loading...</p>
+            ) : (
+                <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+                        <thead>
+                            <tr style={{ background: '#f5f5f5', textAlign: 'left' }}>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Title</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Categories</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Location</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Salary</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Posted By</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Status</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Applicants</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Date</th>
+                                <th style={{ padding: '0.7rem', borderBottom: '2px solid #e0e0e0' }}>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {jobs.map((job) => (
+                                <tr key={job._id} style={{ borderBottom: '1px solid #eee' }}>
+                                    <td style={{ padding: '0.6rem 0.7rem', fontWeight: '500' }}>{job.title}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem' }}>
+                                            {job.category.map((cat, i) => (
+                                                <span key={i} style={{ background: '#f3e5f5', color: '#7b1fa2', padding: '0.1rem 0.4rem', borderRadius: '8px', fontSize: '0.7rem' }}>{cat}</span>
+                                            ))}
+                                        </div>
+                                    </td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>
+                                        {job.location ? [job.location.city, job.location.district].filter(Boolean).join(', ') || '-' : '-'}
+                                    </td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>{formatSalary(job.salary)}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>{job.postedBy?.name || 'Unknown'}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>{getStatusBadge(job.status, job.deletedBy, job.postedBy?._id)}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>{job.applicants?.length || 0}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem', fontSize: '0.8rem' }}>{new Date(job.createdAt).toLocaleDateString()}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem' }}>
+                                        <button onClick={() => openJobDetail(job)} style={{ padding: '0.3rem 0.6rem', background: '#e3f2fd', color: '#1565c0', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}>View</button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginTop: '1rem' }}>
+                    <button disabled={page <= 1} onClick={() => setPage(page - 1)} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', border: '1px solid #ccc', cursor: page <= 1 ? 'default' : 'pointer', background: 'white' }}>Previous</button>
+                    <span style={{ padding: '0.4rem 0.8rem', fontSize: '0.9rem' }}>Page {page} / {totalPages}</span>
+                    <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', border: '1px solid #ccc', cursor: page >= totalPages ? 'default' : 'pointer', background: 'white' }}>Next</button>
+                </div>
+            )}
 
             {/* Job Detail Modal */}
             {selectedJob && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => { setSelectedJob(null); setApplications([]); }}>
-                    <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-2xl">
-                            <h2 className="text-lg font-bold text-gray-800">Job Details</h2>
-                            <button onClick={() => { setSelectedJob(null); setApplications([]); }} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '3rem', overflow: 'auto' }} onClick={() => setSelectedJob(null)}>
+                    <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '700px', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.2)', marginBottom: '2rem' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ padding: '1.2rem 1.5rem', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: 'white', zIndex: 1 }}>
+                            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>{selectedJob.title}</h2>
+                            <button onClick={() => setSelectedJob(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.5rem', color: '#666' }}>×</button>
                         </div>
-                        {detailLoading ? (
-                            <div className="p-10 text-center text-gray-500">Loading...</div>
-                        ) : (
-                            <div className="p-6 space-y-6">
-                                <div>
-                                    <h3 className="text-xl font-bold text-gray-800">{selectedJob.title}</h3>
-                                    <p className="text-gray-500 text-sm mt-1">{selectedJob.description}</p>
-                                    <div className="flex gap-2 mt-2">
-                                        <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs capitalize">{selectedJob.category}</span>
-                                        {(() => { const b = getStatusBadge(selectedJob.status); return <span className={`px-2 py-0.5 rounded text-xs font-medium ${b.color}`}>{b.label}</span>; })()}
-                                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs capitalize">{selectedJob.postedByType}</span>
-                                    </div>
-                                </div>
+                        <div style={{ padding: '1.5rem' }}>
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                                {getStatusBadge(selectedJob.status, selectedJob.deletedBy, selectedJob.postedBy?._id)}
+                                <span style={{ fontSize: '0.85rem', color: '#666' }}>by {selectedJob.postedBy?.name} ({selectedJob.postedBy?.email})</span>
+                            </div>
 
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                    <div className="bg-gray-50 rounded-lg p-3">
-                                        <div className="text-xs text-gray-500">Salary Range</div>
-                                        <div className="text-sm font-medium">{selectedJob.salary?.min && selectedJob.salary?.max ? `${selectedJob.salary.currency || 'NPR'} ${selectedJob.salary.min} - ${selectedJob.salary.max}` : '—'}</div>
-                                    </div>
-                                    <div className="bg-gray-50 rounded-lg p-3">
-                                        <div className="text-xs text-gray-500">Location</div>
-                                        <div className="text-sm font-medium">{selectedJob.location?.city || '—'}{selectedJob.location?.district ? `, ${selectedJob.location.district}` : ''}</div>
-                                    </div>
-                                    <div className="bg-gray-50 rounded-lg p-3">
-                                        <div className="text-xs text-gray-500">Deadline</div>
-                                        <div className="text-sm font-medium">{selectedJob.deadline ? new Date(selectedJob.deadline).toLocaleDateString() : '—'}</div>
-                                    </div>
-                                    <div className="bg-gray-50 rounded-lg p-3">
-                                        <div className="text-xs text-gray-500">Posted By</div>
-                                        <div className="text-sm font-medium">{selectedJob.postedBy?.name || '—'}</div>
-                                    </div>
-                                </div>
-
-                                {selectedJob.requirements && selectedJob.requirements.length > 0 && (
-                                    <div>
-                                        <h4 className="text-sm font-semibold text-gray-700 mb-1">Requirements</h4>
-                                        <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
-                                            {selectedJob.requirements.map((r, i) => <li key={i}>{r}</li>)}
-                                        </ul>
-                                    </div>
-                                )}
-
-                                {/* Applications */}
-                                {applications.length > 0 && (
-                                    <div>
-                                        <h4 className="text-sm font-semibold text-gray-700 mb-2">Applications ({applications.length})</h4>
-                                        <div className="space-y-2 max-h-48 overflow-y-auto">
-                                            {applications.map(app => (
-                                                <div key={app._id} className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
-                                                    <div>
-                                                        <span className="font-medium">{app.applicant?.name}</span>
-                                                        <span className="text-gray-400 ml-2">{app.applicant?.email}</span>
-                                                    </div>
-                                                    <div className="flex gap-2 items-center">
-                                                        <span className={`px-2 py-0.5 rounded capitalize ${app.status === 'approved' ? 'bg-green-100 text-green-700' : app.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{app.status}</span>
-                                                        <span className="text-gray-400">{new Date(app.createdAt).toLocaleDateString()}</span>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Actions */}
-                                <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-200">
-                                    {selectedJob.status === 'open' && (
-                                        <button onClick={() => handleModerate('close')} disabled={actionLoading} className="px-3 py-2 bg-orange-500 text-white rounded-lg text-xs font-medium hover:bg-orange-600 disabled:opacity-50">
-                                            ⏸ Close Job
-                                        </button>
-                                    )}
-                                    <button onClick={() => { if (window.confirm('Are you sure you want to remove this job?')) handleModerate('remove'); }} disabled={actionLoading} className="px-3 py-2 bg-red-600 text-white rounded-lg text-xs font-medium hover:bg-red-700 disabled:opacity-50">
-                                        🗑 Remove Job
-                                    </button>
+                            {/* Categories */}
+                            <div style={{ marginBottom: '0.8rem' }}>
+                                <strong style={{ fontSize: '0.85rem' }}>Categories:</strong>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.2rem' }}>
+                                    {selectedJob.category.map((cat, i) => (
+                                        <span key={i} style={{ background: '#f3e5f5', color: '#7b1fa2', padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.75rem' }}>{cat}</span>
+                                    ))}
                                 </div>
                             </div>
-                        )}
+
+                            <p style={{ marginBottom: '0.8rem' }}><strong>Location:</strong> {selectedJob.location ? [selectedJob.location.city, selectedJob.location.district].filter(Boolean).join(', ') || 'N/A' : 'N/A'}</p>
+                            <p style={{ marginBottom: '0.8rem' }}><strong>Salary:</strong> {formatSalary(selectedJob.salary)}</p>
+                            {selectedJob.deadline && <p style={{ marginBottom: '0.8rem' }}><strong>Deadline:</strong> {new Date(selectedJob.deadline).toLocaleDateString()}</p>}
+                            <p style={{ marginBottom: '1rem', lineHeight: '1.6' }}><strong>Description:</strong><br />{selectedJob.description}</p>
+
+                            {/* Admin Actions */}
+                            {selectedJob.status !== 'deleted' && (
+                                <div style={{ marginBottom: '1.5rem', display: 'flex', gap: '0.5rem' }}>
+                                    <button onClick={() => handleModerate('delete')} style={{ padding: '0.5rem 1rem', background: '#c62828', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>🗑️ Delete Job</button>
+                                </div>
+                            )}
+                            {selectedJob.status === 'deleted' && (
+                                <div style={{ padding: '0.8rem', background: '#ffebee', borderRadius: '8px', color: '#c62828', marginBottom: '1rem', fontWeight: '500', fontSize: '0.9rem' }}>
+                                    This job has been deleted by admin
+                                </div>
+                            )}
+
+                            {/* Applications */}
+                            <h3 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '0.8rem', borderTop: '1px solid #e0e0e0', paddingTop: '1rem' }}>Applications ({applications.length})</h3>
+                            {loadingApps ? (
+                                <p>Loading applications...</p>
+                            ) : applications.length === 0 ? (
+                                <p style={{ color: '#999' }}>No applications</p>
+                            ) : (
+                                applications.map((app) => (
+                                    <div key={app._id} style={{ padding: '0.8rem', background: '#f9f9f9', borderRadius: '8px', marginBottom: '0.5rem', border: '1px solid #eee' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                                            <strong>{app.applicant?.name || 'Unknown'}</strong>
+                                            {getStatusBadge(app.status)}
+                                        </div>
+                                        <p style={{ margin: 0, fontSize: '0.85rem', color: '#666' }}>{app.applicant?.email}</p>
+                                        {app.documents && app.documents.length > 0 && (
+                                            <div style={{ marginTop: '0.3rem' }}>
+                                                {app.documents.map((doc, i) => (
+                                                    <a key={i} href={`${API_BASE}/uploads/${doc}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', padding: '0.2rem 0.5rem', background: '#e3f2fd', color: '#1565c0', borderRadius: '6px', fontSize: '0.75rem', textDecoration: 'none', marginRight: '0.3rem' }}>📎 {doc.split('/').pop()}</a>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {app.customFieldAnswers && app.customFieldAnswers.length > 0 && (
+                                            <div style={{ marginTop: '0.3rem', fontSize: '0.85rem' }}>
+                                                {app.customFieldAnswers.map((a, i) => (
+                                                    <div key={i}>
+                                                        <strong>{a.fieldLabel}:</strong>{' '}
+                                                        {a.fieldType === 'file' ? (
+                                                            <a href={`${API_BASE}/uploads/${a.value}`} target="_blank" rel="noopener noreferrer" style={{ color: '#1565c0' }}>📎 {a.value.split('/').pop() || a.value}</a>
+                                                        ) : (
+                                                            a.value || 'N/A'
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {app.appointmentDate && <p style={{ margin: '0.3rem 0 0 0', fontSize: '0.85rem', color: '#2e7d32' }}>Appointment: {new Date(app.appointmentDate).toLocaleString()}</p>}
+                                        <p style={{ margin: '0.3rem 0 0 0', fontSize: '0.75rem', color: '#999' }}>Applied: {new Date(app.createdAt).toLocaleDateString()}</p>
+                                    </div>
+                                ))
+                            )}
+                        </div>
                     </div>
                 </div>
             )}
