@@ -13,7 +13,8 @@ const folderStructure = [
   'products',
   'reports',
   'chat',
-  'packages'
+  'packages',
+  'cv_resume'
 ];
 
 // Ensure all directories exist
@@ -201,6 +202,31 @@ export const packageUpload = multer({
   storage: packageStorage,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: imageFileFilter
+});
+
+// Storage for job application documents (CV/resume)
+const jobApplicationStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'cv_resume');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const timestamp = Date.now();
+    const userName = (req.user?.name || 'unknown').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const userId = req.user?._id?.toString() || 'unknown';
+    const jobId = req.params?.id || 'unknown';
+    cb(null, `${userName}_${userId}_${jobId}_${timestamp}${ext}`);
+  }
+});
+
+export const jobApplicationUpload = multer({
+  storage: jobApplicationStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: documentFileFilter
 });
 
 // Legacy export for backward compatibility
