@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { protect } from '../middleware/auth.js';
 import {
   getChatMessages,
   markMessagesAsRead,
@@ -7,25 +8,36 @@ import {
   getConversations,
   getConversationMessages,
   sendMessage,
+  deleteConversation,
+  deleteConversationMessage,
+  getChatMessagesByBooking,
+  sendBookingMessage,
+  markBookingMessagesAsRead,
+  hideBookingChat,
 } from '../controllers/chatController.js';
-import { protect } from '../middleware/auth.js';
 import { chatUpload } from '../config/upload.js';
 
 const router: Router = express.Router();
 
-// File upload (static route)
+// Conversation-based routes (for vendors/marketplace)
+router.post('/conversations', protect, startConversation);
+router.get('/conversations', protect, getConversations);
+router.get('/conversations/:conversationId/messages', protect, getConversationMessages);
+router.post('/conversations/:conversationId/messages', protect, sendMessage);
+router.delete('/conversations/:conversationId', protect, deleteConversation);
+router.delete('/conversations/:conversationId/messages/:messageId', protect, deleteConversationMessage);
+
+// Subscription-based routes (legacy/experts)
+router.get('/subscription/:subscriptionId', protect, getChatMessages);
+router.put('/subscription/:subscriptionId/read', protect, markMessagesAsRead);
+
+// Booking-based routes (new consultant chat)
+router.get('/booking/:bookingId', protect, getChatMessagesByBooking);
+router.post('/booking/:bookingId', protect, sendBookingMessage);
+router.put('/booking/:bookingId/read', protect, markBookingMessagesAsRead);
+router.put('/booking/:bookingId/hide', protect, hideBookingChat);
+
+// File upload
 router.post('/upload', protect, chatUpload.single('file'), uploadChatFile);
 
-// General Conversation-based (Vendor/Market) - MUST be before dynamic routes
-router.post('/conversation', protect, startConversation);
-router.get('/conversations', protect, getConversations);
-router.get('/conversation/:conversationId/messages', protect, getConversationMessages);
-router.post('/conversation/:conversationId/messages', protect, sendMessage);
-
-// Subscription-based (legacy/expert) - dynamic routes AFTER static routes
-router.get('/:subscriptionId', protect, getChatMessages);
-router.put('/:subscriptionId/read', protect, markMessagesAsRead);
-
 export default router;
-
-

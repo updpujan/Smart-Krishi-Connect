@@ -1,20 +1,59 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import ExpertPackage from '../models/ExpertPackage.js';
-import User from '../models/User.js';
+import ExpertAvailability from '../models/ExpertAvailability.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-// @desc    Get all packages
+// Helper: check if expert has any availability that fits a given duration
+const expertHasAvailabilityForDuration = async (expertId: string, durationHours: number): Promise<boolean> => {
+  const availability = await ExpertAvailability.findOne({ expert: expertId });
+  if (!availability) return false;
+
+  const durationMinutes = durationHours * 60;
+
+  const checkTimeRanges = (timeRanges: { startTime: string; endTime: string }[]): boolean => {
+    return timeRanges.some(range => {
+      const [sh, sm] = range.startTime.split(':').map(Number);
+      const [eh, em] = range.endTime.split(':').map(Number);
+      const slotMinutes = (eh * 60 + em) - (sh * 60 + sm);
+      return slotMinutes >= durationMinutes;
+    });
+  };
+
+  if (availability.mode === 'weekly') {
+    return availability.slots.some(slot => checkTimeRanges(slot.timeRanges));
+  } else {
+    // specific_date mode - check future dates only
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return availability.dateSlots.some(ds => {
+      const slotDate = new Date(ds.date);
+      return slotDate >= today && checkTimeRanges(ds.timeRanges);
+    });
+  }
+};
+
+// @desc    Get all active packages (public)
 // @route   GET /api/packages
 // @access  Public
-export const getPackages = async (req: Request, res: Response): Promise<void> => {
+export const getPackages = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const packages = await ExpertPackage.find({ isActive: true })
+    // Get all active packages
+    const packages = await ExpertPackage.find({ status: 'active' })
       .populate('expert', 'name email avatar organizationName expertise')
       .sort({ createdAt: -1 });
 
+    // Filter: only show packages whose duration fits the expert's availability
+    const filteredPackages = [];
+    for (const pkg of packages) {
+      const expert = pkg.expert as any;
+      if (expert && await expertHasAvailabilityForDuration(expert._id.toString(), pkg.duration)) {
+        filteredPackages.push(pkg);
+      }
+    }
+
     res.json({
       success: true,
-      data: packages,
+      data: filteredPackages,
     });
   } catch (error) {
     res.status(500).json({
@@ -27,12 +66,12 @@ export const getPackages = async (req: Request, res: Response): Promise<void> =>
 // @desc    Get single package
 // @route   GET /api/packages/:id
 // @access  Public
-export const getPackage = async (req: Request, res: Response): Promise<void> => {
+export const getPackage = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const packageData = await ExpertPackage.findById(req.params.id)
+    const pkg = await ExpertPackage.findById(req.params.id)
       .populate('expert', 'name email avatar organizationName expertise');
 
-    if (!packageData) {
+    if (!pkg || pkg.status === 'deleted') {
       res.status(404).json({
         success: false,
         message: 'Package not found',
@@ -42,7 +81,7 @@ export const getPackage = async (req: Request, res: Response): Promise<void> => 
 
     res.json({
       success: true,
-      data: packageData,
+      data: pkg,
     });
   } catch (error) {
     res.status(500).json({
@@ -54,19 +93,21 @@ export const getPackage = async (req: Request, res: Response): Promise<void> => 
 
 // @desc    Get expert's packages
 // @route   GET /api/packages/expert/:expertId
-// @access  Public (returns all packages if requester is the expert, otherwise only active)
+// @access  Public (optional auth for owner)
 export const getExpertPackages = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const expertId = req.params.expertId;
+    const { expertId } = req.params;
     const isOwner = req.user && req.user._id.toString() === expertId;
 
-    // If the requester is the expert themselves, return ALL packages (including disabled)
-    // Otherwise, only return active packages
-    const filter = isOwner
-      ? { expert: expertId }
-      : { expert: expertId, isActive: true };
+    // Owner sees all (including disabled), others see only active
+    const query: any = { expert: expertId };
+    if (isOwner) {
+      query.status = { $ne: 'deleted' }; // owner sees active + disabled
+    } else {
+      query.status = 'active';
+    }
 
-    const packages = await ExpertPackage.find(filter)
+    const packages = await ExpertPackage.find(query)
       .populate('expert', 'name email avatar organizationName expertise')
       .sort({ createdAt: -1 });
 
@@ -82,21 +123,18 @@ export const getExpertPackages = async (req: AuthRequest, res: Response): Promis
   }
 };
 
-// @desc    Create package (Expert only, Max 5 per expert)
+// @desc    Create expert package
 // @route   POST /api/packages
-// @access  Private (Expert)
+// @access  Private (Expert only)
 export const createPackage = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
+      res.status(401).json({ success: false, message: 'Not authenticated' });
       return;
     }
 
-    // Check if user is expert
-    if (!req.user.roles.includes('expert')) {
+    // Check if user has expert role
+    if (!req.user.roles?.includes('expert')) {
       res.status(403).json({
         success: false,
         message: 'Only experts can create packages',
@@ -104,120 +142,67 @@ export const createPackage = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Check if expert already has 5 packages (max limit)
-    const packageCount = await ExpertPackage.countDocuments({
+    // Check max 5 non-deleted packages
+    const existingCount = await ExpertPackage.countDocuments({
       expert: req.user._id,
-      isActive: true
+      status: { $ne: 'deleted' },
     });
 
-    if (packageCount >= 5) {
+    if (existingCount >= 5) {
       res.status(400).json({
         success: false,
-        message: 'You have reached the maximum limit of 5 packages. Please delete or deactivate an existing package to create a new one.',
+        message: 'You can create a maximum of 5 packages. Please delete an existing package first.',
       });
       return;
     }
 
-    const { title, description, price, duration, expertise } = req.body;
+    const { title, description, price, duration, expertise, customFields } = req.body;
 
-    if (!title || !description || !price || !duration) {
-      res.status(400).json({
-        success: false,
-        message: 'Title, description, price, and duration are required',
-      });
-      return;
+    // Parse customFields if sent as JSON string
+    let parsedCustomFields = [];
+    if (customFields) {
+      try {
+        parsedCustomFields = typeof customFields === 'string' ? JSON.parse(customFields) : customFields;
+      } catch {
+        parsedCustomFields = [];
+      }
     }
 
-    // Handle image upload
-    let imagePath: string | undefined;
-    if (req.file) {
-      const baseUrl = process.env.BASE_URL || '';
-      imagePath = `${baseUrl}/uploads/packages/${req.file.filename}`;
+    // Parse expertise
+    let parsedExpertise = [];
+    if (expertise) {
+      try {
+        parsedExpertise = typeof expertise === 'string' ? JSON.parse(expertise) : expertise;
+      } catch {
+        parsedExpertise = Array.isArray(expertise) ? expertise : [expertise];
+      }
     }
 
-    const packageData = await ExpertPackage.create({
+    const packageData: any = {
       expert: req.user._id,
       title,
       description,
-      price,
-      currency: 'NRS',
-      duration: duration || 1,
-      expertise: expertise ? (typeof expertise === 'string' ? JSON.parse(expertise) : expertise) : [],
-      image: imagePath,
-    });
-
-    const populatedPackage = await ExpertPackage.findById(packageData._id)
-      .populate('expert', 'name email avatar organizationName expertise');
-
-    res.status(201).json({
-      success: true,
-      message: 'Package created successfully',
-      data: populatedPackage,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: (error as Error).message,
-    });
-  }
-};
-
-// @desc    Update package
-// @route   PUT /api/packages/:id
-// @access  Private (Expert owner)
-export const updatePackage = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-      return;
-    }
-
-    const packageData = await ExpertPackage.findById(req.params.id);
-    if (!packageData) {
-      res.status(404).json({
-        success: false,
-        message: 'Package not found',
-      });
-      return;
-    }
-
-    // Check if user is the package owner or admin
-    if (packageData.expert.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to update this package',
-      });
-      return;
-    }
-
-    // Build update data
-    const updateData: any = { ...req.body };
-    updateData.currency = 'NRS'; // Always force NRS
-
-    // Parse expertise if it's a string (from FormData)
-    if (updateData.expertise && typeof updateData.expertise === 'string') {
-      updateData.expertise = JSON.parse(updateData.expertise);
-    }
+      price: Number(price),
+      currency: 'NRS', // Always NRS
+      duration: Number(duration),
+      expertise: parsedExpertise,
+      customFields: parsedCustomFields,
+      status: 'active',
+    };
 
     // Handle image upload
     if (req.file) {
-      const baseUrl = process.env.BASE_URL || '';
-      updateData.image = `${baseUrl}/uploads/packages/${req.file.filename}`;
+      // Extract relative path from base upload directory
+      const relativePath = req.file.path.replace(/\\/g, '/').split('uploads')[1];
+      packageData.image = `/uploads${relativePath}`;
     }
 
-    const updatedPackage = await ExpertPackage.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      { new: true, runValidators: true }
-    ).populate('expert', 'name email avatar organizationName expertise');
+    const newPackage = await ExpertPackage.create(packageData);
 
-    res.json({
+    res.status(201).json({
       success: true,
-      message: 'Package updated successfully',
-      data: updatedPackage,
+      data: newPackage,
+      message: 'Package created successfully',
     });
   } catch (error) {
     res.status(500).json({
@@ -227,40 +212,99 @@ export const updatePackage = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
-// @desc    Delete package
+// @desc    Update expert package
+// @route   PUT /api/packages/:id
+// @access  Private (Owner only)
+export const updatePackage = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const pkg = await ExpertPackage.findById(req.params.id);
+    if (!pkg) {
+      res.status(404).json({ success: false, message: 'Package not found' });
+      return;
+    }
+
+    if (pkg.expert.toString() !== req.user._id.toString()) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    if (pkg.status === 'deleted') {
+      res.status(400).json({ success: false, message: 'Cannot update a deleted package' });
+      return;
+    }
+
+    const { title, description, price, duration, expertise, customFields } = req.body;
+
+    if (title) pkg.title = title;
+    if (description) pkg.description = description;
+    if (price !== undefined) pkg.price = Number(price);
+    if (duration !== undefined) pkg.duration = Number(duration);
+
+    if (expertise) {
+      try {
+        pkg.expertise = typeof expertise === 'string' ? JSON.parse(expertise) : expertise;
+      } catch {
+        pkg.expertise = Array.isArray(expertise) ? expertise : [expertise];
+      }
+    }
+
+    if (customFields) {
+      try {
+        pkg.customFields = typeof customFields === 'string' ? JSON.parse(customFields) : customFields;
+      } catch {
+        // keep existing
+      }
+    }
+
+    if (req.file) {
+      // Extract relative path from base upload directory
+      const relativePath = req.file.path.replace(/\\/g, '/').split('uploads')[1];
+      pkg.image = `/uploads${relativePath}`;
+    }
+
+    await pkg.save(); // triggers pre-save hook for serviceCharge/finalPrice
+
+    res.json({
+      success: true,
+      data: pkg,
+      message: 'Package updated successfully',
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Delete (soft) expert package
 // @route   DELETE /api/packages/:id
-// @access  Private (Expert owner)
+// @access  Private (Owner only)
 export const deletePackage = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
+      res.status(401).json({ success: false, message: 'Not authenticated' });
       return;
     }
 
-    const packageData = await ExpertPackage.findById(req.params.id);
-    if (!packageData) {
-      res.status(404).json({
-        success: false,
-        message: 'Package not found',
-      });
+    const pkg = await ExpertPackage.findById(req.params.id);
+    if (!pkg) {
+      res.status(404).json({ success: false, message: 'Package not found' });
       return;
     }
 
-    // Check if user is the package owner or admin
-    if (packageData.expert.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      res.status(403).json({
-        success: false,
-        message: 'Not authorized to delete this package',
-      });
+    if (pkg.expert.toString() !== req.user._id.toString()) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
 
-    // Soft delete by setting isActive to false
-    packageData.isActive = false;
-    await packageData.save();
+    pkg.status = 'deleted';
+    await pkg.save();
 
     res.json({
       success: true,
@@ -274,3 +318,44 @@ export const deletePackage = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
+// @desc    Toggle package active/disabled status
+// @route   PUT /api/packages/:id/toggle
+// @access  Private (Owner only)
+export const togglePackageStatus = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const pkg = await ExpertPackage.findById(req.params.id);
+    if (!pkg) {
+      res.status(404).json({ success: false, message: 'Package not found' });
+      return;
+    }
+
+    if (pkg.expert.toString() !== req.user._id.toString()) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    if (pkg.status === 'deleted') {
+      res.status(400).json({ success: false, message: 'Cannot toggle a deleted package' });
+      return;
+    }
+
+    pkg.status = pkg.status === 'active' ? 'disabled' : 'active';
+    await pkg.save();
+
+    res.json({
+      success: true,
+      data: pkg,
+      message: `Package ${pkg.status === 'active' ? 'activated' : 'disabled'} successfully`,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};

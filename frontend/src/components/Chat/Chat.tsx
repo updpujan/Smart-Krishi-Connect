@@ -2,20 +2,44 @@ import React, { useState, useEffect, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import { ChatMessage, Subscription } from '../../types';
+import { ChatMessage, Subscription, Booking } from '../../types';
 import ReportButton from '../Report/ReportButton';
 
-interface ChatProps {
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const resolveFileUrl = (url?: string): string => {
+  if (!url) return '';
+  if (url.startsWith('http')) return url;
+  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
+interface ChatPropsSubscription {
   subscription: Subscription;
+  booking?: never;
   isActive: boolean;
+  onChatOpen?: () => void;
 }
 
-const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
+interface ChatPropsBooking {
+  booking: Booking;
+  subscription?: never;
+  isActive: boolean;
+  onChatOpen?: () => void;
+}
+
+type ChatProps = ChatPropsSubscription | ChatPropsBooking;
+
+const Chat: React.FC<ChatProps> = (props) => {
+  const { isActive } = props;
+  const isBookingMode = !!props.booking;
+  const chatId = isBookingMode ? props.booking._id : props.subscription._id;
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [typingUser, setTypingUser] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
 
@@ -23,13 +47,20 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
     fetchMessages();
     const newSocket = initializeSocket();
 
+    // Mark messages as read when chat opens
+    markAsRead();
+    if (props.onChatOpen) {
+      props.onChatOpen();
+    }
+
     return () => {
       if (newSocket) {
-        newSocket.emit('leave_subscription', subscription._id);
+        const roomEvent = isBookingMode ? 'leave_booking' : 'leave_subscription';
+        newSocket.emit(roomEvent, chatId);
         newSocket.disconnect();
       }
     };
-  }, [subscription._id]);
+  }, [chatId]);
 
   useEffect(() => {
     scrollToBottom();
@@ -37,7 +68,10 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
 
   const fetchMessages = async () => {
     try {
-      const response = await api.get(`/chat/${subscription._id}`);
+      const endpoint = isBookingMode
+        ? `/chat/booking/${chatId}`
+        : `/chat/subscription/${chatId}`;
+      const response = await api.get(endpoint);
       if (response.data.success) {
         setMessages(response.data.data);
       }
@@ -57,23 +91,18 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
     });
 
     newSocket.on('connect', () => {
-      console.log('Socket connected');
-      newSocket.emit('join_subscription', subscription._id);
+      const joinEvent = isBookingMode ? 'join_booking' : 'join_subscription';
+      newSocket.emit(joinEvent, chatId);
     });
 
-    newSocket.on('subscription_joined', (data: { subscriptionId: string; isActive: boolean }) => {
-      console.log('Joined subscription:', data);
-    });
+    newSocket.on('subscription_joined', () => { });
+    newSocket.on('booking_joined', () => { });
 
     newSocket.on('new_message', (message: ChatMessage) => {
       setMessages((prev) => {
-        // Check if message already exists to prevent duplicates
-        if (prev.some(m => m._id === message._id)) {
-          return prev;
-        }
+        if (prev.some(m => m._id === message._id)) return prev;
         return [...prev, message];
       });
-      // Mark as read if message is for current user
       if (typeof message.receiver === 'object' && message.receiver._id === user?._id) {
         markAsRead();
       }
@@ -81,10 +110,7 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
 
     newSocket.on('message_sent', (message: ChatMessage) => {
       setMessages((prev) => {
-        // Check if message already exists to prevent duplicates
-        if (prev.some(m => m._id === message._id)) {
-          return prev;
-        }
+        if (prev.some(m => m._id === message._id)) return prev;
         return [...prev, message];
       });
     });
@@ -97,7 +123,6 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
 
     newSocket.on('error', (error: { message: string }) => {
       console.error('Socket error:', error);
-      alert(error.message);
     });
 
     setSocket(newSocket);
@@ -106,7 +131,10 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
 
   const markAsRead = async () => {
     try {
-      await api.put(`/chat/${subscription._id}/read`);
+      const endpoint = isBookingMode
+        ? `/chat/booking/${chatId}/read`
+        : `/chat/subscription/${chatId}/read`;
+      await api.put(endpoint);
     } catch (error) {
       console.error('Error marking messages as read:', error);
     }
@@ -115,8 +143,7 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
   const sendMessage = async (fileData?: { fileUrl: string; fileName: string; fileType: string; fileSize: number; messageType: string }) => {
     if ((!newMessage.trim() && !fileData) || !socket || !isActive) return;
 
-    socket.emit('send_message', {
-      subscriptionId: subscription._id,
+    const eventData: any = {
       message: fileData ? fileData.fileName : newMessage.trim(),
       messageType: fileData ? fileData.messageType : 'text',
       fileUrl: fileData?.fileUrl,
@@ -124,8 +151,15 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
       fileType: fileData?.fileType,
       fileSize: fileData?.fileSize,
       imageUrl: fileData?.messageType === 'image' ? fileData.fileUrl : undefined,
-    });
+    };
 
+    if (isBookingMode) {
+      eventData.bookingId = chatId;
+    } else {
+      eventData.subscriptionId = chatId;
+    }
+
+    socket.emit('send_message', eventData);
     setNewMessage('');
     setIsTyping(false);
   };
@@ -139,11 +173,8 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
 
     try {
       const response = await api.post('/chat/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-
       if (response.data.success) {
         await sendMessage(response.data.data);
       }
@@ -157,11 +188,17 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
     setNewMessage(value);
     if (!isTyping && socket) {
       setIsTyping(true);
-      socket.emit('typing', { subscriptionId: subscription._id, isTyping: true });
+      const typingData: any = { isTyping: true };
+      if (isBookingMode) typingData.bookingId = chatId;
+      else typingData.subscriptionId = chatId;
+      socket.emit('typing', typingData);
       setTimeout(() => {
         setIsTyping(false);
         if (socket) {
-          socket.emit('typing', { subscriptionId: subscription._id, isTyping: false });
+          const td: any = { isTyping: false };
+          if (isBookingMode) td.bookingId = chatId;
+          else td.subscriptionId = chatId;
+          socket.emit('typing', td);
         }
       }, 3000);
     }
@@ -190,17 +227,39 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
     return message.sender === user?._id;
   };
 
+  // Get header text
+  const getHeaderText = () => {
+    if (isBookingMode) {
+      const b = props.booking;
+      const otherPerson = user?.roles.includes('expert')
+        ? (typeof b.user === 'object' ? (b.user.organizationName || b.user.name) : 'Client')
+        : (typeof b.expert === 'object' ? b.expert.name : 'Expert');
+      return `Chat with ${otherPerson}`;
+    } else {
+      const s = props.subscription;
+      return `Chat with ${typeof s.expert === 'object' ? s.expert.name : 'Expert'}`;
+    }
+  };
+
+  const getExpiredText = () => {
+    if (isBookingMode) {
+      return 'Chat has expired for this booking.';
+    }
+    return 'Subscription expired. Renew to continue chatting.';
+  };
+
   return (
     <div className="flex flex-col h-[600px] border border-gray-300 rounded-lg bg-white">
       {/* Chat Header */}
       <div className="bg-[#2d5016] text-white p-4 rounded-t-lg">
-        <h3 className="font-semibold">
-          Chat with {typeof subscription.expert === 'object' ? subscription.expert.name : 'Expert'}
-        </h3>
-        {!isActive && (
-          <p className="text-sm text-yellow-300 mt-1">
-            Subscription expired. Renew to continue chatting.
+        <h3 className="font-semibold">{getHeaderText()}</h3>
+        {isBookingMode && props.booking.chatExpiresAt && (
+          <p className="text-xs text-green-200 mt-1">
+            Chat available until {new Date(props.booking.chatExpiresAt).toLocaleDateString()}
           </p>
+        )}
+        {!isActive && (
+          <p className="text-sm text-yellow-300 mt-1">{getExpiredText()}</p>
         )}
       </div>
 
@@ -221,11 +280,10 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
               />
             )}
             <div
-              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                isMyMessage(message)
-                  ? 'bg-[#2d5016] text-white'
-                  : 'bg-gray-200 text-gray-800'
-              }`}
+              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${isMyMessage(message)
+                ? 'bg-[#2d5016] text-white'
+                : 'bg-gray-200 text-gray-800'
+                }`}
             >
               {!isMyMessage(message) && (
                 <p className="text-xs font-semibold mb-1">
@@ -233,16 +291,21 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
                 </p>
               )}
               {message.messageType === 'image' && (message.imageUrl || message.fileUrl) ? (
-                <img src={message.imageUrl || message.fileUrl} alt="Shared" className="max-w-full rounded max-h-64" />
+                <img
+                  src={resolveFileUrl(message.imageUrl || message.fileUrl)}
+                  alt="image"
+                  className="max-w-full rounded max-h-64 cursor-pointer hover:opacity-90 transition-opacity"
+                  onClick={() => setPreviewImage(resolveFileUrl(message.imageUrl || message.fileUrl))}
+                />
               ) : message.messageType === 'video' && message.fileUrl ? (
-                <video src={message.fileUrl} controls className="max-w-full rounded max-h-64" />
+                <video src={resolveFileUrl(message.fileUrl)} controls className="max-w-full rounded max-h-64" />
               ) : message.messageType === 'file' && message.fileUrl ? (
                 <div className="flex items-center gap-2 p-2 bg-white bg-opacity-20 rounded">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <div className="flex-1">
-                    <a href={message.fileUrl} download={message.fileName} className="text-sm underline hover:no-underline">
+                    <a href={resolveFileUrl(message.fileUrl)} download={message.fileName} target="_blank" rel="noopener noreferrer" className="text-sm underline hover:no-underline">
                       {message.fileName || message.message}
                     </a>
                     {message.fileSize && (
@@ -288,7 +351,7 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
       <div className="border-t border-gray-300 p-4">
         {!isActive ? (
           <div className="text-center text-gray-500 py-4">
-            Subscription expired. Please renew to continue chatting.
+            {getExpiredText()}
           </div>
         ) : (
           <div className="flex gap-2">
@@ -326,9 +389,32 @@ const Chat: React.FC<ChatProps> = ({ subscription, isActive }) => {
           </div>
         )}
       </div>
+
+      {/* Image Preview Modal */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 cursor-zoom-out"
+          onClick={() => setPreviewImage(null)}
+        >
+          <img
+            src={previewImage}
+            alt="image"
+            className="max-w-full max-h-full object-contain cursor-default"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors bg-black/50 rounded-full p-2"
+            onClick={() => setPreviewImage(null)}
+            title="Close (Esc)"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 };
 
 export default Chat;
-

@@ -5,12 +5,35 @@ import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage, Subscription, PackageRating, DaySlot, TimeRange } from '../../types';
 import Chat from '../../components/Chat/Chat';
 import ReportButton from '../../components/Report/ReportButton';
+import AvatarCircle from '../../components/Common/AvatarCircle';
 
 interface PackageDetailProps {
   isExpertView?: boolean;
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Color gradients for packages without images
+const colorGradients = [
+  'from-[#2d5016] via-[#4a7c2a] to-[#6ba94a]', // Green
+  'from-[#b8860b] via-[#d4a017] to-[#f4d03f]', // Yellow/Gold
+  'from-[#2d5016] via-[#5a8c3a] to-[#8ab85a]', // Light Green
+  'from-[#8b7500] via-[#b8860b] to-[#d4a017]', // Dark Yellow
+];
+
+const getGradient = (id?: string): string => {
+  if (!id) return colorGradients[0];
+  const hash = id.charCodeAt(0) % colorGradients.length;
+  return colorGradients[hash];
+};
+
+// Convert 24h time string "09:00" to "9:00 AM"
+const formatTime = (time: string): string => {
+  const [h, m] = time.split(':').map(Number);
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+};
 
 const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) => {
   const { id } = useParams<{ id: string }>();
@@ -24,9 +47,12 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [isSubscribing, setIsSubscribing] = useState(false);
+  const [failedImage, setFailedImage] = useState(false);
 
   // Availability & booking state
+  const [availabilityMode, setAvailabilityMode] = useState<'weekly' | 'specific_date'>('weekly');
   const [availabilitySlots, setAvailabilitySlots] = useState<DaySlot[]>([]);
+  const [availabilityDateSlots, setAvailabilityDateSlots] = useState<{ date: string; timeRanges: TimeRange[] }[]>([]);
   const [bookedSlots, setBookedSlots] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<TimeRange | null>(null);
@@ -67,7 +93,27 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
     try {
       const response = await api.get(`/availability/${expertId}`);
       if (response.data.success && response.data.data) {
-        setAvailabilitySlots(response.data.data.slots || []);
+        const data = response.data.data;
+        const mode = data.mode || 'weekly';
+        setAvailabilityMode(mode);
+
+        if (mode === 'weekly') {
+          setAvailabilitySlots(data.slots || []);
+          setAvailabilityDateSlots([]);
+        } else {
+          setAvailabilitySlots([]);
+          // Load date slots, filter out past dates
+          const today = new Date();
+          const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+          const dateSlots = (data.dateSlots || []).map((ds: any) => {
+            const d = new Date(ds.date);
+            return {
+              date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+              timeRanges: ds.timeRanges || [],
+            };
+          }).filter((ds: any) => ds.date >= todayStr);
+          setAvailabilityDateSlots(dateSlots);
+        }
       }
     } catch (error) {
       console.error('Error fetching availability:', error);
@@ -81,9 +127,18 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
     const expertId = typeof packageData.expert === 'object' ? packageData.expert._id : packageData.expert;
     try {
       const response = await api.get(`/availability/${expertId}/slots?date=${date}`);
-      if (response.data.success && response.data.data?.slots) {
-        // Filter for booked slots from the response
-        const booked = response.data.data.slots.filter((s: any) => s.status === 'booked');
+      if (response.data.success && response.data.data?.availableSlots) {
+        // Backend returns only available (non-booked) slots for each date
+        const dateEntry = response.data.data.availableSlots.find((s: any) => s.date === date);
+        const availableStartTimes = new Set((dateEntry?.timeRanges || []).map((tr: any) => tr.startTime));
+
+        // Get all configured slots for this date (use date param, not stale state)
+        const allSlots = getSlotsForDate(date);
+
+        // Any configured slot NOT in availableStartTimes is booked
+        const booked = allSlots
+          .filter(s => !availableStartTimes.has(s.startTime))
+          .map(s => ({ startTime: s.startTime, endTime: s.endTime }));
         setBookedSlots(booked);
       }
     } catch (error) {
@@ -125,29 +180,81 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
     return bookedSlots.some((b: any) => b.startTime === startTime);
   };
 
-  const getAvailableSlotsForDate = (): TimeRange[] => {
-    if (!selectedDate) return [];
-    const dayOfWeek = new Date(selectedDate).getDay();
-    const daySlot = availabilitySlots.find(s => s.dayOfWeek === dayOfWeek);
-    return daySlot?.timeRanges || [];
+  // Helper: get all configured slots for a given date string
+  const getSlotsForDate = (date: string): TimeRange[] => {
+    if (!date) return [];
+    if (availabilityMode === 'weekly') {
+      const dayOfWeek = new Date(date + 'T00:00:00').getDay();
+      const daySlot = availabilitySlots.find(s => s.dayOfWeek === dayOfWeek);
+      return daySlot?.timeRanges || [];
+    } else {
+      const ds = availabilityDateSlots.find(d => d.date === date);
+      return ds?.timeRanges || [];
+    }
   };
 
-  // Get upcoming dates (next 30 days) that have expert availability
+  const getAvailableSlotsForDate = (): TimeRange[] => {
+    return getSlotsForDate(selectedDate);
+  };
+
+  // Check if a slot's start time has already passed for today
+  const isSlotPast = (startTime: string): boolean => {
+    if (!selectedDate) return false;
+    const todayStr = (() => {
+      const t = new Date();
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    })();
+    if (selectedDate !== todayStr) return false;
+    const now = new Date();
+    const [h, m] = startTime.split(':').map(Number);
+    const slotStart = new Date();
+    slotStart.setHours(h, m, 0, 0);
+    return now >= slotStart;
+  };
+
+  // Get upcoming dates that have expert availability
   const getAvailableDates = (): { date: string; dayName: string; dayOfWeek: number }[] => {
-    if (availabilitySlots.length === 0) return [];
-    const availableDays = new Set(availabilitySlots.map(s => s.dayOfWeek));
-    const dates: { date: string; dayName: string; dayOfWeek: number }[] = [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 30; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() + i);
-      if (availableDays.has(d.getDay())) {
-        const iso = d.toISOString().split('T')[0];
-        dates.push({ date: iso, dayName: DAY_NAMES[d.getDay()], dayOfWeek: d.getDay() });
+    if (availabilityMode === 'weekly') {
+      if (availabilitySlots.length === 0) return [];
+      const availableDays = new Set(availabilitySlots.filter(s => s.timeRanges.length > 0).map(s => s.dayOfWeek));
+      const dates: { date: string; dayName: string; dayOfWeek: number }[] = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const nowTime = new Date();
+      for (let i = 0; i < 30; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        if (availableDays.has(d.getDay())) {
+          const localDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          // For today, skip if ALL slots are past
+          if (localDate === todayStr) {
+            const daySlot = availabilitySlots.find(s => s.dayOfWeek === d.getDay());
+            const hasNonPastSlot = (daySlot?.timeRanges || []).some(tr => {
+              const [h, m] = tr.startTime.split(':').map(Number);
+              const slotStart = new Date();
+              slotStart.setHours(h, m, 0, 0);
+              return nowTime < slotStart;
+            });
+            if (!hasNonPastSlot) continue; // skip today entirely
+          }
+          dates.push({ date: localDate, dayName: DAY_NAMES[d.getDay()], dayOfWeek: d.getDay() });
+        }
       }
+      return dates;
+    } else {
+      // specific_date mode: return the configured dates directly
+      return availabilityDateSlots
+        .filter(ds => ds.timeRanges.length > 0)
+        .map(ds => {
+          const dateObj = new Date(ds.date + 'T00:00:00');
+          return {
+            date: ds.date,
+            dayName: DAY_NAMES[dateObj.getDay()],
+            dayOfWeek: dateObj.getDay(),
+          };
+        });
     }
-    return dates;
   };
 
   const handlePurchase = async () => {
@@ -162,13 +269,13 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
       return;
     }
 
-    const dateStr = new Date(selectedDate).toLocaleDateString('en-US', {
+    const dateStr = new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', {
       weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
     });
 
     if (!window.confirm(
-      `Purchase package for NRS ${packageData?.price.toLocaleString()}?\n\n` +
-      `📅 Date: ${dateStr}\n⏰ Time: ${selectedSlot.startTime} - ${selectedSlot.endTime}\n\n` +
+      `Purchase package for NRS ${packageData?.finalPrice?.toLocaleString() || packageData?.price.toLocaleString()}?\n\n` +
+      `📅 Date: ${dateStr}\n⏰ Time: ${formatTime(selectedSlot.startTime)} - ${formatTime(selectedSlot.endTime)}\n\n` +
       `You will be redirected to Khalti for payment.`
     )) {
       return;
@@ -179,7 +286,7 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
       const response = await api.post('/payments/initiate-subscription', {
         packageId: id,
         selectedDate,
-        selectedDay: new Date(selectedDate).getDay(),
+        selectedDay: new Date(selectedDate + 'T00:00:00').getDay(),
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
       });
@@ -257,16 +364,21 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
+      {/* Back Button */}
+      <button
+        onClick={() => navigate(-1)}
+        className="mb-6 flex items-center gap-2 text-[#2d5016] hover:text-[#4a7c2a] transition-colors"
+      >
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+        </svg>
+        <span className="font-medium">Back</span>
+      </button>
+
       {/* Package Header */}
       <div className="bg-white p-6 rounded-lg shadow-md mb-6">
         <div className="flex items-start gap-4 mb-4">
-          {expert?.avatar ? (
-            <img src={expert.avatar} alt={expert.name} className="w-20 h-20 rounded-full object-cover" />
-          ) : (
-            <div className="w-20 h-20 rounded-full bg-[#2d5016] text-white flex items-center justify-center text-2xl font-bold">
-              {expert?.name.charAt(0).toUpperCase() || 'E'}
-            </div>
-          )}
+          <AvatarCircle avatar={expert?.avatar} name={expert?.name || 'E'} size="lg" />
           <div className="flex-1">
             <div className="flex justify-between items-start">
               <div>
@@ -275,7 +387,7 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
                   by <span className="font-semibold">{expert?.name}</span>
                   {expert?.organizationName && ` - ${expert.organizationName}`}
                 </p>
-                {packageData.averageRating && packageData.averageRating > 0 && (
+                {packageData.averageRating !== undefined && packageData.averageRating > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-yellow-500 text-xl">★</span>
                     <span className="font-semibold text-lg">{packageData.averageRating.toFixed(1)}</span>
@@ -295,19 +407,28 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
           </div>
           <div className="text-right">
             <p className="text-3xl font-bold text-[#2d5016]">
-              NRS {packageData.price.toLocaleString()}
+              NRS {packageData.finalPrice?.toLocaleString() || packageData.price.toLocaleString()}
             </p>
             <p className="text-sm text-gray-500">{packageData.duration} hour(s) consultation</p>
           </div>
         </div>
 
         {/* Package Image */}
-        {packageData.image && (
-          <img
-            src={packageData.image.startsWith('http') ? packageData.image : `http://localhost:5000${packageData.image}`}
-            alt={packageData.title}
-            className="w-full h-48 object-cover rounded mb-4"
-          />
+        {packageData && (
+          <div className="relative w-full h-64 rounded-lg mb-4 overflow-hidden">
+            {packageData.image && !failedImage ? (
+              <img
+                src={packageData.image.startsWith('http') ? packageData.image : `http://localhost:5000${packageData.image}`}
+                alt={packageData.title}
+                className="w-full h-full object-cover"
+                onError={() => setFailedImage(true)}
+              />
+            ) : (
+              <div className={`w-full h-full bg-gradient-to-br ${getGradient(packageData._id)} flex items-center justify-center`}>
+                <span className="text-white text-6xl font-bold opacity-20">{packageData.title.charAt(0).toUpperCase()}</span>
+              </div>
+            )}
+          </div>
         )}
 
         {packageData.expertise && packageData.expertise.length > 0 && (
@@ -321,7 +442,7 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
         )}
 
         {/* Availability & Slot Selection */}
-        {!hasActiveSubscription && (
+        {!hasActiveSubscription && !(user && expert && user._id === expert._id) && (
           <div className="border border-gray-200 rounded-lg p-4 mb-4 bg-gray-50">
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
               <h3 className="font-semibold text-[#2d5016]">📅 Select Date & Time Slot</h3>
@@ -333,7 +454,7 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
 
             {loadingAvailability ? (
               <p className="text-sm text-gray-500">Loading availability...</p>
-            ) : availabilitySlots.length === 0 ? (
+            ) : (availabilityMode === 'weekly' ? availabilitySlots.length === 0 : availabilityDateSlots.length === 0) ? (
               <p className="text-sm text-gray-500">No availability set by the expert yet.</p>
             ) : (
               <>
@@ -343,15 +464,15 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
                   <div className="flex gap-2 overflow-x-auto pb-2">
                     {getAvailableDates().map((d) => {
                       const isSelected = selectedDate === d.date;
-                      const dateObj = new Date(d.date);
+                      const dateObj = new Date(d.date + 'T00:00:00');
                       return (
                         <button
                           key={d.date}
                           type="button"
                           onClick={() => handleDateChange(d.date)}
                           className={`flex flex-col items-center px-3 py-2 rounded-lg border min-w-[70px] text-xs font-medium transition-colors flex-shrink-0 ${isSelected
-                              ? 'bg-[#2d5016] text-white border-[#2d5016]'
-                              : 'bg-white text-gray-700 border-gray-300 hover:border-[#2d5016] hover:text-[#2d5016]'
+                            ? 'bg-[#2d5016] text-white border-[#2d5016]'
+                            : 'bg-white text-gray-700 border-gray-300 hover:border-[#2d5016] hover:text-[#2d5016]'
                             }`}
                         >
                           <span className="text-[10px] uppercase opacity-75">{d.dayName.slice(0, 3)}</span>
@@ -366,29 +487,34 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
                 {/* Time Slots for selected date */}
                 {selectedDate && slotsForDate.length > 0 && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Time Slots for {DAY_NAMES[new Date(selectedDate).getDay()]}</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Time Slots for {DAY_NAMES[new Date(selectedDate + 'T00:00:00').getDay()]}</label>
                     <div className="flex flex-wrap gap-2">
-                      {slotsForDate.map((slot, idx) => {
-                        const booked = isSlotBooked(slot.startTime);
-                        const isSelected = selectedSlot?.startTime === slot.startTime && selectedSlot?.endTime === slot.endTime;
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            disabled={booked}
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors flex items-center gap-2 ${booked
+                      {slotsForDate.filter(slot => !isSlotPast(slot.startTime)).length === 0 ? (
+                        <p className="text-sm text-gray-500 italic">No available slots for this date.</p>
+                      ) : (
+                        slotsForDate.filter(slot => !isSlotPast(slot.startTime)).map((slot, idx) => {
+                          const booked = isSlotBooked(slot.startTime);
+                          const isSelected = !booked && selectedSlot?.startTime === slot.startTime && selectedSlot?.endTime === slot.endTime;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={booked}
+                              onClick={() => !booked && setSelectedSlot(slot)}
+                              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors flex items-center gap-2 ${booked
                                 ? 'bg-red-50 text-red-400 border-red-200 cursor-not-allowed'
                                 : isSelected
                                   ? 'bg-[#2d5016] text-white border-[#2d5016]'
                                   : 'bg-white text-gray-700 border-gray-300 hover:border-[#2d5016] hover:text-[#2d5016]'
-                              }`}
-                          >
-                            <span className={`w-2 h-2 rounded-full ${booked ? 'bg-red-500' : 'bg-green-500'}`}></span>
-                            {slot.startTime} - {slot.endTime}
-                          </button>
-                        );
-                      })}
+                                }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${booked ? 'bg-red-500' : 'bg-green-500'}`}></span>
+                              {formatTime(slot.startTime)} - {formatTime(slot.endTime)}
+                              {booked && <span className="text-xs font-semibold text-red-500 ml-1">Booked</span>}
+                            </button>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 )}
@@ -398,7 +524,11 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
         )}
 
         <div className="flex gap-4">
-          {!hasActiveSubscription ? (
+          {user && expert && user._id === expert._id ? (
+            <div className="bg-yellow-50 border border-yellow-200 rounded px-4 py-3 text-yellow-800 text-sm">
+              ⚠️ You cannot purchase your own package.
+            </div>
+          ) : !hasActiveSubscription ? (
             <button
               onClick={handlePurchase}
               disabled={!isAuthenticated || isSubscribing || !selectedDate || !selectedSlot}
@@ -527,17 +657,11 @@ const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) =
                     <div key={ratingItem._id} className="border-b border-gray-200 pb-4">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center gap-3 flex-1">
-                          {typeof ratingItem.user === 'object' && ratingItem.user.avatar ? (
-                            <img
-                              src={ratingItem.user.avatar}
-                              alt={ratingItem.user.name}
-                              className="w-10 h-10 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#2d5016] text-white flex items-center justify-center font-semibold">
-                              {typeof ratingItem.user === 'object' ? ratingItem.user.name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                          )}
+                          <AvatarCircle
+                            avatar={typeof ratingItem.user === 'object' ? ratingItem.user.avatar : undefined}
+                            name={typeof ratingItem.user === 'object' ? ratingItem.user.name : 'User'}
+                            size="md"
+                          />
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold">

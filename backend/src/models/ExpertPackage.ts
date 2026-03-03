@@ -1,5 +1,10 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export interface ICustomField {
+  topic: string;
+  description: string;
+}
+
 export interface IExpertPackage extends Document {
   expert: mongoose.Types.ObjectId;
   title: string;
@@ -9,12 +14,21 @@ export interface IExpertPackage extends Document {
   duration: number; // Duration in hours (e.g., 1 for 1 hour consultation)
   expertise: string[]; // Areas of expertise
   image?: string;
-  isActive: boolean;
+  status: 'active' | 'disabled' | 'deleted';
+  isActive: boolean; // virtual
+  customFields: ICustomField[];
+  serviceCharge: number; // Rs.10 (Khalti/wallet) + 1% of price
+  finalPrice: number; // price + serviceCharge
   averageRating?: number;
   totalRatings?: number;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const customFieldSchema = new Schema<ICustomField>({
+  topic: { type: String, required: true, trim: true },
+  description: { type: String, required: true },
+}, { _id: false });
 
 const expertPackageSchema = new Schema<IExpertPackage>({
   expert: {
@@ -53,9 +67,19 @@ const expertPackageSchema = new Schema<IExpertPackage>({
     type: String,
     trim: true,
   }],
-  isActive: {
-    type: Boolean,
-    default: true,
+  status: {
+    type: String,
+    enum: ['active', 'disabled', 'deleted'],
+    default: 'active',
+  },
+  customFields: [customFieldSchema],
+  serviceCharge: {
+    type: Number,
+    default: 0,
+  },
+  finalPrice: {
+    type: Number,
+    default: 0,
   },
   averageRating: {
     type: Number,
@@ -71,7 +95,25 @@ const expertPackageSchema = new Schema<IExpertPackage>({
   timestamps: true,
 });
 
+// Backward compatibility: isActive virtual getter
+expertPackageSchema.virtual('isActive').get(function (this: IExpertPackage) {
+  return this.status === 'active';
+});
+
+// Auto-calculate serviceCharge and finalPrice before save
+// Formula: serviceCharge = Rs.10 (Khalti/wallet charge) + 1% of price
+// Example: price=10 → serviceCharge = 10 + (10 * 0.01) = 10.1 → finalPrice = 20.1
+expertPackageSchema.pre('save', function (next) {
+  if (this.isModified('price')) {
+    this.serviceCharge = Number((10 + this.price * 0.01).toFixed(2));
+    this.finalPrice = Number((this.price + this.serviceCharge).toFixed(2));
+  }
+  next();
+});
+
+expertPackageSchema.set('toJSON', { virtuals: true });
+expertPackageSchema.set('toObject', { virtuals: true });
+
 const ExpertPackage = mongoose.model<IExpertPackage>('ExpertPackage', expertPackageSchema);
 
 export default ExpertPackage;
-

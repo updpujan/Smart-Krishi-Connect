@@ -1,57 +1,52 @@
-import { Request, Response } from 'express';
-import Subscription from '../models/Subscription.js';
+import { Response } from 'express';
+import Booking from '../models/Booking.js';
 import ChatMessage from '../models/ChatMessage.js';
 import ExpertPackage from '../models/ExpertPackage.js';
+import WithdrawalRequest from '../models/WithdrawalRequest.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-// @desc    Get expert's subscribers with unread message counts
+// @desc    Get expert's clients (from bookings) with unread message counts
 // @route   GET /api/expert/subscribers
 // @access  Private (Expert)
 export const getExpertSubscribers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
+      res.status(401).json({ success: false, message: 'Not authenticated' });
       return;
     }
 
     if (!req.user.roles.includes('expert')) {
-      res.status(403).json({
-        success: false,
-        message: 'Only experts can view their subscribers',
-      });
+      res.status(403).json({ success: false, message: 'Only experts can view their clients' });
       return;
     }
 
-    // Get all active subscriptions for this expert
-    const subscriptions = await Subscription.find({
+    // Get all bookings for this expert
+    const bookings = await Booking.find({
       expert: req.user._id,
-      paymentStatus: 'completed',
+      status: { $ne: 'cancelled' },
+      hiddenFromUser: { $ne: req.user._id },
     })
       .populate('user', 'name email avatar organizationName')
       .populate('package', 'title')
       .sort({ createdAt: -1 });
 
-    // Get unread message counts for each subscription
-    const subscribersWithCounts = await Promise.all(
-      subscriptions.map(async (subscription) => {
+    // Get unread message counts for each booking
+    const clientsWithCounts = await Promise.all(
+      bookings.map(async (booking) => {
         const unreadCount = await ChatMessage.countDocuments({
-          subscription: subscription._id,
-          receiver: req.user._id,
+          booking: booking._id,
+          receiver: req.user!._id,
           isRead: false,
         });
 
-        // Get last message
         const lastMessage = await ChatMessage.findOne({
-          subscription: subscription._id,
+          booking: booking._id,
         })
           .sort({ createdAt: -1 })
           .populate('sender', 'name');
 
         return {
-          subscription: subscription,
+          booking,
           unreadCount,
           lastMessage: lastMessage || null,
         };
@@ -60,13 +55,10 @@ export const getExpertSubscribers = async (req: AuthRequest, res: Response): Pro
 
     res.json({
       success: true,
-      data: subscribersWithCounts,
+      data: clientsWithCounts,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: (error as Error).message,
-    });
+    res.status(500).json({ success: false, message: (error as Error).message });
   }
 };
 
@@ -76,24 +68,18 @@ export const getExpertSubscribers = async (req: AuthRequest, res: Response): Pro
 export const getExpertPackages = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
+      res.status(401).json({ success: false, message: 'Not authenticated' });
       return;
     }
 
     if (!req.user.roles.includes('expert')) {
-      res.status(403).json({
-        success: false,
-        message: 'Only experts can view their packages',
-      });
+      res.status(403).json({ success: false, message: 'Only experts can view their packages' });
       return;
     }
 
     const packages = await ExpertPackage.find({
       expert: req.user._id,
-      isActive: true,
+      status: { $ne: 'deleted' },
     })
       .populate('expert', 'name email avatar organizationName')
       .sort({ createdAt: -1 });
@@ -103,10 +89,7 @@ export const getExpertPackages = async (req: AuthRequest, res: Response): Promis
       data: packages,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: (error as Error).message,
-    });
+    res.status(500).json({ success: false, message: (error as Error).message });
   }
 };
 
@@ -116,30 +99,27 @@ export const getExpertPackages = async (req: AuthRequest, res: Response): Promis
 export const getExpertStats = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.user) {
-      res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
+      res.status(401).json({ success: false, message: 'Not authenticated' });
       return;
     }
 
     if (!req.user.roles.includes('expert')) {
-      res.status(403).json({
-        success: false,
-        message: 'Only experts can view their stats',
-      });
+      res.status(403).json({ success: false, message: 'Only experts can view their stats' });
       return;
     }
 
-    // Get all packages (including inactive for count)
-    const allPackages = await ExpertPackage.find({ expert: req.user._id });
+    // Get all packages (excluding deleted)
+    const allPackages = await ExpertPackage.find({
+      expert: req.user._id,
+      status: { $ne: 'deleted' },
+    });
     const totalPackages = allPackages.length;
-    const activePackages = allPackages.filter((pkg) => pkg.isActive).length;
+    const activePackages = allPackages.filter(pkg => pkg.status === 'active').length;
 
     // Calculate average rating
     let totalRating = 0;
     let ratingsCount = 0;
-    allPackages.forEach((pkg) => {
+    allPackages.forEach(pkg => {
       if (pkg.averageRating && pkg.totalRatings) {
         totalRating += pkg.averageRating * pkg.totalRatings;
         ratingsCount += pkg.totalRatings;
@@ -147,47 +127,67 @@ export const getExpertStats = async (req: AuthRequest, res: Response): Promise<v
     });
     const averageRating = ratingsCount > 0 ? totalRating / ratingsCount : 0;
 
-    // Get all subscriptions
-    const allSubscriptions = await Subscription.find({
+    // Get all confirmed bookings
+    const allBookings = await Booking.find({
       expert: req.user._id,
-      paymentStatus: 'completed',
+      status: { $ne: 'cancelled' },
     })
       .populate('user', 'name email organizationName')
-      .populate('package', 'title price')
+      .populate('package', 'title price finalPrice')
       .sort({ createdAt: -1 });
 
-    const totalSubscribers = allSubscriptions.length;
-    const now = new Date();
-    const activeSubscribers = allSubscriptions.filter(
-      (sub) => sub.isActive && new Date(sub.endDate) > now
-    ).length;
+    const totalClients = allBookings.length;
 
-    // Calculate total earnings from package prices
-    const totalEarnings = allSubscriptions.reduce((sum, sub: any) => {
-      const packageData = sub.package;
-      const price = typeof packageData === 'object' && packageData?.price ? packageData.price : 0;
-      return sum + price;
-    }, 0);
+    // Financial calculations
 
-    // Recent subscriptions (last 10)
-    const recentSubscriptions = allSubscriptions.slice(0, 10);
+    // Pending = earnings from bookings where meeting hasn't completed
+    const pendingAmount = allBookings
+      .filter(b => b.meetingStatus !== 'completed')
+      .reduce((sum, b) => sum + (b.consultantEarning || 0), 0);
+
+    // Already withdrawn (total of all completed withdrawal requests for expert role only) — includes commission
+    const withdrawnResult = await WithdrawalRequest.aggregate([
+      { $match: { consultant: req.user._id, type: 'expert', status: 'completed' } },
+      { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+    ]);
+    const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
+
+    // Pending withdrawal requests (requested but not paid yet, expert role only) — includes commission
+    const pendingWithdrawalResult = await WithdrawalRequest.aggregate([
+      { $match: { consultant: req.user._id, type: 'expert', status: 'pending' } },
+      { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+    ]);
+    const totalPendingWithdrawals = pendingWithdrawalResult.length > 0 ? pendingWithdrawalResult[0].total : 0;
+
+    // Total Earned = total amount already successfully withdrawn
+    const totalEarned = totalWithdrawn;
+
+    // Withdrawal balance = completed earnings minus already withdrawn minus pending requests
+    const completedEarnings = allBookings
+      .filter(b => b.meetingStatus === 'completed')
+      .reduce((sum, b) => sum + (b.consultantEarning || 0), 0);
+    const withdrawalAmount = completedEarnings - totalWithdrawn - totalPendingWithdrawals;
+
+    // Add pending withdrawals to pendingAmount so expert sees the money is "in process"
+    const totalPending = pendingAmount + totalPendingWithdrawals;
+
+    // Recent bookings (last 10)
+    const recentBookings = allBookings.slice(0, 10);
 
     res.json({
       success: true,
       data: {
-        totalEarnings,
+        totalEarned,
+        pendingAmount: totalPending,
+        withdrawalAmount,
         totalPackages,
         activePackages,
-        totalSubscribers,
-        activeSubscribers,
+        totalClients,
         averageRating,
-        recentSubscriptions,
+        recentBookings,
       },
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: (error as Error).message,
-    });
+    res.status(500).json({ success: false, message: (error as Error).message });
   }
 };

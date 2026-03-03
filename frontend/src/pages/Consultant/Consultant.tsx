@@ -167,15 +167,19 @@ const Consultant: React.FC = () => {
                   </p>
                   <p className="text-xs text-gray-500">{pkg.duration} hour(s) consultation</p>
                 </div>
-                {pkg.averageRating && pkg.averageRating > 0 && (
-                  <div className="text-right">
-                    <div className="flex items-center gap-1">
-                      <span className="text-yellow-500">★</span>
-                      <span className="font-semibold">{pkg.averageRating.toFixed(1)}</span>
-                    </div>
-                    <p className="text-xs text-gray-500">{pkg.totalRatings} reviews</p>
-                  </div>
-                )}
+                <div className="text-right">
+                  {pkg.averageRating !== undefined && pkg.averageRating > 0 ? (
+                    <>
+                      <div className="flex items-center gap-1">
+                        <span className="text-yellow-500">★</span>
+                        <span className="font-semibold">{pkg.averageRating.toFixed(1)}</span>
+                      </div>
+                      <p className="text-xs text-gray-500">{pkg.totalRatings} reviews</p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-gray-400">No reviews yet</p>
+                  )}
+                </div>
               </div>
 
               <Link

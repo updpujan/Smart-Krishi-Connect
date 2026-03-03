@@ -10,11 +10,18 @@ export interface IDaySlot {
     timeRanges: ITimeRange[];
 }
 
+export interface IDateSlot {
+    date: Date;
+    timeRanges: ITimeRange[];
+}
+
 export interface IExpertAvailability extends Document {
     expert: mongoose.Types.ObjectId;
-    dateFrom: Date;
-    dateTo: Date;
+    mode: 'weekly' | 'specific_date';
+    // Weekly mode fields
     slots: IDaySlot[];
+    // Specific date mode fields
+    dateSlots: IDateSlot[];
     createdAt: Date;
     updatedAt: Date;
 }
@@ -29,27 +36,33 @@ const daySlotSchema = new Schema<IDaySlot>({
     timeRanges: [timeRangeSchema],
 }, { _id: false });
 
+const dateSlotSchema = new Schema<IDateSlot>({
+    date: { type: Date, required: true },
+    timeRanges: [timeRangeSchema],
+}, { _id: false });
+
 const expertAvailabilitySchema = new Schema<IExpertAvailability>({
     expert: {
         type: Schema.Types.ObjectId,
         ref: 'User',
         required: true,
     },
-    dateFrom: {
-        type: Date,
+    mode: {
+        type: String,
+        enum: ['weekly', 'specific_date'],
+        default: 'weekly',
         required: true,
     },
-    dateTo: {
-        type: Date,
-        required: true,
-    },
+    // Weekly recurring slots (used when mode='weekly')
     slots: [daySlotSchema],
+    // Specific date slots (used when mode='specific_date')
+    dateSlots: [dateSlotSchema],
 }, {
     timestamps: true,
 });
 
 expertAvailabilitySchema.index({ expert: 1 });
-expertAvailabilitySchema.index({ expert: 1, dateFrom: 1, dateTo: 1 });
+expertAvailabilitySchema.index({ expert: 1, mode: 1 });
 
 const ExpertAvailability = mongoose.model<IExpertAvailability>('ExpertAvailability', expertAvailabilitySchema);
 

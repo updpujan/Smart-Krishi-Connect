@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import ChatMessage from '../models/ChatMessage.js';
 import Subscription from '../models/Subscription.js';
+import Booking from '../models/Booking.js';
 
 interface AuthenticatedSocket extends Socket {
   userId?: string;
@@ -18,6 +19,9 @@ export const initializeSocket = (httpServer: HTTPServer) => {
       credentials: true,
     },
   });
+
+  // Track online users: userId -> Set of socket IDs
+  const onlineUsers = new Map<string, Set<string>>();
 
   // Authentication middleware for Socket.io
   io.use(async (socket: AuthenticatedSocket, next) => {
@@ -45,6 +49,25 @@ export const initializeSocket = (httpServer: HTTPServer) => {
 
   io.on('connection', (socket: AuthenticatedSocket) => {
     console.log(`User connected: ${socket.userId}`);
+
+    // Track this user as online
+    if (socket.userId) {
+      if (!onlineUsers.has(socket.userId)) {
+        onlineUsers.set(socket.userId, new Set());
+      }
+      onlineUsers.get(socket.userId)!.add(socket.id);
+      // Broadcast online status to all connected clients
+      io.emit('user_online_status', { userId: socket.userId, isOnline: true });
+      // Send the full list of currently online users to the newly connected socket
+      const onlineUserIds = Array.from(onlineUsers.keys());
+      socket.emit('online_users_list', onlineUserIds);
+    }
+
+    // Handle check-online request
+    socket.on('check_user_online', (userId: string) => {
+      const isOnline = onlineUsers.has(userId) && onlineUsers.get(userId)!.size > 0;
+      socket.emit('user_online_status', { userId, isOnline });
+    });
 
     // Join subscription room
     socket.on('join_subscription', async (subscriptionId: string) => {
@@ -79,9 +102,35 @@ export const initializeSocket = (httpServer: HTTPServer) => {
       socket.leave(`subscription_${subscriptionId}`);
     });
 
+    // Join booking room
+    socket.on('join_booking', async (bookingId: string) => {
+      try {
+        const booking = await Booking.findById(bookingId);
+        if (!booking) {
+          socket.emit('error', { message: 'Booking not found' });
+          return;
+        }
+        if (booking.user.toString() !== socket.userId && booking.expert.toString() !== socket.userId) {
+          socket.emit('error', { message: 'Not authorized' });
+          return;
+        }
+        const isActive = booking.chatExpiresAt ? new Date(booking.chatExpiresAt) > new Date() : true;
+        socket.join(`booking_${bookingId}`);
+        socket.emit('booking_joined', { bookingId, isActive });
+      } catch (error) {
+        socket.emit('error', { message: 'Failed to join booking chat' });
+      }
+    });
+
+    // Leave booking room
+    socket.on('leave_booking', (bookingId: string) => {
+      socket.leave(`booking_${bookingId}`);
+    });
+
     // Send message
     socket.on('send_message', async (data: {
-      subscriptionId: string;
+      subscriptionId?: string;
+      bookingId?: string;
       message: string;
       messageType?: 'text' | 'image' | 'video' | 'file' | 'emoji';
       imageUrl?: string;
@@ -91,7 +140,52 @@ export const initializeSocket = (httpServer: HTTPServer) => {
       fileSize?: number;
     }) => {
       try {
-        const { subscriptionId, message, messageType = 'text', imageUrl, fileUrl, fileName, fileType, fileSize } = data;
+        const { subscriptionId, bookingId, message, messageType = 'text', imageUrl, fileUrl, fileName, fileType, fileSize } = data;
+
+        // ---- BOOKING-BASED CHAT ----
+        if (bookingId) {
+          const booking = await Booking.findById(bookingId);
+          if (!booking) {
+            socket.emit('error', { message: 'Booking not found' });
+            return;
+          }
+          if (booking.user.toString() !== socket.userId && booking.expert.toString() !== socket.userId) {
+            socket.emit('error', { message: 'Not authorized' });
+            return;
+          }
+          const isActive = booking.chatExpiresAt ? new Date(booking.chatExpiresAt) > new Date() : true;
+          if (!isActive) {
+            socket.emit('error', { message: 'Chat has expired for this booking.' });
+            return;
+          }
+          const receiverId = booking.user.toString() === socket.userId
+            ? booking.expert
+            : booking.user;
+
+          const chatMessage = await ChatMessage.create({
+            booking: bookingId,
+            sender: socket.userId,
+            receiver: receiverId,
+            message,
+            messageType,
+            imageUrl,
+            fileUrl,
+            fileName,
+            fileType,
+            fileSize,
+            isRead: false,
+          });
+
+          const populatedMessage = await ChatMessage.findById(chatMessage._id)
+            .populate('sender', 'name email avatar organizationName')
+            .populate('receiver', 'name email avatar organizationName');
+
+          socket.to(`booking_${bookingId}`).emit('new_message', populatedMessage);
+          socket.emit('message_sent', populatedMessage);
+          return;
+        }
+
+        // ---- SUBSCRIPTION-BASED CHAT ----
 
         const subscription = await Subscription.findById(subscriptionId);
         if (!subscription) {
@@ -154,11 +248,18 @@ export const initializeSocket = (httpServer: HTTPServer) => {
     });
 
     // Typing indicator
-    socket.on('typing', (data: { subscriptionId: string; isTyping: boolean }) => {
-      socket.to(`subscription_${data.subscriptionId}`).emit('user_typing', {
-        userId: socket.userId,
-        isTyping: data.isTyping,
-      });
+    socket.on('typing', (data: { subscriptionId?: string; bookingId?: string; isTyping: boolean }) => {
+      if (data.bookingId) {
+        socket.to(`booking_${data.bookingId}`).emit('user_typing', {
+          userId: socket.userId,
+          isTyping: data.isTyping,
+        });
+      } else if (data.subscriptionId) {
+        socket.to(`subscription_${data.subscriptionId}`).emit('user_typing', {
+          userId: socket.userId,
+          isTyping: data.isTyping,
+        });
+      }
     });
 
     // ==========================================
@@ -280,6 +381,15 @@ export const initializeSocket = (httpServer: HTTPServer) => {
     // Disconnect
     socket.on('disconnect', () => {
       console.log(`User disconnected: ${socket.userId}`);
+      // Remove this socket from online tracking
+      if (socket.userId && onlineUsers.has(socket.userId)) {
+        onlineUsers.get(socket.userId)!.delete(socket.id);
+        if (onlineUsers.get(socket.userId)!.size === 0) {
+          onlineUsers.delete(socket.userId);
+          // Broadcast offline status
+          io.emit('user_online_status', { userId: socket.userId, isOnline: false });
+        }
+      }
     });
   });
 

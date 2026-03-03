@@ -1,23 +1,29 @@
-import express from 'express';
+import express, { Router } from 'express';
+import { protect, optionalAuth } from '../middleware/auth.js';
 import {
+  createPackage,
   getPackages,
   getPackage,
   getExpertPackages,
-  createPackage,
   updatePackage,
   deletePackage,
+  togglePackageStatus,
 } from '../controllers/packageController.js';
-import { protect, optionalAuth } from '../middleware/auth.js';
 import { packageUpload } from '../config/upload.js';
+import { getDurationOptions } from '../controllers/availabilityController.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
+// Public routes
 router.get('/', getPackages);
+router.get('/duration-options/:expertId', protect, getDurationOptions);
 router.get('/expert/:expertId', optionalAuth, getExpertPackages);
 router.get('/:id', getPackage);
+
+// Protected routes
 router.post('/', protect, packageUpload.single('image'), createPackage);
 router.put('/:id', protect, packageUpload.single('image'), updatePackage);
 router.delete('/:id', protect, deletePackage);
+router.put('/:id/toggle-status', protect, togglePackageStatus);
 
 export default router;
-

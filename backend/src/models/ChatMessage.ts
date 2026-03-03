@@ -2,6 +2,7 @@ import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IChatMessage extends Document {
   subscription?: mongoose.Types.ObjectId;
+  booking?: mongoose.Types.ObjectId;
   conversation?: mongoose.Types.ObjectId;
   sender: mongoose.Types.ObjectId;
   receiver: mongoose.Types.ObjectId;
@@ -21,6 +22,10 @@ const chatMessageSchema = new Schema<IChatMessage>({
   subscription: {
     type: Schema.Types.ObjectId,
     ref: 'Subscription',
+  },
+  booking: {
+    type: Schema.Types.ObjectId,
+    ref: 'Booking',
   },
   conversation: {
     type: Schema.Types.ObjectId,
@@ -71,6 +76,7 @@ const chatMessageSchema = new Schema<IChatMessage>({
 
 // Index for efficient queries
 chatMessageSchema.index({ subscription: 1, createdAt: -1 });
+chatMessageSchema.index({ booking: 1, createdAt: -1 });
 chatMessageSchema.index({ sender: 1, receiver: 1 });
 
 const ChatMessage = mongoose.model<IChatMessage>('ChatMessage', chatMessageSchema);
