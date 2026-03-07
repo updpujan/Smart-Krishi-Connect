@@ -2,6 +2,7 @@ import { Response } from 'express';
 import Order from '../models/Order.js';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
+import ProductRefundRequest from '../models/ProductRefundRequest.js';
 import { AuthRequest } from '../middleware/auth.js';
 import mongoose from 'mongoose';
 
@@ -66,7 +67,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
             ordersBySeller[sellerId].push({
                 product: product._id,
                 quantity: item.quantity,
-                price: product.price
+                price: product.finalPrice || product.price // Use finalPrice if available
             });
         }
 
@@ -126,7 +127,7 @@ export const getMyOrders = async (req: AuthRequest, res: Response): Promise<void
         }
 
         const orders = await Order.find({ buyer: req.user._id })
-            .populate('items.product', 'name images')
+            .populate('items.product', 'name images isRefundable')
             .populate('seller', 'name organizationName')
             .sort({ createdAt: -1 });
 
@@ -150,13 +151,41 @@ export const getSellerOrders = async (req: AuthRequest, res: Response): Promise<
         }
 
         const orders = await Order.find({ seller: req.user._id })
-            .populate('items.product', 'name images')
+            .populate('items.product', 'name images isRefundable')
             .populate('buyer', 'name email phone avatar')
             .sort({ createdAt: -1 });
 
+        // For each order, fetch refund information for each product
+        const ordersWithRefunds = await Promise.all(
+            orders.map(async (order) => {
+                const orderObj = order.toObject();
+
+                // Fetch refunds for each item in this order
+                const itemsWithRefunds = await Promise.all(
+                    orderObj.items.map(async (item: any) => {
+                        const refund = await ProductRefundRequest.findOne({
+                            order: order._id,
+                            product: item.product._id,
+                            status: { $in: ['approved', 'processing'] }
+                        }).populate('buyer', 'name email');
+
+                        return {
+                            ...item,
+                            refund: refund || null
+                        };
+                    })
+                );
+
+                return {
+                    ...orderObj,
+                    items: itemsWithRefunds
+                };
+            })
+        );
+
         res.json({
             success: true,
-            data: orders,
+            data: ordersWithRefunds,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: (error as Error).message });
@@ -202,7 +231,7 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
     try {
         const { status } = req.body;
 
-        if (!['processing', 'shipped', 'delivered', 'cancelled'].includes(status)) {
+        if (!['processing', 'shipped', 'delivered', 'cancelled', 'refunded'].includes(status)) {
             res.status(400).json({ success: false, message: 'Invalid status' });
             return;
         }
@@ -222,7 +251,12 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
 
         order.orderStatus = status;
         if (status === 'delivered') {
-            order.paymentStatus = 'completed'; // Assume COD completed on delivery
+            order.deliveredAt = new Date();
+            // For COD: payment is completed only when delivered and cash received
+            if (order.paymentMethod === 'khalti') {
+                order.paymentStatus = 'completed';
+            }
+            // For cash_on_delivery: paymentStatus stays 'pending' until vendor confirms cash received
         }
 
         await order.save();
@@ -232,6 +266,68 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
             message: 'Order status updated',
             data: order,
         });
+    } catch (error) {
+        res.status(500).json({ success: false, message: (error as Error).message });
+    }
+};
+
+// @desc    Confirm cash received for COD orders
+// @route   PUT /api/orders/:id/confirm-cash
+// @access  Private/Seller
+export const confirmCashReceived = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const order = await Order.findById(req.params.id);
+
+        if (!order) {
+            res.status(404).json({ success: false, message: 'Order not found' });
+            return;
+        }
+
+        if (order.seller.toString() !== req.user?._id.toString() && req.user?.role !== 'admin') {
+            res.status(403).json({ success: false, message: 'Not authorized' });
+            return;
+        }
+
+        if (order.paymentMethod !== 'cash_on_delivery') {
+            res.status(400).json({ success: false, message: 'This is not a cash on delivery order' });
+            return;
+        }
+
+        if (order.orderStatus !== 'delivered') {
+            res.status(400).json({ success: false, message: 'Order must be delivered before confirming cash received' });
+            return;
+        }
+
+        order.paymentStatus = 'completed';
+        await order.save();
+
+        res.json({
+            success: true,
+            message: 'Cash received confirmed',
+            data: order,
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: (error as Error).message });
+    }
+};
+
+// @desc    Get all orders (Admin)
+// @route   GET /api/orders/admin/all
+// @access  Private/Admin
+export const getAllOrders = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        if (!req.user || req.user.role !== 'admin') {
+            res.status(403).json({ success: false, message: 'Not authorized' });
+            return;
+        }
+
+        const orders = await Order.find({})
+            .populate('items.product', 'name images price isRefundable')
+            .populate('buyer', 'name email phone')
+            .populate('seller', 'name email organizationName')
+            .sort({ createdAt: -1 });
+
+        res.json({ success: true, data: orders });
     } catch (error) {
         res.status(500).json({ success: false, message: (error as Error).message });
     }

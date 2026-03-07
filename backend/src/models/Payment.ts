@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
-// Interface for individual items in a payment (for product/rental purchases)
+// Interface for individual items in a payment (for product purchases)
 export interface IPaymentItem {
     product: mongoose.Types.ObjectId;
     productName: string;
@@ -9,6 +9,8 @@ export interface IPaymentItem {
     quantity: number;
     unitPrice: number;
     totalPrice: number;
+    vendorUnitPrice?: number;
+    vendorTotalPrice?: number;
 }
 
 // Interface for sellers involved in a payment
@@ -25,7 +27,7 @@ export interface IPayment extends Document {
     pidx: string;                   // Khalti payment identifier
     amount: number;                 // Total amount in paisa
     fee: number;                    // Khalti fee
-    paymentType: 'product' | 'rental' | 'subscription';
+    paymentType: 'product' | 'subscription' | 'consultation';
     status: 'Completed';            // Only store successful payments
     payerPhone: string;             // Khalti ID of payer
 
@@ -38,15 +40,17 @@ export interface IPayment extends Document {
     // Sellers involved
     sellers: IPaymentSeller[];
 
-    // For product/rental payments
+    // For product payments
     orderId?: string;               // Our generated order ID
     items?: IPaymentItem[];
 
     // For subscription payments
     subscriptionId?: mongoose.Types.ObjectId;
+    bookingId?: mongoose.Types.ObjectId;
     packageId?: mongoose.Types.ObjectId;
     expertId?: mongoose.Types.ObjectId;
     expertName?: string;
+    serviceCharge?: number;
 
     // Full Khalti response for records
     khaltiResponse: object;
@@ -86,6 +90,12 @@ const PaymentItemSchema = new Schema<IPaymentItem>({
     totalPrice: {
         type: Number,
         required: true,
+    },
+    vendorUnitPrice: {
+        type: Number,
+    },
+    vendorTotalPrice: {
+        type: Number,
     },
 }, { _id: false });
 
@@ -130,7 +140,7 @@ const PaymentSchema = new Schema<IPayment>({
     },
     paymentType: {
         type: String,
-        enum: ['product', 'rental', 'subscription'],
+        enum: ['product', 'rental', 'subscription', 'consultation'], // 'rental' kept for DB backward compatibility
         required: true,
     },
     status: {
@@ -165,16 +175,20 @@ const PaymentSchema = new Schema<IPayment>({
     // Sellers
     sellers: [PaymentSellerSchema],
 
-    // Product/Rental specific
+    // Product specific
     orderId: {
         type: String,
     },
     items: [PaymentItemSchema],
 
-    // Subscription specific
+    // Subscription/Consultation specific
     subscriptionId: {
         type: Schema.Types.ObjectId,
         ref: 'Subscription',
+    },
+    bookingId: {
+        type: Schema.Types.ObjectId,
+        ref: 'Booking',
     },
     packageId: {
         type: Schema.Types.ObjectId,
@@ -186,6 +200,10 @@ const PaymentSchema = new Schema<IPayment>({
     },
     expertName: {
         type: String,
+    },
+    serviceCharge: {
+        type: Number,
+        default: 0,
     },
 
     // Full Khalti response

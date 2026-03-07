@@ -58,12 +58,26 @@ const PaymentCallback: React.FC = () => {
 
             if (response.data.success) {
                 setStatus('success');
-                setPaymentData(response.data.data);
 
-                if (response.data.data.paymentType === 'subscription') {
-                    setMessage('Subscription activated successfully!');
-                } else {
+                // Handle both response structures: {payment, booking, paymentType} and direct Payment object
+                const data = response.data.data;
+                const enrichedData = {
+                    ...data,
+                    // Ensure payment object exists and has required fields
+                    payment: data.payment || data,
+                    // Add fallback from query params if not in DB response
+                    transactionId: data.payment?.transactionId || transaction_id || 'N/A',
+                    amountPaid: data.payment?.amount ? (data.payment.amount / 100) : (amount ? parseInt(amount) / 100 : 0),
+                };
+
+                setPaymentData(enrichedData);
+
+                if (data.paymentType === 'subscription' || data.paymentType === 'consultation') {
+                    setMessage('Consultation activated successfully!');
+                } else if (data.paymentType === 'product') {
                     setMessage('Order placed successfully!');
+                } else {
+                    setMessage('Payment successful!');
                 }
             } else {
                 setStatus('error');
@@ -76,8 +90,8 @@ const PaymentCallback: React.FC = () => {
     };
 
     const handleContinue = () => {
-        if (paymentData?.paymentType === 'subscription') {
-            navigate('/consultant/my-packages');
+        if (paymentData?.paymentType === 'consultation' || paymentData?.paymentType === 'subscription') {
+            navigate('/consultant/hub/packages');
         } else {
             navigate('/orders/history');
         }
@@ -116,11 +130,11 @@ const PaymentCallback: React.FC = () => {
                             <div className="bg-gray-50 rounded-lg p-4 mb-6 text-left">
                                 <p className="text-sm text-gray-500 mb-1">Transaction ID</p>
                                 <p className="font-mono text-sm font-medium text-gray-800 mb-3 break-all">
-                                    {paymentData.payment?.transactionId}
+                                    {paymentData.transactionId || paymentData.payment?.transactionId || paymentData._id || 'N/A'}
                                 </p>
                                 <p className="text-sm text-gray-500 mb-1">Amount Paid</p>
                                 <p className="font-semibold text-[#2d5016]">
-                                    Rs. {(paymentData.payment?.amount / 100).toLocaleString()}
+                                    Rs. {paymentData.amountPaid ? paymentData.amountPaid.toLocaleString() : (paymentData.payment?.amount ? (paymentData.payment.amount / 100).toLocaleString() : 'N/A')}
                                 </p>
                             </div>
                         )}

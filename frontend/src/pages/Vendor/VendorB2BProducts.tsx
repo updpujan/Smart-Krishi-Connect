@@ -79,9 +79,14 @@ const VendorB2BMarket: React.FC = () => {
                         <option value="">All Categories</option>
                         <option value="seeds">Seeds</option>
                         <option value="fertilizers">Fertilizers</option>
-                        <option value="pesticides">Pesticides</option>
-                        <option value="equipment">Equipment</option>
-                        <option value="machinery">Machinery</option>
+                        <option value="pesticides_crop_protection">Pesticides &amp; Crop Protection</option>
+                        <option value="farm_machinery">Farm Machinery</option>
+                        <option value="farm_equipment">Farm Equipment</option>
+                        <option value="fruits">Fruits</option>
+                        <option value="vegetables">Vegetables</option>
+                        <option value="grains_cereals">Grains &amp; Cereals</option>
+                        <option value="pulses_oilseeds">Pulses &amp; Oilseeds</option>
+                        <option value="spices_herbs">Spices &amp; Herbs</option>
                         <option value="other">Other</option>
                     </select>
                 </div>
@@ -119,14 +124,13 @@ const VendorB2BMarket: React.FC = () => {
                                 <h3 className="text-[#2d5016] mb-2 text-lg font-semibold">{product.name}</h3>
 
                                 <div className="flex items-center gap-2 mb-3">
-                                    <span className="px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">B2B</span>
                                     <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${product.category === 'seeds' ? 'bg-green-100 text-green-800' :
                                             product.category === 'fertilizers' ? 'bg-amber-100 text-amber-800' :
-                                                product.category === 'pesticides' ? 'bg-red-100 text-red-800' :
-                                                    product.category === 'equipment' ? 'bg-blue-100 text-blue-800' :
-                                                        product.category === 'machinery' ? 'bg-purple-100 text-purple-800' :
+                                                product.category === 'pesticides_crop_protection' ? 'bg-red-100 text-red-800' :
+                                                    product.category === 'farm_equipment' ? 'bg-blue-100 text-blue-800' :
+                                                        product.category === 'farm_machinery' ? 'bg-purple-100 text-purple-800' :
                                                             'bg-gray-100 text-gray-800'
-                                        }`}>{product.category}</span>
+                                        }`}>{product.category.replace(/_/g, ' ')}</span>
                                 </div>
 
                                 <div className="mb-3">

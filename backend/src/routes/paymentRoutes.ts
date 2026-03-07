@@ -4,6 +4,7 @@ import {
     initiateSubscriptionPayment,
     verifyPayment,
     getAllPayments,
+    getPaymentDetails,
     getMyPayments,
 } from '../controllers/paymentController.js';
 import { protect, admin } from '../middleware/auth.js';
@@ -22,5 +23,6 @@ router.get('/my-payments', protect, getMyPayments);
 
 // Admin: Get all payments
 router.get('/', protect, admin, getAllPayments);
+router.get('/:id', protect, admin, getPaymentDetails);
 
 export default router;

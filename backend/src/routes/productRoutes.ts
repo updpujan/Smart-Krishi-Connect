@@ -6,20 +6,23 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  toggleDisableProduct,
   createReview,
   getReviews,
   getProductNameSuggestions,
   getGroupedProducts,
   getGroupedB2BProducts,
-  getGroupedRentalProducts,
   getProductsByName,
   getB2BProductsByName,
-  getRentalProductsByName,
   getPendingProducts,
   verifyProduct,
+  createRefundRequest,
+  getRefundRequests,
+  handleRefundRequest,
+  getMyRefundRequests,
 } from '../controllers/productController.js';
 import { protect } from '../middleware/auth.js';
-import { productUpload } from '../config/upload.js';
+import { productUpload, refundUpload } from '../config/upload.js';
 
 const router: Router = express.Router();
 
@@ -27,21 +30,26 @@ const router: Router = express.Router();
 router.get('/suggestions', getProductNameSuggestions);
 router.get('/grouped', getGroupedProducts);
 router.get('/b2b/grouped', getGroupedB2BProducts);
-router.get('/rentals/grouped', getGroupedRentalProducts);
 router.get('/by-name/:name', getProductsByName);
 router.get('/b2b/by-name/:name', getB2BProductsByName);
-router.get('/rentals/by-name/:name', getRentalProductsByName);
 
 // Admin routes for product verification
 router.get('/admin/pending', protect, getPendingProducts);
 router.put('/admin/:id/review', protect, verifyProduct);
+router.get('/admin/refund-requests', protect, getRefundRequests);
+router.put('/admin/refund-requests/:id', protect, handleRefundRequest);
+
+// Refund requests
+router.post('/refund-request', protect, refundUpload.single('proofImage'), createRefundRequest);
+router.get('/my-refund-requests', protect, getMyRefundRequests);
 
 router.get('/', getProducts);
 router.get('/seller/my-products', protect, getSellerProducts);
 router.get('/:id', getProduct);
 router.post('/', protect, productUpload.array('images', 5), createProduct);
-router.put('/:id', protect, updateProduct);
+router.put('/:id', protect, productUpload.array('images', 5), updateProduct);
 router.delete('/:id', protect, deleteProduct);
+router.put('/:id/toggle-disable', protect, toggleDisableProduct);
 
 // Reviews
 router.post('/:id/reviews', protect, createReview);

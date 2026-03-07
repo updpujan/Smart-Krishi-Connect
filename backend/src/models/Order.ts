@@ -25,8 +25,9 @@ export interface IOrder extends Document {
     shippingAddress: IShippingAddress;
     paymentMethod: string;
     paymentStatus: 'pending' | 'completed' | 'failed' | 'refunded';
-    orderStatus: 'placed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+    orderStatus: 'placed' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
     trackingNumber?: string;
+    deliveredAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -94,11 +95,14 @@ const OrderSchema = new Schema<IOrder>({
     },
     orderStatus: {
         type: String,
-        enum: ['placed', 'processing', 'shipped', 'delivered', 'cancelled'],
+        enum: ['placed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'],
         default: 'placed',
     },
     trackingNumber: {
         type: String,
+    },
+    deliveredAt: {
+        type: Date,
     },
 }, {
     timestamps: true,

@@ -49,15 +49,6 @@ const VendorLayoutContent: React.FC = () => {
             ),
         },
         {
-            title: 'Rental Market',
-            path: '/vendor/rental-market',
-            icon: (
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-            ),
-        },
-        {
             title: 'Market',
             path: '/vendor/market',
             icon: (
@@ -84,13 +75,39 @@ const VendorLayoutContent: React.FC = () => {
                 </svg>
             ),
         },
+        {
+            title: 'Payment Requests',
+            path: '/vendor/payment-requests',
+            icon: (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+            ),
+        },
+        {
+            title: 'Cart',
+            path: '/vendor/cart',
+            icon: (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+            ),
+        },
+        {
+            title: 'Purchase History',
+            path: '/vendor/purchase-history',
+            icon: (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            ),
+        },
     ];
 
 
 
     return (
-        <>
-            <div className="flex w-full bg-gray-100 min-h-[calc(100vh-200px)] relative">
+        <div className="flex w-full bg-gray-100 min-h-[calc(100vh-200px)] relative">
                 <Sidebar className="h-full border-r border-gray-200">
                     <SidebarHeader>
                         <div className="flex items-center gap-3">
@@ -131,7 +148,6 @@ const VendorLayoutContent: React.FC = () => {
                     <Outlet />
                 </main>
             </div>
-        </>
     );
 };
 

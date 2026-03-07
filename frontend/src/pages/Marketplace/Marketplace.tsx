@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import Message from '../../components/Message';
@@ -32,6 +32,8 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [cartError, setCartError] = useState('');
   const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+  const isBuyerView = location.pathname.startsWith('/buyer');
 
   useEffect(() => {
     fetchGroupedProducts();
@@ -74,17 +76,6 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
               + Add Product
             </Link>
           )}
-          <div className="flex gap-2">
-            <Link
-              to="/cart"
-              className="bg-white text-[#2d5016] border border-[#2d5016] px-4 py-2 rounded flex items-center gap-2 no-underline hover:bg-green-50"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-              <span className="font-medium hidden sm:inline">Cart</span>
-            </Link>
-          </div>
         </div>
 
         {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
@@ -106,9 +97,14 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
             <option value="">All Categories</option>
             <option value="seeds">Seeds</option>
             <option value="fertilizers">Fertilizers</option>
-            <option value="pesticides">Pesticides</option>
-            <option value="equipment">Equipment</option>
-            <option value="machinery">Machinery</option>
+            <option value="pesticides_crop_protection">Pesticides &amp; Crop Protection</option>
+            <option value="farm_machinery">Farm Machinery</option>
+            <option value="farm_equipment">Farm Equipment</option>
+            <option value="fruits">Fruits</option>
+            <option value="vegetables">Vegetables</option>
+            <option value="grains_cereals">Grains &amp; Cereals</option>
+            <option value="pulses_oilseeds">Pulses &amp; Oilseeds</option>
+            <option value="spices_herbs">Spices &amp; Herbs</option>
             <option value="other">Other</option>
           </select>
           <select
@@ -118,7 +114,6 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
           >
             <option value="">All Types</option>
             <option value="B2C">B2C</option>
-            <option value="rental">Rental</option>
           </select>
         </div>
       </div>
@@ -136,7 +131,7 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
           groupedProducts.map((product) => (
             <Link
               key={product._id}
-              to={isVendorView ? `/vendor/market/group/${encodeURIComponent(product.name)}` : `/marketplace/group/${encodeURIComponent(product.name)}`}
+              to={isVendorView ? `/vendor/market/group/${encodeURIComponent(product.name)}` : isBuyerView ? `/buyer/marketplace/group/${encodeURIComponent(product.name)}` : `/marketplace/group/${encodeURIComponent(product.name)}`}
               className="bg-white rounded-lg overflow-hidden shadow-md transition-all hover:-translate-y-1 hover:shadow-lg no-underline text-inherit block"
             >
               {product.sampleImage ? (
@@ -154,11 +149,11 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
                 <div className="flex items-center gap-2 mb-3">
                   <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${product.category === 'seeds' ? 'bg-green-100 text-green-800' :
                     product.category === 'fertilizers' ? 'bg-amber-100 text-amber-800' :
-                      product.category === 'pesticides' ? 'bg-red-100 text-red-800' :
-                        product.category === 'equipment' ? 'bg-blue-100 text-blue-800' :
-                          product.category === 'machinery' ? 'bg-purple-100 text-purple-800' :
+                      product.category === 'pesticides_crop_protection' ? 'bg-red-100 text-red-800' :
+                        product.category === 'farm_equipment' ? 'bg-blue-100 text-blue-800' :
+                          product.category === 'farm_machinery' ? 'bg-purple-100 text-purple-800' :
                             'bg-gray-100 text-gray-800'
-                    }`}>{product.category}</span>
+                    }`}>{product.category.replace(/_/g, ' ')}</span>
                 </div>
 
                 <div className="mb-3">
@@ -166,7 +161,7 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
                     <span className="text-xl font-bold text-[#2d5016]">Rs. {product.lowestPrice}</span>
                   ) : (
                     <span className="text-xl font-bold text-[#2d5016]">
-                      Rs. {product.lowestPrice} - {product.highestPrice}
+                      Rs. {product.lowestPrice} - Rs. {product.highestPrice}
                     </span>
                   )}
                 </div>

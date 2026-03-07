@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
@@ -18,6 +18,8 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
     const [cartError, setCartError] = useState('');
     const { isAuthenticated, user } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const isBuyerView = location.pathname.startsWith('/buyer');
 
     useEffect(() => {
         if (productName) {
@@ -62,7 +64,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
         <div className="p-8 max-w-7xl mx-auto">
             <div className="mb-8">
                 <button
-                    onClick={() => navigate(isVendorView ? '/vendor/market' : '/marketplace')}
+                    onClick={() => navigate(isVendorView ? '/vendor/market' : isBuyerView ? '/buyer/marketplace' : '/marketplace')}
                     className="text-[#2d5016] hover:underline mb-4 inline-flex items-center gap-2 bg-transparent border-none cursor-pointer text-base"
                 >
                     ← Back to Marketplace
@@ -74,15 +76,6 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
                             {products.length} {products.length === 1 ? 'vendor' : 'vendors'} selling this product
                         </p>
                     </div>
-                    <Link
-                        to="/cart"
-                        className="bg-white text-[#2d5016] border border-[#2d5016] px-4 py-2 rounded flex items-center gap-2 no-underline hover:bg-green-50"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                        </svg>
-                        <span className="font-medium">Cart</span>
-                    </Link>
                 </div>
             </div>
 
@@ -101,24 +94,23 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
                 ) : (
                     products.map((product) => (
                         <div key={product._id} className="bg-white rounded-lg overflow-hidden shadow-md transition-all hover:-translate-y-1 hover:shadow-lg">
-                            <Link to={isVendorView ? `/vendor/market/product/${product._id}` : `/marketplace/${product._id}`} className="no-underline text-inherit">
+                            <Link to={isVendorView ? `/vendor/market/product/${product._id}` : isBuyerView ? `/buyer/marketplace/${product._id}` : `/marketplace/${product._id}`} className="no-underline text-inherit">
                                 {product.images.length > 0 && (
                                     <img src={`http://localhost:5000/${product.images[0]}`} alt={product.name} className="w-full h-48 object-cover" />
                                 )}
                                 <div className="p-4">
                                     <div className="flex justify-between items-start mb-2">
                                         <h3 className="text-[#2d5016] text-lg font-semibold">{product.name}</h3>
-                                        <span className={`px-2 py-1 rounded text-xs font-medium ${product.type === 'B2B' ? 'bg-blue-100 text-blue-800' :
-                                            product.type === 'B2C' ? 'bg-green-100 text-green-800' :
-                                                'bg-yellow-100 text-yellow-800'
-                                            }`}>{product.type}</span>
                                     </div>
                                     <p className="text-gray-600 text-sm mb-4 line-clamp-2">{product.description.substring(0, 100)}...</p>
                                     <div className="flex justify-between items-center mb-2">
-                                        <span className="text-xl font-bold text-[#2d5016]">Rs. {product.price}</span>
+                                        <span className="text-xl font-bold text-[#2d5016]">Rs. {product.finalPrice || product.price}</span>
                                     </div>
-                                    {product.quantity && (
-                                        <p className="text-sm text-gray-500 mb-2">Available: {product.quantity} {product.unit || 'units'}</p>
+                                    {product.quantity !== undefined && product.quantity <= 10 && product.quantity > 0 && (
+                                        <p className="text-sm text-orange-600 font-medium mb-2">⚠ Low Stock</p>
+                                    )}
+                                    {product.quantity !== undefined && product.quantity === 0 && (
+                                        <p className="text-sm text-red-600 font-medium mb-2">Out of Stock</p>
                                     )}
                                     <div className="pt-3 border-t border-gray-100">
                                         <div className="flex justify-between items-center">
@@ -142,7 +134,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
                                 </div>
                             </Link>
                             <div className="px-4 pb-4">
-                                {isAuthenticated && product.type !== 'rental' ? (
+                                {isAuthenticated ? (
                                     product.quantity && product.quantity > 0 ? (
                                         <button
                                             onClick={(e) => addToCart(e, product._id)}

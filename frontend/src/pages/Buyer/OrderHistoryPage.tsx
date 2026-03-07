@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import Message from '../../components/Message';
@@ -11,11 +11,17 @@ const OrderHistoryPage: React.FC = () => {
     const [searchParams] = useSearchParams();
     const [message, setMessage] = useState('');
     const [messageType, setMessageType] = useState<'success' | 'error'>('success');
+    const [refundModal, setRefundModal] = useState<{ open: boolean; orderId: string; productId: string; productName: string; amount: number }>({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
+    const [refundReason, setRefundReason] = useState('');
+    const [refundProofImage, setRefundProofImage] = useState<File | null>(null);
+    const [myRefundRequests, setMyRefundRequests] = useState<any[]>([]);
     const { isAuthenticated } = useAuth();
+    const location = useLocation();
 
     useEffect(() => {
         if (isAuthenticated) {
             fetchOrders();
+            fetchMyRefundRequests();
         }
     }, [isAuthenticated]);
 
@@ -39,6 +45,48 @@ const OrderHistoryPage: React.FC = () => {
         }
     };
 
+    const fetchMyRefundRequests = async () => {
+        try {
+            const response = await api.get('/products/my-refund-requests');
+            if (response.data.success) {
+                setMyRefundRequests(response.data.data);
+            }
+        } catch (_) {
+            // silently ignore
+        }
+    };
+
+    const handleRefundRequest = async () => {
+        if (!refundReason.trim()) return;
+        try {
+            const formData = new FormData();
+            formData.append('orderId', refundModal.orderId);
+            formData.append('productId', refundModal.productId);
+            formData.append('reason', refundReason);
+            if (refundProofImage) {
+                formData.append('proofImage', refundProofImage);
+            }
+
+            const response = await api.post('/products/refund-request', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            if (response.data.success) {
+                setMessage('Refund request submitted successfully!');
+                setMessageType('success');
+                setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
+                setRefundReason('');
+                setRefundProofImage(null);
+                fetchMyRefundRequests();
+            }
+        } catch (err: any) {
+            setMessage(err.response?.data?.message || 'Failed to submit refund request');
+            setMessageType('error');
+            setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
+            setRefundReason('');
+            setRefundProofImage(null);
+        }
+    };
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'placed': return 'bg-blue-100 text-blue-800';
@@ -47,6 +95,40 @@ const OrderHistoryPage: React.FC = () => {
             case 'delivered': return 'bg-green-100 text-green-800';
             case 'cancelled': return 'bg-red-100 text-red-800';
             default: return 'bg-gray-100 text-gray-800';
+        }
+    };
+
+    const isWithin3Days = (deliveredAt: string) => {
+        if (!deliveredAt) return false;
+        const deliveredDate = new Date(deliveredAt);
+        const now = new Date();
+        const diffMs = now.getTime() - deliveredDate.getTime();
+        const diffDays = diffMs / (1000 * 60 * 60 * 24);
+        return diffDays <= 3;
+    };
+
+    // Build a lookup: "orderId_productId" -> refund request
+    const refundLookup: Record<string, any> = {};
+    myRefundRequests.forEach((req) => {
+        const orderId = req.order?._id || req.order;
+        const productId = req.product?._id || req.product;
+        if (orderId && productId) {
+            refundLookup[`${orderId}_${productId}`] = req;
+        }
+    });
+
+    const getRefundStatusBadge = (status: string) => {
+        switch (status) {
+            case 'pending':
+                return { label: 'Pending', cls: 'bg-yellow-100 text-yellow-700 border border-yellow-300' };
+            case 'processing':
+                return { label: 'Processing', cls: 'bg-blue-100 text-blue-700 border border-blue-300' };
+            case 'approved':
+                return { label: 'Accepted', cls: 'bg-green-100 text-green-700 border border-green-300' };
+            case 'rejected':
+                return { label: 'Rejected', cls: 'bg-red-100 text-red-700 border border-red-300' };
+            default:
+                return { label: status, cls: 'bg-gray-100 text-gray-600 border border-gray-300' };
         }
     };
 
@@ -86,7 +168,7 @@ const OrderHistoryPage: React.FC = () => {
                                         <span className="text-gray-900 font-bold">Rs. {order.totalAmount}</span>
                                     </div>
                                 </div>
-                                <div>
+                                <div className="flex items-center gap-2">
                                     <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${getStatusColor(order.orderStatus)}`}>
                                         {order.orderStatus}
                                     </span>
@@ -108,8 +190,54 @@ const OrderHistoryPage: React.FC = () => {
                                                 className="w-16 h-16 object-cover rounded bg-gray-100"
                                             />
                                             <div className="flex-1">
-                                                <h4 className="font-medium text-gray-900">{item.product?.name || 'Product Item'}</h4>
+                                                <h4 className="font-medium text-gray-900">
+                                                    <Link
+                                                        to={
+                                                            location.pathname.startsWith('/buyer')
+                                                                ? `/buyer/marketplace/${item.product?._id}`
+                                                                : location.pathname.startsWith('/vendor')
+                                                                ? `/vendor/market/product/${item.product?._id}`
+                                                                : `/marketplace/${item.product?._id}`
+                                                        }
+                                                        className="hover:text-[#2d5016] text-gray-900 no-underline"
+                                                    >
+                                                        {item.product?.name || 'Product Item'}
+                                                    </Link>
+                                                </h4>
                                                 <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
+                                                {/* Refund section: show status badge if request exists, or button if eligible */}
+                                                {item.product?.isRefundable && order.orderStatus === 'delivered' && (() => {
+                                                    const key = `${order._id}_${item.product._id}`;
+                                                    const existing = refundLookup[key];
+                                                    if (existing) {
+                                                        const badge = getRefundStatusBadge(existing.status);
+                                                        return (
+                                                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                                                                <span className={`text-xs px-2 py-0.5 rounded font-medium ${badge.cls}`}>
+                                                                    Refund: {badge.label}
+                                                                </span>
+                                                                <span className="text-xs text-gray-600 font-medium">Rs. {existing.amount.toLocaleString()}</span>
+                                                                {existing.status === 'processing' && (
+                                                                    <span className="text-xs text-gray-500">Product pickup in progress</span>
+                                                                )}
+                                                                {existing.status === 'rejected' && existing.adminNote && (
+                                                                    <span className="text-xs text-red-500" title={existing.adminNote}>Reason: {existing.adminNote}</span>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    }
+                                                    if (isWithin3Days(order.deliveredAt)) {
+                                                        return (
+                                                            <button
+                                                                onClick={() => setRefundModal({ open: true, orderId: order._id, productId: item.product._id, productName: item.product.name, amount: item.price * item.quantity })}
+                                                                className="mt-1 text-xs text-orange-600 hover:text-orange-800 bg-transparent border border-orange-300 rounded px-2 py-1 cursor-pointer hover:bg-orange-50"
+                                                            >
+                                                                Request Refund
+                                                            </button>
+                                                        );
+                                                    }
+                                                    return null;
+                                                })()}
                                             </div>
                                             <div className="font-medium text-gray-900">
                                                 Rs. {item.price}
@@ -119,24 +247,103 @@ const OrderHistoryPage: React.FC = () => {
                                 </div>
 
                                 {/* Footer Info */}
-                                <div className="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center">
+                                <div className="mt-6 pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-4">
                                     <div className="text-sm">
                                         <span className="text-gray-500">Payment: </span>
-                                        <span className="font-medium capitalize">{order.paymentMethod.replace(/_/g, ' ')}</span>
+                                        <span className="font-medium capitalize">{order.paymentMethod?.replace(/_/g, ' ')}</span>
                                         <span className={`ml-2 text-xs px-2 py-0.5 rounded ${order.paymentStatus === 'completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
                                             {order.paymentStatus}
                                         </span>
                                     </div>
-                                    {order.trackingNumber && (
+                                    {order.deliveredAt && (
+                                        <div className="text-sm text-green-600">
+                                            Delivered: {new Date(order.deliveredAt).toLocaleDateString()}
+                                        </div>
+                                    )}
+                                    {order.orderStatus === 'delivered' && isWithin3Days(order.deliveredAt) && (
                                         <div className="text-sm">
-                                            <span className="text-gray-500">Tracking: </span>
-                                            <span className="font-mono font-medium">{order.trackingNumber}</span>
+                                            {order.items.map((item: any) => (
+                                                <Link
+                                                    key={item.product?._id}
+                                                    to={`${
+                                                            location.pathname.startsWith('/buyer')
+                                                                ? '/buyer/marketplace'
+                                                                : location.pathname.startsWith('/vendor')
+                                                                ? '/vendor/market/product'
+                                                                : '/marketplace'
+                                                        }/${item.product?._id}?orderId=${order._id}`}
+                                                    className="text-[#2d5016] hover:underline mr-3 text-xs"
+                                                >
+                                                    Review {item.product?.name}
+                                                </Link>
+                                            ))}
                                         </div>
                                     )}
                                 </div>
                             </div>
                         </div>
                     ))}
+                </div>
+            )}
+
+            {/* Refund Request Modal */}
+            {refundModal.open && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+                        <h3 className="text-lg font-bold text-gray-800 mb-1">Request Refund</h3>
+                        <p className="text-sm text-gray-500 mb-1">Product: <span className="font-medium text-gray-700">{refundModal.productName}</span></p>
+                        <p className="text-sm text-gray-500 mb-4">Amount paid: <span className="font-semibold text-[#2d5016]">Rs. {refundModal.amount.toLocaleString()}</span></p>
+                        <div className="mb-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Reason for refund</label>
+                            <textarea
+                                value={refundReason}
+                                onChange={(e) => setRefundReason(e.target.value)}
+                                rows={4}
+                                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                placeholder="Please describe why you want a refund..."
+                                required
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Proof Image (optional)</label>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => setRefundProofImage(e.target.files?.[0] || null)}
+                                className="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 file:cursor-pointer"
+                            />
+                            {refundProofImage && (
+                                <div className="mt-2 flex items-center gap-2">
+                                    <img
+                                        src={URL.createObjectURL(refundProofImage)}
+                                        alt="Proof preview"
+                                        className="w-16 h-16 object-cover rounded border"
+                                    />
+                                    <button
+                                        onClick={() => setRefundProofImage(null)}
+                                        className="text-xs text-red-500 hover:text-red-700 bg-transparent border-none cursor-pointer"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex gap-3 justify-end">
+                            <button
+                                onClick={() => { setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 }); setRefundReason(''); setRefundProofImage(null); }}
+                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 cursor-pointer border-none"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleRefundRequest}
+                                disabled={!refundReason.trim()}
+                                className="px-4 py-2 bg-orange-600 text-white rounded hover:bg-orange-700 cursor-pointer border-none disabled:opacity-50"
+                            >
+                                Submit Request
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

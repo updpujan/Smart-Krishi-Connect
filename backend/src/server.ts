@@ -27,6 +27,7 @@ import vendorRoutes from './routes/vendorRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import availabilityRoutes from './routes/availabilityRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
+import withdrawalRoutes from './routes/withdrawalRoutes.js';
 
 // Load env vars
 dotenv.config();
@@ -69,6 +70,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/availability', availabilityRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/withdrawals', withdrawalRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

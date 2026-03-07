@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import Message from '../../components/Message';
@@ -9,19 +9,29 @@ interface CartItem {
         _id: string;
         name: string;
         price: number;
+        finalPrice?: number;
         seller: string;
         quantity: number;
+        unit?: string;
+        images?: string[];
+        type?: string;
+        minQuantityB2B?: number;
     };
     quantity: number;
+    price: number; // Price at time of adding to cart
 }
 
 const CheckoutPage: React.FC = () => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const isBuyerView = location.pathname.startsWith('/buyer');
+    const isVendorView = location.pathname.startsWith('/vendor');
     const { isAuthenticated, user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
-    const [totalAmount, setTotalAmount] = useState(0);
+    const [subtotal, setSubtotal] = useState(0);
+    const [addressAutoFilled, setAddressAutoFilled] = useState(false);
 
     const [formData, setFormData] = useState({
         fullName: user?.name || '',
@@ -38,27 +48,67 @@ const CheckoutPage: React.FC = () => {
     useEffect(() => {
         if (isAuthenticated) {
             fetchCart();
+            fetchUserProfile();
         }
     }, [isAuthenticated]);
+
+    const fetchUserProfile = async () => {
+        try {
+            const response = await api.get('/auth/me');
+            if (response.data.success) {
+                const u = response.data.data;
+                if (u.deliveryAddress && u.deliveryAddress.fullName) {
+                    const d = u.deliveryAddress;
+                    setFormData({
+                        fullName: d.fullName || u.name || '',
+                        phone: d.phone || u.phone || '',
+                        addressLine1: d.addressLine1 || u.address || '',
+                        city: d.city || '',
+                        state: d.state || '',
+                        zipCode: d.zipCode || '',
+                        country: d.country || 'Nepal',
+                    });
+                    setAddressAutoFilled(true);
+                } else {
+                    setFormData(prev => ({
+                        ...prev,
+                        fullName: prev.fullName || u.name || '',
+                        phone: prev.phone || u.phone || '',
+                        addressLine1: prev.addressLine1 || u.address || '',
+                    }));
+                }
+            }
+        } catch { /* ignore */ }
+    };
 
     const fetchCart = async () => {
         try {
             const response = await api.get('/cart');
             if (response.data.success) {
-                setCartItems(response.data.data.items);
-                const total = response.data.data.items.reduce((sum: number, item: any) => {
-                    return sum + (item.product ? item.product.price * item.quantity : 0);
+                const items = response.data.data.items.filter((i: any) => i.product);
+                setCartItems(items);
+                const total = items.reduce((sum: number, item: any) => {
+                    // Use stored price from cart item (price at time of adding)
+                    const itemPrice = item.price || item.product.finalPrice || item.product.price;
+                    return sum + (itemPrice * item.quantity);
                 }, 0);
-                setTotalAmount(total);
+                setSubtotal(total);
 
-                if (response.data.data.items.length === 0) {
-                    navigate('/marketplace');
+                if (items.length === 0) {
+                    navigate(isBuyerView ? '/buyer/marketplace' : isVendorView ? '/vendor/market' : '/marketplace');
                 }
             }
         } catch (err) {
             setError('Failed to fetch cart');
         }
     };
+
+    const shippingFee = (() => {
+        // Check if any product is B2B
+        const isB2BOrder = cartItems.some(item => item.product.type === 'B2B');
+        return isB2BOrder ? 50 : 5; // Rs. 50 for B2B, Rs. 5 for B2C
+    })();
+    const grandTotal = subtotal + shippingFee;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -77,7 +127,6 @@ const CheckoutPage: React.FC = () => {
                 });
 
                 if (response.data.success && response.data.data.payment_url) {
-                    // Redirect to Khalti payment page
                     window.location.href = response.data.data.payment_url;
                     return;
                 } else {
@@ -92,7 +141,8 @@ const CheckoutPage: React.FC = () => {
                 });
 
                 if (response.data.success) {
-                    navigate('/orders/history?status=success');
+                    const historyPath = isBuyerView ? '/buyer/purchase-history' : isVendorView ? '/vendor/purchase-history' : '/orders/history';
+                    navigate(`${historyPath}?status=success`);
                 }
             }
         } catch (err: any) {
@@ -110,11 +160,41 @@ const CheckoutPage: React.FC = () => {
             {error && <Message type="error" message={error} onClose={() => setError('')} />}
 
             <div className="flex flex-col lg:flex-row gap-8">
-                {/* Shipping & Payment Form */}
+                {/* Left: Order Details + Shipping + Payment */}
                 <div className="flex-1 space-y-8">
+                    {/* Order Items Detail */}
+                    <div className="bg-white rounded-lg shadow-md p-6">
+                        <h2 className="text-xl font-semibold text-gray-800 mb-6">Order Items</h2>
+                        <div className="space-y-4">
+                            {cartItems.map((item) => (
+                                <div key={item.product._id} className="flex items-center gap-4 py-3 border-b border-gray-100 last:border-0">
+                                    <img
+                                        src={item.product.images?.[0] ? `http://localhost:5000/${item.product.images[0]}` : 'https://via.placeholder.com/60'}
+                                        alt={item.product.name}
+                                        className="w-16 h-16 object-cover rounded-md"
+                                    />
+                                    <div className="flex-1">
+                                        <h3 className="font-medium text-gray-900">{item.product.name}</h3>
+                                        <p className="text-sm text-gray-500">
+                                            Rs. {item.price || item.product.finalPrice || item.product.price} × {item.quantity}
+                                            {item.product.unit && ` (${item.product.unit})`}
+                                        </p>
+                                    </div>
+                                    <span className="font-semibold text-gray-900">Rs. {(((item.price || item.product.finalPrice || item.product.price) * item.quantity).toFixed(2))}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
                     {/* Shipping Address */}
                     <div className="bg-white rounded-lg shadow-md p-6">
-                        <h2 className="text-xl font-semibold text-gray-800 mb-6">Shipping Address</h2>
+                        <h2 className="text-xl font-semibold text-gray-800 mb-4">Shipping Address</h2>
+                        {addressAutoFilled && (
+                            <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-4">
+                                <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                Delivery address auto-filled from your profile. You can still edit below.
+                            </div>
+                        )}
                         <form id="checkout-form" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
@@ -201,7 +281,6 @@ const CheckoutPage: React.FC = () => {
                     <div className="bg-white rounded-lg shadow-md p-6">
                         <h2 className="text-xl font-semibold text-gray-800 mb-6">Payment Method</h2>
                         <div className="space-y-4">
-                            {/* Khalti Payment Option */}
                             <div
                                 className={`p-4 border rounded-lg cursor-pointer flex items-center gap-3 ${paymentMethod === 'khalti' ? 'border-[#5C2D91] bg-purple-50' : 'border-gray-200'}`}
                                 onClick={() => setPaymentMethod('khalti')}
@@ -224,7 +303,6 @@ const CheckoutPage: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Cash on Delivery Option */}
                             <div
                                 className={`p-4 border rounded-lg cursor-pointer flex items-center gap-3 ${paymentMethod === 'cash_on_delivery' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200'}`}
                                 onClick={() => setPaymentMethod('cash_on_delivery')}
@@ -238,46 +316,32 @@ const CheckoutPage: React.FC = () => {
                                 />
                                 <div>
                                     <h3 className="font-medium text-gray-900">Cash on Delivery</h3>
-                                    <p className="text-sm text-gray-500">Pay when you receive your order (B2B/Rental only)</p>
+                                    <p className="text-sm text-gray-500">Pay when you receive your order</p>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Order Review */}
+                {/* Right: Order Summary with fees */}
                 <div className="w-full lg:w-96">
                     <div className="bg-white rounded-lg shadow-md p-6 sticky top-8">
-                        <h2 className="text-xl font-semibold text-gray-800 mb-6">Order Review</h2>
+                        <h2 className="text-xl font-semibold text-gray-800 mb-6">Payment Summary</h2>
 
-                        <div className="space-y-4 mb-6 max-h-60 overflow-y-auto">
-                            {cartItems.map((item: any, idx) => (
-                                item.product ? (
-                                    <div key={idx} className="flex justify-between items-start text-sm">
-                                        <div>
-                                            <p className="font-medium text-gray-900">{item.product.name} x {item.quantity}</p>
-                                            <p className="text-gray-500">Rs. {item.product.price} each</p>
-                                        </div>
-                                        <span className="font-medium text-gray-900">Rs. {item.product.price * item.quantity}</span>
-                                    </div>
-                                ) : null
-                            ))}
-                        </div>
-
-                        <div className="space-y-3 mb-6 pb-6 border-b border-gray-100 border-t pt-4">
+                        <div className="space-y-3 mb-6 pb-6 border-b border-gray-100">
                             <div className="flex justify-between text-gray-600">
-                                <span>Subtotal</span>
-                                <span>Rs. {totalAmount}</span>
+                                <span>Subtotal ({cartItems.length} items)</span>
+                                <span>Rs. {subtotal}</span>
                             </div>
                             <div className="flex justify-between text-gray-600">
-                                <span>Shipping</span>
-                                <span className="text-green-600 font-medium">Free</span>
+                                <span>Shipping Fee {cartItems.some(item => item.product.type === 'B2B') ? '(B2B)' : '(B2C)'}</span>
+                                <span>Rs. {shippingFee}</span>
                             </div>
                         </div>
 
                         <div className="flex justify-between text-xl font-bold text-gray-900 mb-8">
                             <span>Total</span>
-                            <span>Rs. {totalAmount}</span>
+                            <span>Rs. {grandTotal}</span>
                         </div>
 
                         <button
@@ -295,7 +359,7 @@ const CheckoutPage: React.FC = () => {
                                     Processing...
                                 </>
                             ) : (
-                                'Place Order'
+                                `Pay Rs. ${grandTotal.toFixed(2)}`
                             )}
                         </button>
                         <p className="text-xs text-gray-500 mt-4 text-center">

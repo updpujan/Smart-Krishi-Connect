@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import WithdrawalRequest from '../models/WithdrawalRequest.js';
 import { AuthRequest } from '../middleware/auth.js';
 
 // @desc    Get vendor dashboard stats
@@ -21,7 +22,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
             paymentStatus: 'completed'
         });
 
-        const totalEarnings = completedOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+        const totalSalesEarnings = completedOrders.reduce((sum, order) => sum + order.totalAmount, 0);
         const totalSales = completedOrders.length;
 
         // 2. Pending Orders
@@ -65,10 +66,44 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
             { $sort: { _id: 1 } }
         ]);
 
+        // 6. Financial stats for withdrawal
+        // Delivered order earnings (withdrawable source)
+        const deliveredOrders = await Order.find({
+            seller: userId,
+            paymentStatus: 'completed',
+            orderStatus: 'delivered',
+        });
+        const deliveredEarnings = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+
+        // Pending earnings (paid but not yet delivered)
+        const pendingEarningOrders = await Order.find({
+            seller: userId,
+            paymentStatus: 'completed',
+            orderStatus: { $in: ['placed', 'processing', 'shipped'] },
+        });
+        const pendingEarnings = pendingEarningOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+
+        // Already withdrawn (vendor-only) — includes commission deduction
+        const withdrawnResult = await WithdrawalRequest.aggregate([
+            { $match: { consultant: userId, type: 'vendor', status: 'completed' } },
+            { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+        ]);
+        const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
+
+        // Pending withdrawal requests (vendor-only) — includes commission deduction
+        const pendingWithdrawalResult = await WithdrawalRequest.aggregate([
+            { $match: { consultant: userId, type: 'vendor', status: 'pending' } },
+            { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+        ]);
+        const totalPendingWithdrawals = pendingWithdrawalResult.length > 0 ? pendingWithdrawalResult[0].total : 0;
+
+        const totalEarned = totalWithdrawn;
+        const withdrawalAmount = deliveredEarnings - totalWithdrawn - totalPendingWithdrawals;
+
         res.json({
             success: true,
             data: {
-                earnings: totalEarnings,
+                earnings: totalSalesEarnings,
                 salesCount: totalSales,
                 pendingOrders: pendingOrdersCount,
                 products: {
@@ -76,7 +111,11 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
                     lowStock: lowStockProducts
                 },
                 recentOrders,
-                salesChart: salesRef
+                salesChart: salesRef,
+                // Financial stats for withdrawal
+                totalEarned,
+                pendingEarnings: pendingEarnings + totalPendingWithdrawals,
+                withdrawalAmount: Math.max(0, withdrawalAmount),
             }
         });
 

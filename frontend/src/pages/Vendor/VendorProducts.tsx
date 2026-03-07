@@ -8,6 +8,9 @@ const VendorProducts: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
+    const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
+    const [restockModal, setRestockModal] = useState<{ open: boolean; product: any | null }>({ open: false, product: null });
+    const [restockQty, setRestockQty] = useState('');
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -28,15 +31,53 @@ const VendorProducts: React.FC = () => {
     };
 
     const deleteProduct = async (id: string) => {
-        if (!window.confirm('Are you sure you want to delete this product?')) return;
+        if (!window.confirm('Are you sure you want to delete this product? It will be soft-deleted and hidden from the marketplace.')) return;
         try {
             await api.delete(`/products/${id}`);
-            setProducts(products.filter(p => p._id !== id));
+            setSelectedProduct(null);
+            fetchProducts();
             setSuccess('Product deleted successfully');
             setTimeout(() => setSuccess(''), 3000);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to delete product');
         }
+    };
+
+    const toggleDisable = async (id: string, currentlyDisabled: boolean) => {
+        try {
+            await api.put(`/products/${id}/toggle-disable`);
+            setSelectedProduct(null);
+            fetchProducts();
+            setSuccess(currentlyDisabled ? 'Product enabled successfully' : 'Product disabled successfully');
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to toggle product status');
+        }
+    };
+
+    const handleRestock = async () => {
+        if (!restockModal.product || !restockQty) return;
+        try {
+            await api.put(`/products/${restockModal.product._id}`, {
+                quantity: (restockModal.product.quantity || 0) + parseInt(restockQty),
+            });
+            setRestockModal({ open: false, product: null });
+            setRestockQty('');
+            setSelectedProduct(null);
+            fetchProducts();
+            setSuccess('Stock updated successfully');
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to update stock');
+        }
+    };
+
+    const getStatusBadge = (product: any) => {
+        if (product.isDeleted) return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-500">Deleted</span>;
+        if (product.isDisabled) return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Disabled</span>;
+        if (product.status === 'verified') return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Verified</span>;
+        if (product.status === 'rejected') return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Rejected</span>;
+        return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>;
     };
 
     if (loading) return <div className="p-8 text-center text-gray-500">Loading inventory...</div>;
@@ -69,8 +110,8 @@ const VendorProducts: React.FC = () => {
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Refundable</th>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rating</th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
@@ -82,7 +123,11 @@ const VendorProducts: React.FC = () => {
                             </tr>
                         ) : (
                             products.map((product) => (
-                                <tr key={product._id} className="hover:bg-gray-50">
+                                <tr
+                                    key={product._id}
+                                    className={`hover:bg-gray-50 cursor-pointer ${product.isDisabled ? 'opacity-60' : ''} ${product.isDeleted ? 'opacity-40' : ''}`}
+                                    onClick={() => setSelectedProduct(product)}
+                                >
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <div className="flex items-center">
                                             <div className="flex-shrink-0 h-10 w-10">
@@ -99,56 +144,40 @@ const VendorProducts: React.FC = () => {
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 capitalize">
-                                        {product.category}
+                                        {product.category?.replace(/_/g, ' ')}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        Rs. {product.price} {product.type === 'rental' && '/ ' + (product.unit || 'day')}
+                                        Rs. {product.price}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <span
-                                            className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${(product.quantity || 0) < 10 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
-                                                }`}
+                                            className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${(product.quantity || 0) === 0 ? 'bg-red-100 text-red-800' : (product.quantity || 0) < 10 ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}
                                         >
                                             {product.quantity || 0} {product.unit}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="flex flex-col">
-                                            <span
-                                                className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${product.status === 'verified' ? 'bg-green-100 text-green-800' :
-                                                        product.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                                                            'bg-yellow-100 text-yellow-800'
-                                                    }`}
-                                            >
-                                                {(product.status || 'pending').charAt(0).toUpperCase() + (product.status || 'pending').slice(1)}
-                                            </span>
+                                        <div className="flex flex-col gap-1">
+                                            {getStatusBadge(product)}
                                             {product.status === 'rejected' && product.rejectionReason && (
-                                                <span className="text-xs text-red-500 mt-1 max-w-32 truncate" title={product.rejectionReason}>
+                                                <span className="text-xs text-red-500 max-w-32 truncate" title={product.rejectionReason}>
                                                     {product.rejectionReason}
                                                 </span>
                                             )}
                                         </div>
                                     </td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                        {product.isRefundable ? (
+                                            <span className="text-green-600 font-medium">Yes</span>
+                                        ) : (
+                                            <span className="text-gray-400">No</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         <div className="flex items-center">
-                                            <span className="text-yellow-400 mr-1">★</span>
+                                            <span className="text-yellow-400 mr-1">*</span>
                                             <span>{product.averageRating?.toFixed(1) || '0.0'} ({product.numReviews || 0})</span>
                                         </div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        {/* Placeholder for Edit - Could link to a CreateProduct page with initial data or a modal */}
-                                        <button
-                                            onClick={() => navigate(`/marketplace/${product._id}`)}
-                                            className="text-blue-600 hover:text-blue-900 mr-4 cursor-pointer bg-transparent border-none"
-                                        >
-                                            View
-                                        </button>
-                                        <button
-                                            onClick={() => deleteProduct(product._id)}
-                                            className="text-red-600 hover:text-red-900 cursor-pointer bg-transparent border-none"
-                                        >
-                                            Delete
-                                        </button>
                                     </td>
                                 </tr>
                             ))
@@ -156,6 +185,176 @@ const VendorProducts: React.FC = () => {
                     </tbody>
                 </table>
             </div>
+
+            {/* Product Detail Modal */}
+            {selectedProduct && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedProduct(null)}>
+                    <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                        {/* Header */}
+                        <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center rounded-t-xl z-10">
+                            <h2 className="text-lg font-bold text-gray-800">Product Details</h2>
+                            <button onClick={() => setSelectedProduct(null)}
+                                className="text-gray-400 hover:text-gray-600 text-2xl bg-transparent border-none cursor-pointer leading-none">
+                                &times;
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-6">
+                            {/* Images */}
+                            <div className="flex gap-3 overflow-x-auto">
+                                {selectedProduct.images?.length > 0 ? (
+                                    selectedProduct.images.map((img: string, i: number) => (
+                                        <img key={i}
+                                            src={`http://localhost:5000/${img}`}
+                                            alt=""
+                                            className="w-32 h-32 object-cover rounded-lg flex-shrink-0 bg-gray-100"
+                                        />
+                                    ))
+                                ) : (
+                                    <div className="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 text-sm">No image</div>
+                                )}
+                            </div>
+
+                            {/* Product Info */}
+                            <div>
+                                <h3 className="text-xl font-bold text-gray-800">{selectedProduct.name}</h3>
+                                <p className="text-gray-500 text-sm mt-1">{selectedProduct.description}</p>
+                            </div>
+
+                            {/* Details Grid */}
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Price</div>
+                                    <div className="font-bold text-[#2d5016]">Rs. {selectedProduct.price}</div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Stock</div>
+                                    <div className="font-medium">{selectedProduct.quantity || 0} {selectedProduct.unit || 'units'}</div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Category</div>
+                                    <div className="font-medium capitalize">{selectedProduct.category?.replace(/_/g, ' ')}</div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Type</div>
+                                    <div className="font-medium">{selectedProduct.type}</div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Status</div>
+                                    <div>{getStatusBadge(selectedProduct)}</div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Rating</div>
+                                    <div className="font-medium">
+                                        <span className="text-yellow-400">*</span> {selectedProduct.averageRating?.toFixed(1) || '0.0'} ({selectedProduct.numReviews || 0})
+                                    </div>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="text-xs text-gray-500">Refundable</div>
+                                    <div className={`font-medium ${selectedProduct.isRefundable ? 'text-green-600' : 'text-gray-400'}`}>
+                                        {selectedProduct.isRefundable ? 'Yes' : 'No'}
+                                    </div>
+                                </div>
+                                {selectedProduct.priceB2B && (
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500">B2B Price</div>
+                                        <div className="font-medium">Rs. {selectedProduct.priceB2B}</div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Rejection reason if applicable */}
+                            {selectedProduct.status === 'rejected' && selectedProduct.rejectionReason && (
+                                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                                    <div className="text-xs font-semibold text-red-600">Rejection Reason</div>
+                                    <div className="text-sm text-red-700 mt-1">{selectedProduct.rejectionReason}</div>
+                                </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            {!selectedProduct.isDeleted && (
+                                <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-200">
+                                    <button
+                                        onClick={() => { setSelectedProduct(null); navigate(`/vendor/market/product/${selectedProduct._id}`); }}
+                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 border-none cursor-pointer">
+                                        View in Market
+                                    </button>
+                                    <button
+                                        onClick={() => { setSelectedProduct(null); navigate(`/vendor/products/edit/${selectedProduct._id}`); }}
+                                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 border-none cursor-pointer">
+                                        Edit
+                                    </button>
+                                    <button
+                                        onClick={() => setRestockModal({ open: true, product: selectedProduct })}
+                                        className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 border-none cursor-pointer">
+                                        Restock
+                                    </button>
+                                    <button
+                                        onClick={() => { toggleDisable(selectedProduct._id, selectedProduct.isDisabled); }}
+                                        className={`px-4 py-2 rounded-lg text-sm font-medium border-none cursor-pointer ${
+                                            selectedProduct.isDisabled
+                                                ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                                : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
+                                        }`}>
+                                        {selectedProduct.isDisabled ? 'Enable' : 'Disable'}
+                                    </button>
+                                    <button
+                                        onClick={() => deleteProduct(selectedProduct._id)}
+                                        className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 border-none cursor-pointer">
+                                        Delete
+                                    </button>
+                                </div>
+                            )}
+                            {selectedProduct.isDeleted && (
+                                <div className="pt-4 border-t border-gray-200">
+                                    <p className="text-sm text-gray-500 italic">This product has been deleted and is no longer visible in the marketplace.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Restock Modal */}
+            {restockModal.open && restockModal.product && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={() => setRestockModal({ open: false, product: null })}>
+                    <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-lg font-bold text-gray-800 mb-4">Restock: {restockModal.product.name}</h3>
+                        <p className="text-sm text-gray-500 mb-4">Current stock: {restockModal.product.quantity || 0} {restockModal.product.unit || 'units'}</p>
+                        <div className="mb-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Add Quantity</label>
+                            <input
+                                type="number"
+                                min="1"
+                                value={restockQty}
+                                onChange={(e) => setRestockQty(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                placeholder="Enter quantity to add"
+                            />
+                        </div>
+                        {restockQty && parseInt(restockQty) > 0 && (
+                            <p className="text-sm text-green-600 mb-4">
+                                New stock will be: {(restockModal.product.quantity || 0) + parseInt(restockQty)} {restockModal.product.unit || 'units'}
+                            </p>
+                        )}
+                        <div className="flex gap-3 justify-end">
+                            <button
+                                onClick={() => setRestockModal({ open: false, product: null })}
+                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 cursor-pointer border-none"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleRestock}
+                                disabled={!restockQty || parseInt(restockQty) <= 0}
+                                className="px-4 py-2 bg-[#2d5016] text-white rounded hover:bg-[#1e3a0f] cursor-pointer border-none disabled:opacity-50"
+                            >
+                                Update Stock
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

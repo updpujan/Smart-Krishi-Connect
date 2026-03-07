@@ -37,8 +37,10 @@ const VendorMessages: React.FC = () => {
     const [error, setError] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [otherUserTyping, setOtherUserTyping] = useState(false);
+    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+    const [openConvMenuId, setOpenConvMenuId] = useState<string | null>(null);
     const { user } = useAuth();
-    const { socket, isConnected } = useSocket();
+    const { socket, isConnected, onlineUsers } = useSocket();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const location = useLocation();
@@ -155,7 +157,7 @@ const VendorMessages: React.FC = () => {
 
     const fetchMessages = async (conversationId: string) => {
         try {
-            const response = await api.get(`/chat/conversation/${conversationId}/messages`);
+            const response = await api.get(`/chat/conversations/${conversationId}/messages`);
             if (response.data.success) {
                 setMessages(response.data.data);
             }
@@ -184,7 +186,7 @@ const VendorMessages: React.FC = () => {
         } else {
             // Fallback to REST API
             try {
-                const response = await api.post(`/chat/conversation/${activeConversation._id}/messages`, {
+                const response = await api.post(`/chat/conversations/${activeConversation._id}/messages`, {
                     message: newMessage
                 });
 
@@ -225,6 +227,40 @@ const VendorMessages: React.FC = () => {
         }, 2000);
     }, [socket, activeConversation, isTyping]);
 
+    const handleDeleteMessage = async (messageId: string) => {
+        if (!activeConversation) return;
+        try {
+            const response = await api.delete(`/chat/conversations/${activeConversation._id}/messages/${messageId}`);
+            if (response.data.success) {
+                setMessages(prev => prev.filter(m => m._id !== messageId));
+                setOpenMenuId(null);
+                // Update conversation list
+                fetchConversations();
+            }
+        } catch (err) {
+            console.error('Failed to delete message', err);
+            setError('Failed to delete message');
+        }
+    };
+
+    const handleDeleteConversation = async (conversationId: string) => {
+        try {
+            const response = await api.delete(`/chat/conversations/${conversationId}`);
+            if (response.data.success) {
+                setConversations(prev => prev.filter(c => c._id !== conversationId));
+                setOpenConvMenuId(null);
+                // If we deleted the active conversation, clear the chat area
+                if (activeConversation?._id === conversationId) {
+                    setActiveConversation(null);
+                    setMessages([]);
+                }
+            }
+        } catch (err) {
+            console.error('Failed to delete conversation', err);
+            setError('Failed to delete conversation');
+        }
+    };
+
     const getOtherParticipant = (conversation: Conversation) => {
         return conversation.participants.find(p => p._id !== user?._id) || conversation.participants[0];
     };
@@ -254,22 +290,61 @@ const VendorMessages: React.FC = () => {
                             return (
                                 <div
                                     key={conv._id}
-                                    onClick={() => setActiveConversation(conv)}
-                                    className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors ${activeConversation?._id === conv._id ? 'bg-blue-50 hover:bg-blue-50' : ''
+                                    onClick={() => { setActiveConversation(conv); setOpenConvMenuId(null); }}
+                                    className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors relative group/conv ${activeConversation?._id === conv._id ? 'bg-blue-50 hover:bg-blue-50' : ''
                                         }`}
                                 >
                                     <div className="flex items-center gap-3">
-                                        <img
-                                            src={otherUser?.avatar ? `http://localhost:5000/${otherUser.avatar}` : 'https://via.placeholder.com/40'}
-                                            alt={otherUser?.name}
-                                            className="w-10 h-10 rounded-full object-cover bg-gray-200"
-                                        />
+                                        <div className="relative">
+                                            <img
+                                                src={otherUser?.avatar ? `http://localhost:5000/${otherUser.avatar}` : 'https://via.placeholder.com/40'}
+                                                alt={otherUser?.name}
+                                                className="w-10 h-10 rounded-full object-cover bg-gray-200"
+                                            />
+                                            {onlineUsers.includes(otherUser?._id || '') && (
+                                                <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+                                            )}
+                                        </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="flex justify-between items-baseline mb-1">
                                                 <h3 className="text-sm font-semibold text-gray-900 truncate">{otherUser?.name || 'Unknown User'}</h3>
-                                                <span className="text-xs text-gray-400 whitespace-nowrap">
-                                                    {new Date(conv.updatedAt).toLocaleDateString()}
-                                                </span>
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs text-gray-400 whitespace-nowrap">
+                                                        {new Date(conv.updatedAt).toLocaleDateString()}
+                                                    </span>
+                                                    {/* 3-dot menu for conversation */}
+                                                    <div className="relative">
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setOpenConvMenuId(openConvMenuId === conv._id ? null : conv._id);
+                                                            }}
+                                                            className="p-1 rounded-full hover:bg-gray-200 text-gray-400 hover:text-gray-600 opacity-0 group-hover/conv:opacity-100 transition-opacity bg-transparent border-none cursor-pointer"
+                                                        >
+                                                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                                                <circle cx="10" cy="4" r="1.5" />
+                                                                <circle cx="10" cy="10" r="1.5" />
+                                                                <circle cx="10" cy="16" r="1.5" />
+                                                            </svg>
+                                                        </button>
+                                                        {openConvMenuId === conv._id && (
+                                                            <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-30 min-w-[140px]">
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleDeleteConversation(conv._id);
+                                                                    }}
+                                                                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-2 bg-transparent border-none cursor-pointer"
+                                                                >
+                                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                                    </svg>
+                                                                    Delete Chat
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
                                             <p className={`text-sm truncate ${conv.lastMessageSender !== user?._id && 'font-medium text-gray-700'}`}>
                                                 {conv.lastMessageSender === user?._id ? 'You: ' : ''}{conv.lastMessage || 'Start a conversation'}
@@ -298,14 +373,29 @@ const VendorMessages: React.FC = () => {
                             />
                             <div>
                                 <h3 className="font-bold text-gray-800">{getOtherParticipant(activeConversation)?.name}</h3>
-                                <p className="text-xs text-green-600">
-                                    {otherUserTyping ? 'Typing...' : (isConnected ? 'Online' : 'Offline')}
+                                <p className={`text-xs flex items-center gap-1 ${otherUserTyping ? 'text-green-600' : onlineUsers.includes(getOtherParticipant(activeConversation)?._id || '') ? 'text-green-600' : 'text-gray-400'}`}>
+                                    {otherUserTyping ? (
+                                        <>
+                                            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                                            Typing...
+                                        </>
+                                    ) : onlineUsers.includes(getOtherParticipant(activeConversation)?._id || '') ? (
+                                        <>
+                                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                            Online
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+                                            Offline
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         </div>
 
                         {/* Messages */}
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        <div className="flex-1 overflow-y-auto p-4 space-y-4" onClick={() => { setOpenMenuId(null); setOpenConvMenuId(null); }}>
                             {messages.map((msg) => {
                                 const isMe = msg.sender._id === user?._id;
                                 return (
@@ -317,16 +407,50 @@ const VendorMessages: React.FC = () => {
                                                 alt=""
                                             />
                                         )}
-                                        <div
-                                            className={`max-w-[70%] px-4 py-2 rounded-2xl shadow-sm ${isMe
-                                                ? 'bg-[#2d5016] text-white rounded-br-none'
-                                                : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
-                                                }`}
-                                        >
-                                            <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
-                                            <span className={`text-[10px] block mt-1 text-right ${isMe ? 'text-green-200' : 'text-gray-400'}`}>
-                                                {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                            </span>
+                                        <div className="relative group">
+                                            <div
+                                                className={`max-w-[70%] px-4 py-2 rounded-2xl shadow-sm ${isMe
+                                                    ? 'bg-[#2d5016] text-white rounded-br-none'
+                                                    : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
+                                                    }`}
+                                            >
+                                                <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
+                                                <span className={`text-[10px] block mt-1 text-right ${isMe ? 'text-green-200' : 'text-gray-400'}`}>
+                                                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </span>
+                                            </div>
+                                            {/* 3-dot menu for all messages */}
+                                            <div className={`absolute ${isMe ? '-left-8' : '-right-8'} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity`}>
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setOpenMenuId(openMenuId === msg._id ? null : msg._id);
+                                                    }}
+                                                    className="p-1 rounded-full hover:bg-gray-200 text-gray-400 hover:text-gray-600"
+                                                >
+                                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                                        <circle cx="10" cy="4" r="1.5" />
+                                                        <circle cx="10" cy="10" r="1.5" />
+                                                        <circle cx="10" cy="16" r="1.5" />
+                                                    </svg>
+                                                </button>
+                                                {openMenuId === msg._id && (
+                                                    <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-20 min-w-[120px]">
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleDeleteMessage(msg._id);
+                                                            }}
+                                                            className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-2"
+                                                        >
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                            </svg>
+                                                            Delete
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 );

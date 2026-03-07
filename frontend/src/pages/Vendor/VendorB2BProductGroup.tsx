@@ -112,7 +112,6 @@ const VendorB2BProductGroup: React.FC = () => {
                                 <div className="p-4">
                                     <div className="flex justify-between items-start mb-2">
                                         <h3 className="text-[#2d5016] text-lg font-semibold">{product.name}</h3>
-                                        <span className="px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">B2B</span>
                                     </div>
                                     <p className="text-gray-600 text-sm mb-4 line-clamp-2">{product.description.substring(0, 100)}...</p>
                                     <div className="flex justify-between items-center mb-2">
@@ -121,8 +120,11 @@ const VendorB2BProductGroup: React.FC = () => {
                                     {product.minQuantityB2B && (
                                         <p className="text-sm text-blue-600 mb-2">Min. Order: {product.minQuantityB2B} {product.unit || 'units'}</p>
                                     )}
-                                    {product.quantity && (
-                                        <p className="text-sm text-gray-500 mb-2">Available: {product.quantity} {product.unit || 'units'}</p>
+                                    {product.quantity !== undefined && product.quantity <= 10 && product.quantity > 0 && (
+                                        <p className="text-sm text-orange-600 font-medium mb-2">⚠ Low Stock</p>
+                                    )}
+                                    {product.quantity !== undefined && product.quantity === 0 && (
+                                        <p className="text-sm text-red-600 font-medium mb-2">Out of Stock</p>
                                     )}
                                     <div className="pt-3 border-t border-gray-100">
                                         <div className="flex justify-between items-center">

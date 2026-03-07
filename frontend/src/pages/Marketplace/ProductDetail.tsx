@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Product } from '../../types';
@@ -27,6 +27,10 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
   const [quantity, setQuantity] = useState(1);
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const reviewOrderId = searchParams.get('orderId');
+
+  const isBuyerView = location.pathname.startsWith('/buyer');
 
   useEffect(() => {
     fetchProduct();
@@ -95,7 +99,8 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
     try {
       await api.post(`/products/${id}/reviews`, {
         rating: userRating,
-        comment: userComment
+        comment: userComment,
+        orderId: reviewOrderId
       });
       setReviewSuccess('Review submitted successfully!');
       setUserComment('');
@@ -114,10 +119,10 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
 
     try {
       const sellerId = typeof product?.seller === 'object' ? product.seller._id : product?.seller;
-      const response = await api.post('/chat/conversation', { recipientId: sellerId });
+      const response = await api.post('/chat/conversations', { recipientId: sellerId });
       if (response.data.success) {
         // Navigate to the correct messages page based on current route
-        const messagesPath = location.pathname.startsWith('/vendor') ? '/vendor/messages' : '/messages';
+        const messagesPath = location.pathname.startsWith('/vendor') ? '/vendor/messages' : location.pathname.startsWith('/buyer') ? '/buyer/messages' : '/messages';
         navigate(messagesPath, {
           state: {
             conversationId: response.data.data._id,
@@ -137,10 +142,23 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       setError('Please login to purchase products');
       return;
     }
+    if (!product) return;
 
-    // For now, just show a message. In a real app, this would integrate with a payment system
-    setMessage('Purchase functionality will be implemented soon. Please contact the seller directly.');
-    setShowMessage(true);
+    try {
+      await api.post('/cart', {
+        productId: product._id,
+        quantity: quantity,
+      });
+
+      const cartPath = location.pathname.startsWith('/vendor')
+        ? '/vendor/cart'
+        : isBuyerView
+        ? '/buyer/cart'
+        : '/cart';
+      navigate(cartPath);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to add item to cart');
+    }
   };
 
   if (loading) {
@@ -167,7 +185,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       )}
 
       <div className="mb-6">
-        <Link to={isVendorView ? "/vendor/market" : "/marketplace"} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Marketplace</Link>
+        <Link to={isVendorView ? "/vendor/market" : isBuyerView ? "/buyer/marketplace" : "/marketplace"} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Marketplace</Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
@@ -206,24 +224,13 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
         <div className="bg-white p-8 rounded-lg shadow-md">
           <div className="flex justify-between items-start mb-4">
             <h1 className="text-[#2d5016] text-3xl font-bold flex-1">{product.name}</h1>
-            <span className={`px-3 py-1 rounded text-sm font-medium ml-4 ${product.type === 'B2B' ? 'bg-blue-100 text-blue-800' :
-              product.type === 'B2C' ? 'bg-green-100 text-green-800' :
-                'bg-yellow-100 text-yellow-800'
-              }`}>{product.type}</span>
           </div>
 
           <div className="mb-6">
-            <p className="text-3xl font-bold text-[#2d5016] mb-2">Rs. {product.price}</p>
-            {product.type === 'rental' && product.rentalInfo && (
-              <div className="flex gap-4 text-sm text-gray-600 mb-2">
-                {product.rentalInfo.pricePerHour && (
-                  <span>Rs. {product.rentalInfo.pricePerHour}/hour</span>
-                )}
-                {product.rentalInfo.pricePerDay && (
-                  <span>Rs. {product.rentalInfo.pricePerDay}/day</span>
-                )}
-              </div>
-            )}
+            <p className="text-3xl font-bold text-[#2d5016] mb-2">Rs. {product.finalPrice || product.price}</p>
+            {product.serviceCharge ? (
+              <p className="text-sm text-gray-600">Includes service charge: Rs. {product.serviceCharge.toFixed(2)}</p>
+            ) : null}
             {product.type === 'B2B' && product.priceB2B && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mt-2">
                 <div className="flex items-center gap-2 mb-1">
@@ -235,9 +242,14 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
                 )}
               </div>
             )}
-            {product.quantity && (
-              <p className="text-gray-600 mt-2">
-                <strong>Available:</strong> {product.quantity} {product.unit || 'units'}
+            {product.quantity !== undefined && product.quantity <= 10 && product.quantity > 0 && (
+              <p className="text-orange-600 mt-2 font-medium">
+                ⚠ Low Stock
+              </p>
+            )}
+            {product.quantity !== undefined && product.quantity === 0 && (
+              <p className="text-red-600 mt-2 font-medium">
+                Out of Stock
               </p>
             )}
           </div>
@@ -249,14 +261,16 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div>
               <strong className="text-gray-700">Category:</strong>
-              <p className="text-gray-600 capitalize">{product.category}</p>
+              <p className="text-gray-600 capitalize">{product.category.replace(/_/g, ' ')}</p>
             </div>
-            {product.location && (product.location.city || product.location.district) && (
-              <div>
-                <strong className="text-gray-700">Location:</strong>
-                <p className="text-gray-600">{product.location.city || product.location.district}</p>
-              </div>
-            )}
+            <div>
+              <strong className="text-gray-700">Refund Policy:</strong>
+              {(product as any).isRefundable ? (
+                <p className="text-green-600 font-medium">✓ Refundable within 3 days of delivery</p>
+              ) : (
+                <p className="text-gray-500">✗ Non-refundable</p>
+              )}
+            </div>
           </div>
 
           <div className="pt-4 border-t border-gray-200 mb-6">
@@ -320,9 +334,11 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
                       >+</button>
                     </div>
                     <span className="text-sm text-gray-500">
-                      {product.quantity && product.quantity > 0
-                        ? `${product.quantity} available`
-                        : 'Out of stock'}
+                      {product.quantity && product.quantity > 10
+                        ? ''
+                        : product.quantity && product.quantity > 0
+                          ? '⚠ Low Stock'
+                          : 'Out of stock'}
                     </span>
                     {product.type === 'B2B' && product.minQuantityB2B && (
                       <span className="text-sm text-blue-600 font-medium">
@@ -380,12 +396,13 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       <div className="bg-white p-8 rounded-lg shadow-md mb-8">
         <h2 className="text-2xl font-bold text-gray-800 mb-6">Reviews ({reviews.length})</h2>
 
-        {/* Write Review */}
-        {isAuthenticated && !isProductSeller && (
+        {/* Write Review - only shown when user navigates from purchase history with orderId */}
+        {isAuthenticated && !isProductSeller && reviewOrderId && (
           <div className="mb-8 p-6 bg-gray-50 rounded-lg">
-            <h3 className="text-lg font-semibold mb-4">Write a Review</h3>
-            {reviewError && <div className="text-red-500 mb-2">{reviewError}</div>}
-            {reviewSuccess && <div className="text-green-500 mb-2">{reviewSuccess}</div>}
+            <h3 className="text-lg font-semibold mb-2">Write a Review</h3>
+            <p className="text-sm text-gray-500 mb-4">You can only review products you've purchased, within 3 days of delivery.</p>
+            {reviewError && <div className="text-red-500 mb-2 p-2 bg-red-50 rounded text-sm">{reviewError}</div>}
+            {reviewSuccess && <div className="text-green-500 mb-2 p-2 bg-green-50 rounded text-sm">{reviewSuccess}</div>}
             <form onSubmit={handleSubmitReview}>
               <div className="mb-4">
                 <label className="block text-gray-700 mb-2">Rating</label>

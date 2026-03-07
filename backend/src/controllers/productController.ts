@@ -1,7 +1,14 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import ProductReview from '../models/ProductReview.js';
+import Order from '../models/Order.js';
+import ProductRefundRequest from '../models/ProductRefundRequest.js';
 import { AuthRequest } from '../middleware/auth.js';
+
+/** Convert a Mongoose ObjectId (or string) to a plain string for safe comparison. */
+const toId = (val: mongoose.Types.ObjectId | string): string =>
+  typeof val === 'string' ? val : val.toHexString();
 
 // @desc    Get all products
 // @route   GET /api/products
@@ -9,8 +16,7 @@ import { AuthRequest } from '../middleware/auth.js';
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    // Exclude B2B from marketplace - only B2C and rental visible to public
-    const query: any = { isAvailable: true, status: 'verified', type: { $in: ['B2C', 'rental'] } };
+    const query: any = { isAvailable: true, isDisabled: false, isDeleted: false, status: 'verified', type: { $in: ['B2C'] } };
 
     if (category) query.category = category;
     if (type) query.type = type;
@@ -44,7 +50,6 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
   try {
     const product = await Product.findById(req.params.id)
       .populate('seller', 'name email phone organizationName');
-
     if (!product) {
       res.status(404).json({
         success: false,
@@ -75,7 +80,7 @@ export const getSellerProducts = async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    const products = await Product.find({ seller: req.user._id })
+    const products = await Product.find({ seller: req.user._id, isDeleted: false })
       .sort({ createdAt: -1 });
 
     res.json({ success: true, data: products });
@@ -97,13 +102,25 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const { name, description, price, category, type, quantity, unit, location, rentalInfo, priceB2B, minQuantityB2B } = req.body;
+    const { name, description, price, category, customCategory, type, quantity, unit, priceB2B, minQuantityB2B, isRefundable } = req.body;
     const files = req.files as Express.Multer.File[];
     const images = files ? files.map(file => file.path) : [];
 
+    if (images.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: 'Please upload at least one product image',
+      });
+      return;
+    }
+
     // Check if user has required role
-    const sellerType = req.user.roles.includes('farmer') ? 'farmer' :
-      req.user.roles.includes('organization') ? 'organization' : null;
+    let sellerType: string | null = null;
+    if (req.user.roles.includes('farmer')) {
+      sellerType = 'farmer';
+    } else if (req.user.roles.includes('organization')) {
+      sellerType = 'organization';
+    }
 
     if (!sellerType) {
       res.status(403).json({
@@ -113,42 +130,25 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Parse JSON strings if they exist (for multipart/form-data)
-    let parsedLocation = location;
-    let parsedRentalInfo = rentalInfo;
-
-    if (typeof location === 'string') {
-      try {
-        parsedLocation = JSON.parse(location);
-      } catch (e) {
-        parsedLocation = location;
-      }
-    }
-
-    if (typeof rentalInfo === 'string') {
-      try {
-        parsedRentalInfo = JSON.parse(rentalInfo);
-      } catch (e) {
-        parsedRentalInfo = rentalInfo;
-      }
-    }
-
-    const product = await Product.create({
+    // Use new + save to trigger pre-save hook for serviceCharge/finalPrice calculation
+    const product = new Product({
       name,
       description,
-      price: parseFloat(price),
+      price: Number.parseFloat(price),
       category,
+      customCategory: category === 'other' && customCategory ? customCategory : undefined,
       type,
       images,
       seller: req.user._id,
       sellerType,
-      quantity: quantity ? parseInt(quantity) : undefined,
-      unit,
-      location: parsedLocation,
-      rentalInfo: type === 'rental' ? parsedRentalInfo : undefined,
-      priceB2B: type === 'B2B' && priceB2B ? parseFloat(priceB2B) : undefined,
-      minQuantityB2B: type === 'B2B' && minQuantityB2B ? parseInt(minQuantityB2B) : undefined,
+      quantity: quantity ? Number.parseInt(quantity) : undefined,
+      unit: unit || undefined,
+      priceB2B: type === 'B2B' && priceB2B ? Number.parseFloat(priceB2B) : undefined,
+      minQuantityB2B: type === 'B2B' && minQuantityB2B ? Number.parseInt(minQuantityB2B) : undefined,
+      isRefundable: isRefundable === 'true' || isRefundable === true,
+      pendingReason: 'new',
     });
+    await product.save(); // triggers pre-save hook for serviceCharge/finalPrice
 
     res.status(201).json({
       success: true,
@@ -185,8 +185,10 @@ export const updateProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    const updateData: any = { ...req.body };
+
     // Check if user is the seller
-    if (product.seller.toString() !== req.user._id.toString()) {
+    if (toId(product.seller) !== toId(req.user._id)) {
       res.status(403).json({
         success: false,
         message: 'Not authorized to update this product',
@@ -194,16 +196,72 @@ export const updateProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const updatedProduct = await Product.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
+    // Handle new images if uploaded
+    const files = req.files as Express.Multer.File[] | undefined;
+    if (files && files.length > 0) {
+      const newImages = files.map(file => file.path);
+      // If existingImages sent, keep those + add new
+      let existingImages: string[] = [];
+      if (req.body.existingImages) {
+        existingImages = Array.isArray(req.body.existingImages) ? req.body.existingImages : [req.body.existingImages];
+      }
+      product.images = [...existingImages, ...newImages];
+      delete updateData.existingImages;
+    } else if (req.body.existingImages) {
+      product.images = Array.isArray(req.body.existingImages) ? req.body.existingImages : [req.body.existingImages];
+      delete updateData.existingImages;
+    }
+
+    // Snapshot current values before applying updates (for rollback on rejection)
+    const snapshot: any = {
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      category: product.category,
+      type: product.type,
+      images: [...product.images],
+      quantity: product.quantity,
+      unit: product.unit,
+      priceB2B: (product as any).priceB2B,
+      minQuantityB2B: (product as any).minQuantityB2B,
+      isRefundable: product.isRefundable,
+    };
+
+    // Detect if only quantity changed (restock) vs other fields (edit)
+    const nonQuantityKeys = Object.keys(updateData).filter(
+      k => !['quantity', 'existingImages', 'images'].includes(k)
     );
+    const hasNewImages = files && files.length > 0;
+    const isRestockOnly = nonQuantityKeys.length === 0 && !hasNewImages && updateData.quantity !== undefined;
+
+    // Use findById + save to trigger pre-save hook for serviceCharge/finalPrice
+    Object.keys(updateData).forEach(key => {
+      if (key === 'images' || key === 'existingImages') return; // already handled
+      if (key === 'isRefundable') {
+        (product as any)[key] = updateData[key] === 'true' || updateData[key] === true;
+      } else if (key === 'price' || key === 'priceB2B') {
+        (product as any)[key] = Number.parseFloat(updateData[key]);
+      } else if (key === 'quantity' || key === 'minQuantityB2B') {
+        (product as any)[key] = Number.parseInt(updateData[key]);
+      } else {
+        (product as any)[key] = updateData[key];
+      }
+    });
+
+    // Reset status to pending so admin must re-verify after edit
+    product.status = 'pending';
+    product.rejectionReason = undefined;
+    product.reviewedBy = undefined;
+    product.reviewedAt = undefined;
+    (product as any).previousValues = snapshot;
+    (product as any).pendingReason = isRestockOnly ? 'restock' : 'edit';
+    
+    await product.save(); // triggers pre-save hook if price changed
 
     res.json({
       success: true,
       message: 'Product updated successfully',
-      data: updatedProduct,
+      data: product,
     });
   } catch (error) {
     res.status(500).json({
@@ -236,7 +294,7 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     // Check if user is the seller or admin
-    if (product.seller.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (`${product.seller}` !== `${req.user._id}` && req.user.role !== 'admin') {
       res.status(403).json({
         success: false,
         message: 'Not authorized to delete this product',
@@ -244,7 +302,11 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    await Product.findByIdAndDelete(req.params.id);
+    // Soft-delete: mark as deleted, hide from vendor market but visible to admin
+    product.isDeleted = true;
+    product.isAvailable = false;
+    product.deletedBy = req.user!._id;
+    await product.save();
 
     res.json({
       success: true,
@@ -267,7 +329,7 @@ export const createReview = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { rating, comment } = req.body;
+    const { rating, comment, orderId } = req.body;
     const product = await Product.findById(req.params.id);
 
     if (!product) {
@@ -275,9 +337,32 @@ export const createReview = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    if (product.seller.toString() === req.user._id.toString()) {
+    if (`${product.seller}` === `${req.user._id}`) {
       res.status(400).json({ success: false, message: 'You cannot review your own product' });
       return;
+    }
+
+    // Check if user actually purchased this product and it was delivered
+    const order = await Order.findOne({
+      _id: orderId,
+      buyer: req.user._id,
+      'items.product': req.params.id,
+      orderStatus: 'delivered',
+    });
+
+    if (!order) {
+      res.status(400).json({ success: false, message: 'You can only review products you have purchased and received' });
+      return;
+    }
+
+    // Check 3-day review window from delivery
+    if (order.deliveredAt) {
+      const threeDaysAfterDelivery = new Date(order.deliveredAt);
+      threeDaysAfterDelivery.setDate(threeDaysAfterDelivery.getDate() + 3);
+      if (new Date() > threeDaysAfterDelivery) {
+        res.status(400).json({ success: false, message: 'Review window has expired (3 days after delivery)' });
+        return;
+      }
     }
 
     const alreadyReviewed = await ProductReview.findOne({
@@ -344,8 +429,10 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
         $match: {
           name: { $regex: query, $options: 'i' },
           isAvailable: true,
+          isDisabled: false,
+          isDeleted: false,
           status: 'verified',
-          type: { $in: ['B2C', 'rental'] },
+          type: { $in: ['B2C'] },
         },
       },
       {
@@ -373,9 +460,9 @@ export const getProductNameSuggestions = async (req: Request, res: Response): Pr
 export const getGroupedProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, type, search } = req.query;
-    // Exclude B2B from marketplace
-    const matchStage: any = { isAvailable: true, status: 'verified', type: { $in: ['B2C', 'rental'] } };
-
+    // Exclude B2B from marketplace, exclude out-of-stock products (quantity 0)
+    const matchStage: any = { isAvailable: true, isDisabled: false, isDeleted: false, status: 'verified', type: { $in: ['B2C'] }, quantity: { $gt: 0 } };
+ 
     if (category) matchStage.category = category;
     if (type) matchStage.type = type;
     if (search) {
@@ -387,13 +474,14 @@ export const getGroupedProducts = async (req: Request, res: Response): Promise<v
 
     const groupedProducts = await Product.aggregate([
       { $match: matchStage },
+      { $sort: { createdAt: 1 } },
       {
         $group: {
           _id: { $toLower: '$name' },
           name: { $first: '$name' },
           count: { $sum: 1 },
-          lowestPrice: { $min: '$price' },
-          highestPrice: { $max: '$price' },
+          lowestPrice: { $min: { $ifNull: ['$finalPrice', '$price'] } },
+          highestPrice: { $max: { $ifNull: ['$finalPrice', '$price'] } },
           sampleImage: { $first: { $arrayElemAt: ['$images', 0] } },
           category: { $first: '$category' },
           type: { $first: '$type' },
@@ -418,7 +506,7 @@ export const getGroupedProducts = async (req: Request, res: Response): Promise<v
 export const getGroupedB2BProducts = async (req: Request, res: Response): Promise<void> => {
   try {
     const { category, search } = req.query;
-    const matchStage: any = { isAvailable: true, status: 'verified', type: 'B2B' };
+    const matchStage: any = { isAvailable: true, isDisabled: false, isDeleted: false, status: 'verified', type: 'B2B', quantity: { $gt: 0 } };
 
     if (category) matchStage.category = category;
     if (search) {
@@ -435,8 +523,8 @@ export const getGroupedB2BProducts = async (req: Request, res: Response): Promis
           _id: { $toLower: '$name' },
           name: { $first: '$name' },
           count: { $sum: 1 },
-          lowestPrice: { $min: '$price' },
-          highestPrice: { $max: '$price' },
+          lowestPrice: { $min: { $ifNull: ['$finalPrice', '$price'] } },
+          highestPrice: { $max: { $ifNull: ['$finalPrice', '$price'] } },
           sampleImage: { $first: { $arrayElemAt: ['$images', 0] } },
           category: { $first: '$category' },
           type: { $first: '$type' },
@@ -456,81 +544,6 @@ export const getGroupedB2BProducts = async (req: Request, res: Response): Promis
   }
 };
 
-// @desc    Get Rental products grouped by name (for Rental marketplace)
-// @route   GET /api/products/rentals/grouped
-// @access  Public
-export const getGroupedRentalProducts = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { category, search } = req.query;
-    const matchStage: any = { isAvailable: true, status: 'verified', type: 'rental' };
-
-    if (category) matchStage.category = category;
-    if (search) {
-      matchStage.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-      ];
-    }
-
-    const groupedProducts = await Product.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { $toLower: '$name' },
-          name: { $first: '$name' },
-          count: { $sum: 1 },
-          lowestPricePerHour: { $min: '$pricePerHour' },
-          highestPricePerHour: { $max: '$pricePerHour' },
-          lowestPricePerDay: { $min: '$pricePerDay' },
-          highestPricePerDay: { $max: '$pricePerDay' },
-          sampleImage: { $first: { $arrayElemAt: ['$images', 0] } },
-          category: { $first: '$category' },
-          type: { $first: '$type' },
-        },
-      },
-      { $sort: { count: -1, name: 1 } },
-    ]);
-
-    res.json({
-      success: true,
-      data: groupedProducts,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Get all Rental products by name (for Rental marketplace)
-// @route   GET /api/products/rentals/by-name/:name
-// @access  Public
-export const getRentalProductsByName = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { name } = req.params;
-
-    if (!name) {
-      res.status(400).json({ success: false, message: 'Product name is required' });
-      return;
-    }
-
-    const products = await Product.find({
-      name: { $regex: `^${name}$`, $options: 'i' },
-      isAvailable: true,
-      status: 'verified',
-      type: 'rental',
-    })
-      .populate('seller', 'name email phone organizationName')
-      .sort({ createdAt: -1 });
-
-    res.json({
-      success: true,
-      data: products,
-      productName: name,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
 // @desc    Get all products by name
 // @route   GET /api/products/by-name/:name
 // @access  Public
@@ -543,12 +556,15 @@ export const getProductsByName = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    // Find all products with matching name (case-insensitive)
+    // Find all products with matching name (case-insensitive), exclude out-of-stock
     const products = await Product.find({
       name: { $regex: `^${name}$`, $options: 'i' },
       isAvailable: true,
+      isDisabled: false,
+      isDeleted: false,
       status: 'verified',
-      type: { $in: ['B2C', 'rental'] },
+      type: { $in: ['B2C'] },
+      quantity: { $gt: 0 },
     })
       .populate('seller', 'name email phone organizationName')
       .sort({ createdAt: -1 });
@@ -578,8 +594,11 @@ export const getB2BProductsByName = async (req: Request, res: Response): Promise
     const products = await Product.find({
       name: { $regex: `^${name}$`, $options: 'i' },
       isAvailable: true,
+      isDisabled: false,
+      isDeleted: false,
       status: 'verified',
       type: 'B2B',
+      quantity: { $gt: 0 },
     })
       .populate('seller', 'name email phone organizationName')
       .sort({ createdAt: -1 });
@@ -599,7 +618,7 @@ export const getB2BProductsByName = async (req: Request, res: Response): Promise
 // @access  Private (Admin)
 export const getPendingProducts = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (req.user?.role !== 'admin') {
       res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
@@ -627,7 +646,7 @@ export const getPendingProducts = async (req: AuthRequest, res: Response): Promi
 // @access  Private (Admin)
 export const verifyProduct = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (req.user?.role !== 'admin') {
       res.status(403).json({ success: false, message: 'Not authorized' });
       return;
     }
@@ -667,6 +686,224 @@ export const verifyProduct = async (req: AuthRequest, res: Response): Promise<vo
       message: `Product ${status === 'verified' ? 'approved' : 'rejected'} successfully`,
       data: updatedProduct,
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Toggle product disabled status
+// @route   PUT /api/products/:id/toggle-disable
+// @access  Private (Seller)
+export const toggleDisableProduct = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      res.status(404).json({ success: false, message: 'Product not found' });
+      return;
+    }
+
+    if (`${product.seller}` !== `${req.user._id}`) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    product.isDisabled = !product.isDisabled;
+    await product.save();
+
+    res.json({
+      success: true,
+      message: product.isDisabled ? 'Product disabled - hidden from market' : 'Product enabled - visible in market',
+      data: product,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Request product refund
+// @route   POST /api/products/refund-request
+// @access  Private (Buyer)
+export const createRefundRequest = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const { orderId, productId, reason } = req.body;
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    if (`${order.buyer}` !== `${req.user._id}`) {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    if (order.orderStatus !== 'delivered') {
+      res.status(400).json({ success: false, message: 'Order must be delivered before requesting refund' });
+      return;
+    }
+
+    // Check 3-day refund window
+    if (order.deliveredAt) {
+      const threeDays = new Date(order.deliveredAt);
+      threeDays.setDate(threeDays.getDate() + 3);
+      if (new Date() > threeDays) {
+        res.status(400).json({ success: false, message: 'Refund window has expired (3 days after delivery)' });
+        return;
+      }
+    }
+
+    const product = await Product.findById(productId);
+    if (!product) {
+      res.status(404).json({ success: false, message: 'Product not found' });
+      return;
+    }
+
+    if (!product.isRefundable) {
+      res.status(400).json({ success: false, message: 'This product is non-refundable' });
+      return;
+    }
+
+    // Check if already requested
+    const existing = await ProductRefundRequest.findOne({ order: orderId, product: productId, buyer: req.user._id });
+    if (existing) {
+      res.status(400).json({ success: false, message: 'Refund already requested for this item' });
+      return;
+    }
+
+    const orderItem = order.items.find((item: any) => item.product.toString() === productId);
+    if (!orderItem) {
+      res.status(400).json({ success: false, message: 'Product not found in this order' });
+      return;
+    }
+
+    const refundRequest = await ProductRefundRequest.create({
+      order: orderId,
+      product: productId,
+      buyer: req.user._id,
+      seller: order.seller,
+      amount: orderItem.price * orderItem.quantity,
+      reason,
+      proofImage: req.file ? req.file.path : undefined,
+    });
+
+    res.status(201).json({ success: true, message: 'Refund request submitted', data: refundRequest });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get all product refund requests (Admin)
+// @route   GET /api/products/admin/refund-requests
+// @access  Private (Admin)
+export const getRefundRequests = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    const { status } = req.query;
+    const query: any = {};
+    if (status) query.status = status;
+
+    const requests = await ProductRefundRequest.find(query)
+      .populate('order', 'orderId totalAmount paymentMethod orderStatus')
+      .populate('product', 'name images price serviceCharge finalPrice')
+      .populate('buyer', 'name email phone')
+      .populate('seller', 'name email organizationName')
+      .populate('reviewedBy', 'name email')
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, data: requests });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Admin approve/reject product refund request
+// @route   PUT /api/products/admin/refund-requests/:id
+// @access  Private (Admin)
+export const handleRefundRequest = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ success: false, message: 'Not authorized' });
+      return;
+    }
+
+    const { status, adminNote } = req.body;
+    if (!['processing', 'approved', 'rejected'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Invalid status' });
+      return;
+    }
+
+    const refundReq = await ProductRefundRequest.findById(req.params.id);
+    if (!refundReq) {
+      res.status(404).json({ success: false, message: 'Refund request not found' });
+      return;
+    }
+
+    // Validate state transitions
+    if (status === 'processing' && refundReq.status !== 'pending') {
+      res.status(400).json({ success: false, message: 'Can only mark as processing from pending state' });
+      return;
+    }
+    if ((status === 'approved' || status === 'rejected') && !['pending', 'processing'].includes(refundReq.status)) {
+      res.status(400).json({ success: false, message: 'Request is already finalised' });
+      return;
+    }
+
+    refundReq.status = status;
+    if (adminNote !== undefined) refundReq.adminNote = adminNote;
+
+    // Only stamp reviewer on final decisions
+    if (status === 'approved' || status === 'rejected') {
+      refundReq.reviewedBy = req.user._id;
+      refundReq.reviewedAt = new Date();
+    }
+
+    await refundReq.save();
+
+    // If approved, update order payment status and order status to refunded
+    if (status === 'approved') {
+      await Order.findByIdAndUpdate(refundReq.order, {
+        paymentStatus: 'refunded',
+        orderStatus: 'refunded'
+      });
+    }
+
+    res.json({ success: true, message: `Refund request ${status}`, data: refundReq });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Get my refund requests (Buyer)
+// @route   GET /api/products/my-refund-requests
+// @access  Private
+export const getMyRefundRequests = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const requests = await ProductRefundRequest.find({ buyer: req.user._id })
+      .populate('order', 'orderId totalAmount')
+      .populate('product', 'name images')
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, data: requests });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });
   }

@@ -15,7 +15,7 @@ export const getCart = async (req: AuthRequest, res: Response): Promise<void> =>
 
         let cart = await Cart.findOne({ user: req.user._id }).populate({
             path: 'items.product',
-            select: 'name price images seller sellerType quantity unit description',
+            select: 'name price images seller sellerType quantity unit description type minQuantityB2B priceB2B',
         });
 
         if (!cart) {
@@ -57,9 +57,21 @@ export const addToCart = async (req: AuthRequest, res: Response): Promise<void> 
             return;
         }
 
-        // Check availability
-        if (product.quantity && product.quantity < quantity) {
-            res.status(400).json({ success: false, message: `Only ${product.quantity} items available` });
+        // Check stock availability
+        if (product.quantity !== undefined && product.quantity !== null) {
+            if (product.quantity <= 0) {
+                res.status(400).json({ success: false, message: 'Product is out of stock' });
+                return;
+            }
+            if (product.quantity < quantity) {
+                res.status(400).json({ success: false, message: `Only ${product.quantity} items available in stock` });
+                return;
+            }
+        }
+
+        // B2B minimum quantity check
+        if (product.type === 'B2B' && product.minQuantityB2B && quantity < product.minQuantityB2B) {
+            res.status(400).json({ success: false, message: `Minimum order quantity for this B2B product is ${product.minQuantityB2B}` });
             return;
         }
 
@@ -73,9 +85,19 @@ export const addToCart = async (req: AuthRequest, res: Response): Promise<void> 
         );
 
         if (existingItemIndex > -1) {
-            cart.items[existingItemIndex].quantity += quantity;
+            const newQty = cart.items[existingItemIndex].quantity + quantity;
+            // Check total cart qty against stock
+            if (product.quantity !== undefined && product.quantity !== null && newQty > product.quantity) {
+                res.status(400).json({ success: false, message: `Cannot add more. Only ${product.quantity} available in stock` });
+                return;
+            }
+            cart.items[existingItemIndex].quantity = newQty;
         } else {
-            cart.items.push({ product: product._id as any, quantity });
+            cart.items.push({
+                product: product._id as any,
+                quantity,
+                price: product.finalPrice || product.price // Store finalPrice at time of adding
+            });
         }
 
         await cart.save();
@@ -83,7 +105,7 @@ export const addToCart = async (req: AuthRequest, res: Response): Promise<void> 
         // Populate for response
         await cart.populate({
             path: 'items.product',
-            select: 'name price images seller sellerType quantity unit',
+            select: 'name price images seller sellerType quantity unit type minQuantityB2B priceB2B',
         });
 
         res.json({
@@ -128,8 +150,19 @@ export const updateCartItem = async (req: AuthRequest, res: Response): Promise<v
 
         // Check stock
         const product = await Product.findById(productId);
-        if (product && product.quantity && product.quantity < quantity) {
-            res.status(400).json({ success: false, message: `Only ${product.quantity} items available` });
+        if (!product) {
+            res.status(404).json({ success: false, message: 'Product not found' });
+            return;
+        }
+
+        if (product.quantity !== undefined && product.quantity !== null && product.quantity < quantity) {
+            res.status(400).json({ success: false, message: `Only ${product.quantity} items available in stock` });
+            return;
+        }
+
+        // B2B minimum quantity check
+        if (product.type === 'B2B' && product.minQuantityB2B && quantity < product.minQuantityB2B) {
+            res.status(400).json({ success: false, message: `Minimum order quantity for this B2B product is ${product.minQuantityB2B}` });
             return;
         }
 
@@ -138,7 +171,7 @@ export const updateCartItem = async (req: AuthRequest, res: Response): Promise<v
 
         await cart.populate({
             path: 'items.product',
-            select: 'name price images seller sellerType quantity unit',
+            select: 'name price images seller sellerType quantity unit type minQuantityB2B priceB2B',
         });
 
         res.json({
@@ -173,7 +206,7 @@ export const removeFromCart = async (req: AuthRequest, res: Response): Promise<v
 
         await cart.populate({
             path: 'items.product',
-            select: 'name price images seller sellerType quantity unit',
+            select: 'name price images seller sellerType quantity unit type minQuantityB2B priceB2B',
         });
 
         res.json({

@@ -17,6 +17,378 @@ import mongoose from 'mongoose';
 const KHALTI_SECRET_KEY = process.env.KHALTI_SECRET_KEY;
 const KHALTI_API_URL = process.env.KHALTI_API_URL || 'https://dev.khalti.com/api/v2';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
+const paymentUserSelect = 'name email phone address roles organizationName location deliveryAddress paymentMethods';
+const paymentProductSelect = 'name description images category customCategory type seller sellerType quantity unit price serviceCharge finalPrice status isAvailable priceB2B minQuantityB2B';
+const RECOVERED_ORDER_PREFIX = 'recovered_order__';
+const RECOVERED_BOOKING_PREFIX = 'recovered_booking__';
+const RECOVERED_SUBSCRIPTION_PREFIX = 'recovered_subscription__';
+const UNAVAILABLE_PAYMENT_VALUE = 'Unavailable';
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const roundCurrency = (amount: number) => Math.round(amount * 100) / 100;
+const resolveStoredPhone = (...values: Array<string | undefined>) => values.find((value) => value && value.trim()) || '';
+const toDateValue = (value?: Date | string) => (value ? new Date(value).getTime() : 0);
+const getResolvedKhaltiFeePaisa = (
+    source: { fee?: number; total_amount?: number; amount?: number } | undefined,
+    paymentType?: string,
+) => {
+    const directFee = Number(source?.fee || 0);
+    if (directFee > 0) {
+        return directFee;
+    }
+
+    if (paymentType === 'consultation' || paymentType === 'subscription') {
+        const totalAmountPaisa = Number(source?.total_amount ?? source?.amount ?? 0);
+        return totalAmountPaisa > 0 ? Math.floor(totalAmountPaisa * 0.03) : 0;
+    }
+
+    return 0;
+};
+
+const getBaseOrderId = (orderId?: string) => {
+    if (!orderId) {
+        return '';
+    }
+
+    const match = orderId.match(/^(ORD-\d+-\d+)-[A-Za-z0-9]{4}$/);
+    return match ? match[1] : orderId;
+};
+
+const getRecoveredProductShippingFee = (items: any[] = []) => {
+    if (items.length === 0) {
+        return 0;
+    }
+
+    return items.some((item) => item?.product?.type === 'B2B') ? 50 : 5;
+};
+
+const getRecoveredPaymentStatus = (status?: string) => {
+    const normalized = (status || '').toLowerCase();
+
+    if (normalized === 'refunded') {
+        return 'Refunded';
+    }
+
+    if (normalized === 'failed') {
+        return 'Failed';
+    }
+
+    if (normalized === 'cancelled') {
+        return 'Cancelled';
+    }
+
+    return 'Completed';
+};
+
+const buildRecoveredProductPaymentRecord = (baseOrderId: string, orders: any[]) => {
+    if (!orders || orders.length === 0) {
+        return null;
+    }
+
+    const firstOrder = orders[0];
+    const buyer = firstOrder?.buyer && typeof firstOrder.buyer === 'object' ? firstOrder.buyer : undefined;
+    const orderItems = orders.flatMap((order) => (order.items || []).map((item: any) => ({ ...item, __order: order })));
+    const shippingFee = getRecoveredProductShippingFee(orderItems);
+    const sellers = orders.map((order) => {
+        const seller = order?.seller && typeof order.seller === 'object' ? order.seller : undefined;
+        const amount = roundCurrency((order.items || []).reduce((sum: number, item: any) => {
+            const product = item?.product && typeof item.product === 'object' ? item.product : undefined;
+            const vendorUnitPrice = typeof product?.price === 'number' ? product.price : (item?.price || 0);
+            return sum + (vendorUnitPrice * (item?.quantity || 0));
+        }, 0));
+
+        return {
+            seller: seller?._id || order?.seller,
+            sellerName: seller?.name || 'Seller',
+            sellerEmail: seller?.email || '',
+            amount,
+        };
+    });
+
+    const items = orderItems.map((entry: any) => {
+        const product = entry?.product && typeof entry.product === 'object' ? entry.product : undefined;
+        const seller = entry?.__order?.seller && typeof entry.__order.seller === 'object' ? entry.__order.seller : undefined;
+        const vendorUnitPrice = typeof product?.price === 'number' ? product.price : undefined;
+
+        return {
+            product,
+            productName: product?.name || 'Product',
+            vendor: seller?._id || entry?.__order?.seller,
+            vendorName: seller?.name || 'Seller',
+            quantity: entry?.quantity || 0,
+            unitPrice: entry?.price || 0,
+            totalPrice: roundCurrency((entry?.price || 0) * (entry?.quantity || 0)),
+            vendorUnitPrice,
+            vendorTotalPrice: typeof vendorUnitPrice === 'number'
+                ? roundCurrency(vendorUnitPrice * (entry?.quantity || 0))
+                : undefined,
+        };
+    });
+
+    const itemSubtotal = roundCurrency(items.reduce((sum: number, item: any) => sum + (item.totalPrice || 0), 0));
+    const totalPaid = roundCurrency(itemSubtotal + shippingFee);
+    const sellerPayout = roundCurrency(sellers.reduce((sum: number, seller: any) => sum + (seller.amount || 0), 0));
+    const latestCreatedAt = orders.reduce((latest: Date | string | undefined, order) => {
+        if (!latest || toDateValue(order.createdAt) > toDateValue(latest)) {
+            return order.createdAt;
+        }
+        return latest;
+    }, firstOrder.createdAt);
+
+    return {
+        payment: {
+            _id: `${RECOVERED_ORDER_PREFIX}${baseOrderId}`,
+            transactionId: UNAVAILABLE_PAYMENT_VALUE,
+            pidx: UNAVAILABLE_PAYMENT_VALUE,
+            amount: Math.round(totalPaid * 100),
+            fee: 0,
+            paymentType: 'product',
+            status: getRecoveredPaymentStatus((orders.find((order) => order.paymentStatus === 'refunded') || firstOrder)?.paymentStatus),
+            payerPhone: buyer?.phone || firstOrder?.shippingAddress?.phone || '',
+            buyer,
+            buyerName: buyer?.name || firstOrder?.shippingAddress?.fullName || 'Unknown Buyer',
+            buyerEmail: buyer?.email || '',
+            buyerPhone: buyer?.phone || firstOrder?.shippingAddress?.phone || '',
+            sellers,
+            orderId: baseOrderId,
+            items,
+            createdAt: latestCreatedAt,
+            isRecovered: true,
+            source: 'recovered_order',
+        },
+        relatedOrders: orders,
+        summary: {
+            totalPaid,
+            khaltiFee: 0,
+            netAfterKhalti: totalPaid,
+            itemSubtotal,
+            shippingFee,
+            sellerPayout,
+            platformServiceCharge: roundCurrency(itemSubtotal - sellerPayout),
+        },
+    };
+};
+
+const buildRecoveredBookingPaymentRecord = (booking: any) => {
+    if (!booking) {
+        return null;
+    }
+
+    const user = booking?.user && typeof booking.user === 'object' ? booking.user : undefined;
+    const expert = booking?.expert && typeof booking.expert === 'object' ? booking.expert : undefined;
+    const packageDetails = booking?.package && typeof booking.package === 'object' ? booking.package : undefined;
+    const totalPaid = roundCurrency(booking?.amountPaid || packageDetails?.finalPrice || packageDetails?.price || 0);
+    const sellerPayout = roundCurrency(booking?.consultantEarning || packageDetails?.price || 0);
+    const feePaisa = getResolvedKhaltiFeePaisa({ amount: Math.round(totalPaid * 100) }, 'consultation');
+    const khaltiFee = roundCurrency(feePaisa / 100);
+
+    return {
+        payment: {
+            _id: `${RECOVERED_BOOKING_PREFIX}${booking._id}`,
+            transactionId: UNAVAILABLE_PAYMENT_VALUE,
+            pidx: UNAVAILABLE_PAYMENT_VALUE,
+            amount: Math.round(totalPaid * 100),
+            fee: feePaisa,
+            paymentType: 'consultation',
+            status: getRecoveredPaymentStatus(booking?.status),
+            payerPhone: user?.phone || '',
+            buyer: user,
+            buyerName: user?.name || 'Unknown Buyer',
+            buyerEmail: user?.email || '',
+            buyerPhone: user?.phone || '',
+            sellers: [{
+                seller: expert?._id || booking?.expert,
+                sellerName: expert?.name || 'Expert',
+                sellerEmail: expert?.email || '',
+                amount: sellerPayout,
+            }],
+            bookingId: booking,
+            packageId: packageDetails,
+            expertId: expert,
+            expertName: expert?.name,
+            serviceCharge: roundCurrency(totalPaid - sellerPayout),
+            createdAt: booking?.createdAt,
+            isRecovered: true,
+            source: 'recovered_booking',
+        },
+        relatedOrders: [],
+        summary: {
+            totalPaid,
+            khaltiFee,
+            netAfterKhalti: roundCurrency(totalPaid - khaltiFee),
+            itemSubtotal: totalPaid,
+            shippingFee: 0,
+            sellerPayout,
+            platformServiceCharge: roundCurrency(totalPaid - sellerPayout - khaltiFee),
+        },
+    };
+};
+
+const buildRecoveredSubscriptionPaymentRecord = (subscription: any) => {
+    if (!subscription) {
+        return null;
+    }
+
+    const user = subscription?.user && typeof subscription.user === 'object' ? subscription.user : undefined;
+    const expert = subscription?.expert && typeof subscription.expert === 'object' ? subscription.expert : undefined;
+    const packageDetails = subscription?.package && typeof subscription.package === 'object' ? subscription.package : undefined;
+    const totalPaid = roundCurrency(packageDetails?.finalPrice || packageDetails?.price || 0);
+    const sellerPayout = roundCurrency(packageDetails?.price || 0);
+    const feePaisa = getResolvedKhaltiFeePaisa({ amount: Math.round(totalPaid * 100) }, 'subscription');
+    const khaltiFee = roundCurrency(feePaisa / 100);
+
+    return {
+        payment: {
+            _id: `${RECOVERED_SUBSCRIPTION_PREFIX}${subscription._id}`,
+            transactionId: UNAVAILABLE_PAYMENT_VALUE,
+            pidx: UNAVAILABLE_PAYMENT_VALUE,
+            amount: Math.round(totalPaid * 100),
+            fee: feePaisa,
+            paymentType: 'subscription',
+            status: getRecoveredPaymentStatus(subscription?.paymentStatus),
+            payerPhone: user?.phone || '',
+            buyer: user,
+            buyerName: user?.name || 'Unknown Buyer',
+            buyerEmail: user?.email || '',
+            buyerPhone: user?.phone || '',
+            sellers: [{
+                seller: expert?._id || subscription?.expert,
+                sellerName: expert?.name || 'Expert',
+                sellerEmail: expert?.email || '',
+                amount: sellerPayout,
+            }],
+            subscriptionId: subscription,
+            packageId: packageDetails,
+            expertId: expert,
+            expertName: expert?.name,
+            serviceCharge: roundCurrency(totalPaid - sellerPayout),
+            createdAt: subscription?.createdAt,
+            isRecovered: true,
+            source: 'recovered_subscription',
+        },
+        relatedOrders: [],
+        summary: {
+            totalPaid,
+            khaltiFee,
+            netAfterKhalti: roundCurrency(totalPaid - khaltiFee),
+            itemSubtotal: totalPaid,
+            shippingFee: 0,
+            sellerPayout,
+            platformServiceCharge: roundCurrency(totalPaid - sellerPayout - khaltiFee),
+        },
+    };
+};
+
+const getRecoveredPaymentSummaries = async (paymentType: string | undefined, storedPayments: any[]) => {
+    const recoveredPayments: any[] = [];
+    const storedOrderIds = new Set(storedPayments.map((payment) => payment.orderId).filter(Boolean));
+    const storedBookingIds = new Set(storedPayments
+        .map((payment) => payment.bookingId?._id || payment.bookingId)
+        .filter(Boolean)
+        .map((value) => String(value)));
+    const storedSubscriptionIds = new Set(storedPayments
+        .map((payment) => payment.subscriptionId?._id || payment.subscriptionId)
+        .filter(Boolean)
+        .map((value) => String(value)));
+
+    if (!paymentType || paymentType === 'product') {
+        const orders = await Order.find({
+            paymentMethod: 'khalti',
+            paymentStatus: { $in: ['completed', 'refunded'] },
+        })
+            .populate('buyer', paymentUserSelect)
+            .populate('seller', paymentUserSelect)
+            .populate({
+                path: 'items.product',
+                select: paymentProductSelect,
+                populate: {
+                    path: 'seller',
+                    select: paymentUserSelect,
+                },
+            })
+            .lean();
+
+        const groupedOrders = new Map<string, any[]>();
+
+        for (const order of orders) {
+            const baseOrderId = getBaseOrderId(order.orderId);
+            if (!baseOrderId || storedOrderIds.has(baseOrderId)) {
+                continue;
+            }
+
+            if (!groupedOrders.has(baseOrderId)) {
+                groupedOrders.set(baseOrderId, []);
+            }
+
+            groupedOrders.get(baseOrderId)!.push(order);
+        }
+
+        for (const [baseOrderId, grouped] of Array.from(groupedOrders.entries())) {
+            const recoveredRecord = buildRecoveredProductPaymentRecord(baseOrderId, grouped);
+            if (recoveredRecord) {
+                recoveredPayments.push(recoveredRecord.payment);
+            }
+        }
+    }
+
+    if (!paymentType || paymentType === 'consultation') {
+        const bookings = await Booking.find({
+            amountPaid: { $gt: 0 },
+        })
+            .populate('user', paymentUserSelect)
+            .populate('expert', paymentUserSelect)
+            .populate({
+                path: 'package',
+                select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                populate: {
+                    path: 'expert',
+                    select: paymentUserSelect,
+                },
+            })
+            .lean();
+
+        for (const booking of bookings) {
+            if (storedBookingIds.has(String(booking._id))) {
+                continue;
+            }
+
+            const recoveredRecord = buildRecoveredBookingPaymentRecord(booking);
+            if (recoveredRecord) {
+                recoveredPayments.push(recoveredRecord.payment);
+            }
+        }
+    }
+
+    if (!paymentType || paymentType === 'subscription') {
+        const subscriptions = await Subscription.find({
+            paymentStatus: { $in: ['completed', 'refunded'] },
+        })
+            .populate('user', paymentUserSelect)
+            .populate('expert', paymentUserSelect)
+            .populate({
+                path: 'package',
+                select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                populate: {
+                    path: 'expert',
+                    select: paymentUserSelect,
+                },
+            })
+            .lean();
+
+        for (const subscription of subscriptions) {
+            if (storedSubscriptionIds.has(String(subscription._id))) {
+                continue;
+            }
+
+            const recoveredRecord = buildRecoveredSubscriptionPaymentRecord(subscription);
+            if (recoveredRecord) {
+                recoveredPayments.push(recoveredRecord.payment);
+            }
+        }
+    }
+
+    return recoveredPayments;
+};
 
 // Generate unique order ID
 const generateOrderId = () => {
@@ -120,6 +492,7 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
                 productName: product.name,
                 quantity: item.quantity,
                 price: buyerPrice, // Store finalPrice (what customer paid)
+                vendorPrice, // Store base price (what vendor earns)
             });
             sellerInfo[sellerId].amount += itemTotalVendor; // vendor earnings = base price total
         }
@@ -373,7 +746,19 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
             res.json({
                 success: true,
                 message: 'Payment already processed',
-                data: existingPayment,
+                data: {
+                    payment: {
+                        _id: existingPayment._id,
+                        transactionId: existingPayment.transactionId,
+                        pidx: existingPayment.pidx,
+                        amount: existingPayment.amount,
+                        paymentType: existingPayment.paymentType,
+                        status: existingPayment.status,
+                        createdAt: existingPayment.createdAt,
+                    },
+                    booking: existingPayment.bookingId ? { _id: existingPayment.bookingId } : null,
+                    paymentType: existingPayment.paymentType,
+                },
             });
             return;
         }
@@ -489,10 +874,10 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 transactionId: lookupData.transaction_id,
                 pidx: pidx as string,
                 amount: lookupData.total_amount,
-                fee: lookupData.fee || 0,
+                fee: getResolvedKhaltiFeePaisa(lookupData, 'consultation'),
                 paymentType: 'consultation',
                 status: 'Completed',
-                payerPhone: mobile as string || lookupData.mobile,
+                payerPhone: resolveStoredPhone(user.phone, mobile as string, lookupData.mobile),
                 buyer: userId,
                 buyerName: user.name,
                 buyerEmail: user.email,
@@ -501,7 +886,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                     seller: merchantExtra.expertId,
                     sellerName: merchantExtra.expertName,
                     sellerEmail: expertUser?.email || 'N/A',
-                    amount: lookupData.total_amount,
+                    amount: merchantExtra.price || packageData.price,
                 }],
                 bookingId: booking._id,
                 packageId: merchantExtra.packageId,
@@ -515,7 +900,15 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 success: true,
                 message: 'Consultation payment successful',
                 data: {
-                    payment,
+                    payment: {
+                        _id: payment._id,
+                        transactionId: payment.transactionId,
+                        pidx: payment.pidx,
+                        amount: payment.amount,
+                        paymentType: payment.paymentType,
+                        status: payment.status,
+                        createdAt: payment.createdAt,
+                    },
                     booking,
                     paymentType: 'consultation',
                 },
@@ -578,6 +971,8 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                         quantity: item.quantity,
                         unitPrice: item.price,
                         totalPrice: item.price * item.quantity,
+                        vendorUnitPrice: item.vendorPrice,
+                        vendorTotalPrice: item.vendorPrice * item.quantity,
                     });
                 }
 
@@ -612,7 +1007,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 fee: lookupData.fee || 0,
                 paymentType: merchantExtra.paymentType || 'product',
                 status: 'Completed',
-                payerPhone: mobile as string || lookupData.mobile,
+                payerPhone: resolveStoredPhone(user.phone, mobile as string, lookupData.mobile),
                 buyer: userId,
                 buyerName: user.name,
                 buyerEmail: user.email,
@@ -627,7 +1022,15 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 success: true,
                 message: 'Product payment successful',
                 data: {
-                    payment,
+                    payment: {
+                        _id: payment._id,
+                        transactionId: payment.transactionId,
+                        pidx: payment.pidx,
+                        amount: payment.amount,
+                        paymentType: payment.paymentType,
+                        status: payment.status,
+                        createdAt: payment.createdAt,
+                    },
                     orders: createdOrders,
                     paymentType: merchantExtra.paymentType || 'product',
                 },
@@ -661,15 +1064,19 @@ export const getAllPayments = async (req: AuthRequest, res: Response): Promise<v
 
         const skip = (Number(page) - 1) * Number(limit);
 
-        const payments = await Payment.find(query)
-            .populate('buyer', 'name email')
-            .populate('sellers.seller', 'name email')
+        const storedPayments = await Payment.find(query)
+            .populate('buyer', paymentUserSelect)
+            .populate('sellers.seller', paymentUserSelect)
             .populate('items.product', 'name images')
             .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(Number(limit));
+            .lean();
 
-        const total = await Payment.countDocuments(query);
+        const recoveredPayments = await getRecoveredPaymentSummaries(paymentType as string | undefined, storedPayments);
+        const allPayments = [...storedPayments, ...recoveredPayments]
+            .sort((a: any, b: any) => toDateValue(b.createdAt) - toDateValue(a.createdAt));
+
+        const total = allPayments.length;
+        const payments = allPayments.slice(skip, skip + Number(limit));
 
         res.json({
             success: true,
@@ -678,6 +1085,222 @@ export const getAllPayments = async (req: AuthRequest, res: Response): Promise<v
                 total,
                 page: Number(page),
                 pages: Math.ceil(total / Number(limit)),
+            },
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: (error as Error).message });
+    }
+};
+
+// @desc    Get payment details (Admin only)
+// @route   GET /api/payments/:id
+// @access  Private/Admin
+export const getPaymentDetails = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        if (!req.user || req.user.role !== 'admin') {
+            res.status(403).json({ success: false, message: 'Admin access required' });
+            return;
+        }
+
+        if (req.params.id.startsWith(RECOVERED_ORDER_PREFIX)) {
+            const baseOrderId = req.params.id.slice(RECOVERED_ORDER_PREFIX.length);
+            const relatedOrders = await Order.find({
+                orderId: { $regex: new RegExp(`^${escapeRegex(baseOrderId)}`) },
+            })
+                .populate('buyer', paymentUserSelect)
+                .populate('seller', paymentUserSelect)
+                .populate({
+                    path: 'items.product',
+                    select: paymentProductSelect,
+                    populate: {
+                        path: 'seller',
+                        select: paymentUserSelect,
+                    },
+                })
+                .sort({ createdAt: 1 })
+                .lean();
+
+            const recoveredOrderRecord = buildRecoveredProductPaymentRecord(baseOrderId, relatedOrders);
+            if (!recoveredOrderRecord) {
+                res.status(404).json({ success: false, message: 'Payment not found' });
+                return;
+            }
+
+            res.json({
+                success: true,
+                data: recoveredOrderRecord,
+            });
+            return;
+        }
+
+        if (req.params.id.startsWith(RECOVERED_BOOKING_PREFIX)) {
+            const booking = await Booking.findById(req.params.id.slice(RECOVERED_BOOKING_PREFIX.length))
+                .populate('user', paymentUserSelect)
+                .populate('expert', paymentUserSelect)
+                .populate({
+                    path: 'package',
+                    select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                    populate: {
+                        path: 'expert',
+                        select: paymentUserSelect,
+                    },
+                })
+                .lean();
+
+            const recoveredBookingRecord = buildRecoveredBookingPaymentRecord(booking);
+            if (!recoveredBookingRecord) {
+                res.status(404).json({ success: false, message: 'Payment not found' });
+                return;
+            }
+
+            res.json({
+                success: true,
+                data: recoveredBookingRecord,
+            });
+            return;
+        }
+
+        if (req.params.id.startsWith(RECOVERED_SUBSCRIPTION_PREFIX)) {
+            const subscription = await Subscription.findById(req.params.id.slice(RECOVERED_SUBSCRIPTION_PREFIX.length))
+                .populate('user', paymentUserSelect)
+                .populate('expert', paymentUserSelect)
+                .populate({
+                    path: 'package',
+                    select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                    populate: {
+                        path: 'expert',
+                        select: paymentUserSelect,
+                    },
+                })
+                .lean();
+
+            const recoveredSubscriptionRecord = buildRecoveredSubscriptionPaymentRecord(subscription);
+            if (!recoveredSubscriptionRecord) {
+                res.status(404).json({ success: false, message: 'Payment not found' });
+                return;
+            }
+
+            res.json({
+                success: true,
+                data: recoveredSubscriptionRecord,
+            });
+            return;
+        }
+
+        const payment = await Payment.findById(req.params.id)
+            .populate('buyer', paymentUserSelect)
+            .populate('sellers.seller', paymentUserSelect)
+            .populate({
+                path: 'items.product',
+                select: paymentProductSelect,
+                populate: {
+                    path: 'seller',
+                    select: paymentUserSelect,
+                },
+            })
+            .populate({
+                path: 'bookingId',
+                populate: [
+                    { path: 'user', select: paymentUserSelect },
+                    { path: 'expert', select: paymentUserSelect },
+                    {
+                        path: 'package',
+                        select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                        populate: {
+                            path: 'expert',
+                            select: paymentUserSelect,
+                        },
+                    },
+                ],
+            })
+            .populate({
+                path: 'subscriptionId',
+                populate: [
+                    { path: 'user', select: paymentUserSelect },
+                    { path: 'expert', select: paymentUserSelect },
+                    {
+                        path: 'package',
+                        select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                        populate: {
+                            path: 'expert',
+                            select: paymentUserSelect,
+                        },
+                    },
+                ],
+            })
+            .populate({
+                path: 'packageId',
+                select: 'title description price currency duration expertise image customFields serviceCharge finalPrice status',
+                populate: {
+                    path: 'expert',
+                    select: paymentUserSelect,
+                },
+            })
+            .populate('expertId', paymentUserSelect)
+            .lean();
+
+        if (!payment) {
+            res.status(404).json({ success: false, message: 'Payment not found' });
+            return;
+        }
+
+        const relatedOrders = payment.orderId
+            ? await Order.find({
+                orderId: { $regex: new RegExp(`^${escapeRegex(payment.orderId)}`) },
+            })
+                .populate('buyer', paymentUserSelect)
+                .populate('seller', paymentUserSelect)
+                .populate({
+                    path: 'items.product',
+                    select: paymentProductSelect,
+                    populate: {
+                        path: 'seller',
+                        select: paymentUserSelect,
+                    },
+                })
+                .sort({ createdAt: 1 })
+                .lean()
+            : [];
+
+        const itemSubtotal = (payment.items || []).reduce((sum, item: any) => sum + (item.totalPrice || 0), 0);
+        const totalPaid = roundCurrency(payment.amount / 100);
+        const khaltiFee = roundCurrency(getResolvedKhaltiFeePaisa({
+            fee: payment.fee,
+            total_amount: typeof payment.khaltiResponse === 'object' ? (payment.khaltiResponse as any)?.total_amount : undefined,
+            amount: payment.amount,
+        }, payment.paymentType) / 100);
+        const shippingFee = payment.paymentType === 'product'
+            ? roundCurrency(Math.max(0, totalPaid - itemSubtotal))
+            : 0;
+        const sellerPayout = payment.paymentType === 'consultation'
+            ? roundCurrency((payment.bookingId as any)?.consultantEarning || payment.sellers?.[0]?.amount || 0)
+            : roundCurrency((payment.sellers || []).reduce((sum: number, seller: any) => sum + (seller.amount || 0), 0));
+        const grossPlatformServiceCharge = payment.paymentType === 'consultation'
+            ? roundCurrency(payment.serviceCharge || 0)
+            : roundCurrency((payment.items || []).reduce((sum: number, item: any) => {
+                const vendorTotal = typeof item.vendorTotalPrice === 'number'
+                    ? item.vendorTotalPrice
+                    : ((item.product && typeof item.product === 'object' && typeof item.product.price === 'number')
+                        ? item.product.price * (item.quantity || 0)
+                        : 0);
+                return sum + ((item.totalPrice || 0) - vendorTotal);
+            }, 0));
+        const platformServiceCharge = roundCurrency(grossPlatformServiceCharge - khaltiFee);
+
+        res.json({
+            success: true,
+            data: {
+                payment,
+                relatedOrders,
+                summary: {
+                    totalPaid,
+                    khaltiFee,
+                    netAfterKhalti: roundCurrency(totalPaid - khaltiFee),
+                    itemSubtotal: roundCurrency(itemSubtotal),
+                    shippingFee,
+                    sellerPayout,
+                    platformServiceCharge,
+                },
             },
         });
     } catch (error) {

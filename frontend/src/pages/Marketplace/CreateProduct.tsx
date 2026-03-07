@@ -14,6 +14,9 @@ const CreateProduct: React.FC = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [images, setImages] = useState<File[]>([]);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editProductId, setEditProductId] = useState<string | null>(null);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
 
   // Autocomplete state
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -28,16 +31,51 @@ const CreateProduct: React.FC = () => {
     description: '',
     price: '',
     category: '',
+    customCategory: '',
     type: '',
     quantity: '',
     unit: '',
-    city: '',
-    district: '',
-    pricePerHour: '',
-    pricePerDay: '',
     priceB2B: '',
     minQuantityB2B: '',
+    isRefundable: false,
   });
+
+  // Check if we're in edit mode (URL like /vendor/products/edit/:id)
+  useEffect(() => {
+    const pathParts = location.pathname.split('/');
+    const editIndex = pathParts.indexOf('edit');
+    if (editIndex !== -1 && pathParts[editIndex + 1]) {
+      const productId = pathParts[editIndex + 1];
+      setIsEditMode(true);
+      setEditProductId(productId);
+      loadProduct(productId);
+    }
+  }, [location.pathname]);
+
+  const loadProduct = async (productId: string) => {
+    try {
+      const response = await api.get(`/products/${productId}`);
+      if (response.data.success) {
+        const p = response.data.data;
+        setFormData({
+          name: p.name || '',
+          description: p.description || '',
+          price: p.price?.toString() || '',
+          category: p.category || '',
+          customCategory: '',
+          type: p.type || '',
+          quantity: p.quantity?.toString() || '',
+          unit: p.unit || '',
+          priceB2B: p.priceB2B?.toString() || '',
+          minQuantityB2B: p.minQuantityB2B?.toString() || '',
+          isRefundable: p.isRefundable || false,
+        });
+        setExistingImages(p.images || []);
+      }
+    } catch (err) {
+      setError('Failed to load product for editing');
+    }
+  };
 
   // Debounced fetch for product name suggestions
   useEffect(() => {
@@ -124,6 +162,17 @@ const CreateProduct: React.FC = () => {
   }, [showSuggestions, suggestions, highlightedIndex, handleSelectSuggestion]);
 
 
+  // Calculate service charge and final price for preview
+  const calculateServiceCharge = (price: number) => {
+    if (!price || price <= 0) return 0;
+    return Number((10 + price * 0.005).toFixed(2));
+  };
+
+  const calculateFinalPrice = (price: number) => {
+    if (!price || price <= 0) return 0;
+    return Number((price + calculateServiceCharge(price)).toFixed(2));
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
@@ -156,6 +205,11 @@ const CreateProduct: React.FC = () => {
       return;
     }
 
+    if (images.length === 0 && !isEditMode) {
+      setError('Please upload at least one product image');
+      return;
+    }
+
     try {
       const productData: any = {
         name: formData.name,
@@ -163,19 +217,17 @@ const CreateProduct: React.FC = () => {
         price: parseFloat(formData.price),
         category: formData.category,
         type: formData.type,
-        location: {},
+        isRefundable: formData.isRefundable,
       };
 
-      if (formData.city) productData.location.city = formData.city;
-      if (formData.district) productData.location.district = formData.district;
+      // If category is "other", send customCategory
+      if (formData.category === 'other' && formData.customCategory) {
+        productData.customCategory = formData.customCategory;
+      }
+
+      // location removed
       if (formData.quantity) productData.quantity = parseInt(formData.quantity);
       if (formData.unit) productData.unit = formData.unit;
-
-      if (formData.type === 'rental') {
-        productData.rentalInfo = {};
-        if (formData.pricePerHour) productData.rentalInfo.pricePerHour = parseFloat(formData.pricePerHour);
-        if (formData.pricePerDay) productData.rentalInfo.pricePerDay = parseFloat(formData.pricePerDay);
-      }
 
       if (formData.type === 'B2B') {
         if (formData.priceB2B) productData.priceB2B = parseFloat(formData.priceB2B);
@@ -184,7 +236,7 @@ const CreateProduct: React.FC = () => {
 
       const formDataToSend = new FormData();
       Object.keys(productData).forEach(key => {
-        if (key === 'location' || key === 'rentalInfo') {
+        if (typeof productData[key] === 'object') {
           formDataToSend.append(key, JSON.stringify(productData[key]));
         } else {
           formDataToSend.append(key, productData[key]);
@@ -195,14 +247,23 @@ const CreateProduct: React.FC = () => {
         formDataToSend.append('images', image);
       });
 
-      const response = await api.post('/products', formDataToSend, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      let response;
+      if (isEditMode && editProductId) {
+        response = await api.put(`/products/${editProductId}`, formDataToSend, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+      } else {
+        response = await api.post('/products', formDataToSend, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+      }
 
       if (response.data.success) {
-        setMessage('Product created successfully!');
+        setMessage(isEditMode ? 'Product updated successfully! It will be re-verified by admin.' : 'Product created successfully!');
         setShowMessage(true);
         setTimeout(() => {
           navigate(backPath);
@@ -237,8 +298,8 @@ const CreateProduct: React.FC = () => {
         />
       )}
       <div className="mb-8">
-        <h1 className="text-[#2d5016] mb-2 text-3xl font-bold">Add Product</h1>
-        <p className="text-gray-600">List your product for sale in the marketplace</p>
+        <h1 className="text-[#2d5016] mb-2 text-3xl font-bold">{isEditMode ? 'Edit Product' : 'Add Product'}</h1>
+        <p className="text-gray-600">{isEditMode ? 'Update your product details. Editing will require re-verification by admin.' : 'List your product for sale in the marketplace'}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md">
@@ -306,7 +367,7 @@ const CreateProduct: React.FC = () => {
         <div className="mb-6">
           <label className="block mb-2 text-gray-700 font-medium">Product Type *</label>
           <p className="text-sm text-gray-500 mb-3">Choose how you want to sell this product</p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${formData.type === 'B2C' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200 hover:border-gray-300'}`}>
               <input
                 type="radio"
@@ -335,20 +396,6 @@ const CreateProduct: React.FC = () => {
                 <div className="text-xs text-gray-500">Business to business</div>
               </div>
             </label>
-            <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${formData.type === 'rental' ? 'border-[#2d5016] bg-green-50' : 'border-gray-200 hover:border-gray-300'}`}>
-              <input
-                type="radio"
-                name="type"
-                value="rental"
-                checked={formData.type === 'rental'}
-                onChange={handleChange}
-                className="mr-3"
-              />
-              <div>
-                <div className="font-medium text-gray-700">Rental</div>
-                <div className="text-xs text-gray-500">Equipment for rent</div>
-              </div>
-            </label>
           </div>
         </div>
 
@@ -365,12 +412,33 @@ const CreateProduct: React.FC = () => {
             <option value="">Select category</option>
             <option value="seeds">Seeds</option>
             <option value="fertilizers">Fertilizers</option>
-            <option value="pesticides">Pesticides</option>
-            <option value="equipment">Equipment</option>
-            <option value="machinery">Machinery</option>
+            <option value="pesticides_crop_protection">Pesticides &amp; Crop Protection</option>
+            <option value="farm_machinery">Farm Machinery</option>
+            <option value="farm_equipment">Farm Equipment</option>
+            <option value="fruits">Fruits</option>
+            <option value="vegetables">Vegetables</option>
+            <option value="grains_cereals">Grains &amp; Cereals</option>
+            <option value="pulses_oilseeds">Pulses &amp; Oilseeds</option>
+            <option value="spices_herbs">Spices &amp; Herbs</option>
             <option value="other">Other</option>
           </select>
         </div>
+
+        {/* Custom category input when "other" is selected */}
+        {formData.category === 'other' && (
+          <div className="mb-6">
+            <label className="block mb-2 text-gray-700 font-medium">Custom Category *</label>
+            <input
+              type="text"
+              name="customCategory"
+              value={formData.customCategory}
+              onChange={handleChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              placeholder="Enter your custom category"
+            />
+          </div>
+        )}
 
         {/* B2C-specific fields */}
         {formData.type === 'B2C' && (
@@ -392,19 +460,18 @@ const CreateProduct: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block mb-2 text-gray-700 font-medium">Unit *</label>
+                <label className="block mb-2 text-gray-700 font-medium">Unit</label>
                 <input
                   type="text"
                   name="unit"
                   value={formData.unit}
                   onChange={handleChange}
-                  required
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="e.g., kg, pieces"
+                  placeholder="e.g., kg, pieces (optional)"
                 />
               </div>
               <div>
-                <label className="block mb-2 text-gray-700 font-medium">Total Quantity *</label>
+                <label className="block mb-2 text-gray-700 font-medium">Total Stock *</label>
                 <input
                   type="number"
                   name="quantity"
@@ -417,6 +484,25 @@ const CreateProduct: React.FC = () => {
                 />
               </div>
             </div>
+            {/* Service Charge & Final Price Preview */}
+            {formData.price && parseFloat(formData.price) > 0 && (
+              <div className="mt-4 p-3 bg-white rounded border border-green-300">
+                <h4 className="text-sm font-semibold text-gray-700 mb-2">Pricing Breakdown</h4>
+                <div className="flex justify-between text-sm text-gray-600">
+                  <span>Your Price (Base):</span>
+                  <span>Rs. {parseFloat(formData.price)}</span>
+                </div>
+                <div className="flex justify-between text-sm text-gray-600">
+                  <span>Service Charge (0.5% + Rs. 10):</span>
+                  <span>Rs. {calculateServiceCharge(parseFloat(formData.price))}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-[#2d5016] border-t border-green-200 mt-2 pt-2">
+                  <span>Buyer Sees (Final Price):</span>
+                  <span>Rs. {calculateFinalPrice(parseFloat(formData.price))}</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">You earn only the base price. Service charge goes to the platform.</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -441,21 +527,20 @@ const CreateProduct: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block mb-2 text-gray-700 font-medium">Unit *</label>
+                <label className="block mb-2 text-gray-700 font-medium">Unit</label>
                 <input
                   type="text"
                   name="unit"
                   value={formData.unit}
                   onChange={handleChange}
-                  required
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="e.g., kg, pieces"
+                  placeholder="e.g., kg, pieces (optional)"
                 />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block mb-2 text-gray-700 font-medium">Total Quantity *</label>
+                <label className="block mb-2 text-gray-700 font-medium">Total Stock *</label>
                 <input
                   type="number"
                   name="quantity"
@@ -482,88 +567,69 @@ const CreateProduct: React.FC = () => {
                 <p className="text-xs text-gray-400 mt-1">Minimum quantity for orders</p>
               </div>
             </div>
+            {/* Service Charge & Final Price Preview for B2B */}
+            {formData.price && parseFloat(formData.price) > 0 && (
+              <div className="mt-4 p-3 bg-white rounded border border-blue-300">
+                <h4 className="text-sm font-semibold text-gray-700 mb-2">Pricing Breakdown</h4>
+                <div className="flex justify-between text-sm text-gray-600">
+                  <span>Your Price (Base):</span>
+                  <span>Rs. {parseFloat(formData.price)}</span>
+                </div>
+                <div className="flex justify-between text-sm text-gray-600">
+                  <span>Service Charge (0.5% + Rs. 10):</span>
+                  <span>Rs. {calculateServiceCharge(parseFloat(formData.price))}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-[#2d5016] border-t border-blue-200 mt-2 pt-2">
+                  <span>Buyer Sees (Final Price):</span>
+                  <span>Rs. {calculateFinalPrice(parseFloat(formData.price))}</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">You earn only the base price. Service charge goes to the platform.</p>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Rental-specific fields */}
-        {formData.type === 'rental' && (
-          <div className="mb-6 p-4 bg-orange-50 rounded border border-orange-200">
-            <h3 className="text-gray-700 mb-4 font-medium">Rental Details</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block mb-2 text-gray-700 font-medium">Price per Hour (Rs.)</label>
-                <input
-                  type="number"
-                  name="pricePerHour"
-                  value={formData.pricePerHour}
-                  onChange={handleChange}
-                  min="0"
-                  step="0.01"
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="0.00"
-                />
-              </div>
-              <div>
-                <label className="block mb-2 text-gray-700 font-medium">Price per Day (Rs.) *</label>
-                <input
-                  type="number"
-                  name="pricePerDay"
-                  value={formData.pricePerDay}
-                  onChange={handleChange}
-                  required
-                  min="0"
-                  step="0.01"
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                  placeholder="0.00"
-                />
-              </div>
+        {/* Refundable Option */}
+        <div className="mb-6 p-4 bg-gray-50 rounded border border-gray-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="block text-gray-700 font-medium">Refundable Product</label>
+              <p className="text-sm text-gray-500 mt-1">Allow buyers to request refunds for this product after delivery</p>
             </div>
-            <div className="mt-4">
-              <label className="block mb-2 text-gray-700 font-medium">Base Price (Rs.) *</label>
+            <label className="relative inline-flex items-center cursor-pointer">
               <input
-                type="number"
-                name="price"
-                value={formData.price}
-                onChange={handleChange}
-                required
-                min="0"
-                step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                placeholder="Display price for listing"
+                type="checkbox"
+                checked={formData.isRefundable}
+                onChange={(e) => setFormData({ ...formData, isRefundable: e.target.checked })}
+                className="sr-only peer"
               />
-              <p className="text-xs text-gray-400 mt-1">This price is shown in the product listing</p>
-            </div>
-          </div>
-        )}
-
-
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">City</label>
-            <input
-              type="text"
-              name="city"
-              value={formData.city}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            />
-          </div>
-          <div>
-            <label className="block mb-2 text-gray-700 font-medium">District</label>
-            <input
-              type="text"
-              name="district"
-              value={formData.district}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2d5016]"></div>
+            </label>
           </div>
         </div>
 
+        {/* Existing Images (Edit Mode) */}
+        {isEditMode && existingImages.length > 0 && (
+          <div className="mb-4">
+            <label className="block mb-2 text-gray-700 font-medium">Current Images</label>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              {existingImages.map((img, index) => (
+                <div key={index} className="relative">
+                  <img
+                    src={`http://localhost:5000/${img}`}
+                    alt={`Existing ${index + 1}`}
+                    className="w-full h-24 object-cover rounded-lg border border-gray-200"
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">Upload new images to replace existing ones, or leave empty to keep current images.</p>
+          </div>
+        )}
+
         <div className="mb-6">
-          <label className="block mb-2 text-gray-700 font-medium">Product Images (Max 5)</label>
-          <p className="text-sm text-gray-500 mb-3">Add high-quality images of your product</p>
+          <label className="block mb-2 text-gray-700 font-medium">Product Images (Max 5) {!isEditMode && '*'}</label>
+          <p className="text-sm text-gray-500 mb-3">Add at least one high-quality image of your product</p>
 
           {/* Drag & Drop Area */}
           {images.length < 5 && (
@@ -615,7 +681,7 @@ const CreateProduct: React.FC = () => {
 
         <div className="flex gap-4">
           <button type="submit" className="bg-[#2d5016] text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-[#4a7c2a]">
-            Add Product
+            {isEditMode ? 'Update Product' : 'Add Product'}
           </button>
           <button
             type="button"
