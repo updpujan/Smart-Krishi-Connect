@@ -106,7 +106,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
     if (e.target.files) {
       const filesArray = Array.from(e.target.files);
       if (filesArray.length > 5) {
-        setError('Maximum 5 screenshots allowed');
+        setError('Maximum 5 attachments allowed');
         return;
       }
       setScreenshots(filesArray);
@@ -234,10 +234,10 @@ const ReportModal: React.FC<ReportModalProps> = ({
           </div>
 
           <div className="mb-6">
-            <label className="block mb-2 text-gray-700 font-medium">Screenshots/Photos (Max 5)</label>
+            <label className="block mb-2 text-gray-700 font-medium">Attachments: Photos or Documents (Max 5)</label>
             <input
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               multiple
               onChange={handleFileChange}
               className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
@@ -276,4 +276,3 @@ const ReportModal: React.FC<ReportModalProps> = ({
 };
 
 export default ReportModal;
-

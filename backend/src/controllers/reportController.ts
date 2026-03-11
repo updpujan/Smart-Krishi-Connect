@@ -1,6 +1,20 @@
 import { Response } from 'express';
-import Report from '../models/Report.js';
+import Report, { ReportStatus } from '../models/Report.js';
 import { AuthRequest } from '../middleware/auth.js';
+
+const reportPopulatePaths = [
+  { path: 'reportedBy', select: 'name email' },
+  { path: 'reportedUser', select: 'name email' },
+  { path: 'reviewedBy', select: 'name email' },
+  { path: 'statusHistory.actedBy', select: 'name email' },
+];
+
+const allowedTransitions: Record<ReportStatus, ReportStatus[]> = {
+  pending: ['on_work'],
+  on_work: ['solved', 'rejected'],
+  solved: [],
+  rejected: [],
+};
 
 // @desc    Create report
 // @route   POST /api/reports
@@ -67,9 +81,7 @@ export const getAllReports = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     const reports = await Report.find(query)
-      .populate('reportedBy', 'name email')
-      .populate('reportedUser', 'name email')
-      .populate('reviewedBy', 'name email')
+      .populate(reportPopulatePaths)
       .sort({ createdAt: -1 });
 
     res.json({
@@ -90,9 +102,7 @@ export const getAllReports = async (req: AuthRequest, res: Response): Promise<vo
 export const getReport = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const report = await Report.findById(req.params.id)
-      .populate('reportedBy', 'name email')
-      .populate('reportedUser', 'name email')
-      .populate('reviewedBy', 'name email');
+      .populate(reportPopulatePaths);
 
     if (!report) {
       res.status(404).json({
@@ -127,7 +137,7 @@ export const updateReport = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { status, adminNotes } = req.body;
+    const { status, reason } = req.body as { status?: ReportStatus; reason?: string };
 
     const report = await Report.findById(req.params.id);
     if (!report) {
@@ -138,17 +148,63 @@ export const updateReport = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
+    if (!status || !['pending', 'on_work', 'solved', 'rejected'].includes(status)) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid status provided',
+      });
+      return;
+    }
+
+    if (['solved', 'rejected'].includes(report.status)) {
+      res.status(400).json({
+        success: false,
+        message: 'This support request has already been finalized and can no longer be changed',
+      });
+      return;
+    }
+
+    const nextAllowedStatuses = allowedTransitions[report.status];
+    if (!nextAllowedStatuses.includes(status)) {
+      res.status(400).json({
+        success: false,
+        message: `Invalid status transition from ${report.status} to ${status}`,
+      });
+      return;
+    }
+
+    const trimmedReason = reason?.trim();
+    if ((status === 'solved' || status === 'rejected') && !trimmedReason) {
+      res.status(400).json({
+        success: false,
+        message: 'A reason is required when solving or rejecting a support request',
+      });
+      return;
+    }
+
+    report.statusHistory.push({
+      fromStatus: report.status,
+      toStatus: status,
+      reason: trimmedReason,
+      actedBy: req.user._id,
+      actedAt: new Date(),
+    });
+
     report.status = status;
-    report.adminNotes = adminNotes;
+    if (trimmedReason) {
+      report.adminNotes = trimmedReason;
+    }
     report.reviewedBy = req.user._id;
     report.reviewedAt = new Date();
 
     await report.save();
 
+    const updatedReport = await Report.findById(report._id).populate(reportPopulatePaths);
+
     res.json({
       success: true,
       message: 'Report updated successfully',
-      data: report,
+      data: updatedReport,
     });
   } catch (error) {
     res.status(500).json({
@@ -173,6 +229,7 @@ export const getMyReports = async (req: AuthRequest, res: Response): Promise<voi
 
     const reports = await Report.find({ reportedBy: req.user._id })
       .populate('reportedUser', 'name email')
+      .populate('statusHistory.actedBy', 'name email')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -186,4 +243,3 @@ export const getMyReports = async (req: AuthRequest, res: Response): Promise<voi
     });
   }
 };
-

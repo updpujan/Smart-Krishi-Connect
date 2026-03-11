@@ -2,25 +2,32 @@ import express from 'express';
 import {
   getForumPosts,
   getForumPost,
+  getMyPosts,
   createForumPost,
-  updateForumPost,
   deleteForumPost,
-  toggleLike,
+  votePost,
   addComment,
   deleteComment,
+  voteComment,
+  markSolution,
 } from '../controllers/forumController.js';
-import { protect } from '../middleware/auth.js';
+import { protect, optionalAuth } from '../middleware/auth.js';
+import { forumUpload } from '../config/upload.js';
 
 const router = express.Router();
 
-router.get('/', getForumPosts);
-router.get('/:id', getForumPost);
-router.post('/', protect, createForumPost);
-router.put('/:id', protect, updateForumPost);
+// Public (with optional auth for vote status)
+router.get('/', optionalAuth, getForumPosts);
+router.get('/my-posts', protect, getMyPosts);
+router.get('/:id', optionalAuth, getForumPost);
+
+// Protected routes
+router.post('/', protect, forumUpload.array('attachments', 10), createForumPost);
 router.delete('/:id', protect, deleteForumPost);
-router.post('/:id/like', protect, toggleLike);
+router.post('/:id/vote', protect, votePost);
 router.post('/:id/comment', protect, addComment);
-router.delete('/:postId/comment/:commentId', protect, deleteComment);
+router.delete('/:id/comment/:commentId', protect, deleteComment);
+router.post('/:id/comment/:commentId/vote', protect, voteComment);
+router.put('/:id/comment/:commentId/solution', protect, markSolution);
 
 export default router;
-

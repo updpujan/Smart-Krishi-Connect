@@ -1,5 +1,15 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export type ReportStatus = 'pending' | 'on_work' | 'solved' | 'rejected';
+
+export interface IReportStatusHistory {
+  fromStatus: ReportStatus;
+  toStatus: ReportStatus;
+  reason?: string;
+  actedBy: mongoose.Types.ObjectId;
+  actedAt: Date;
+}
+
 export interface IReport extends Document {
   reportId: string;
   reportedBy: mongoose.Types.ObjectId;
@@ -10,11 +20,40 @@ export interface IReport extends Document {
   referenceType?: 'job' | 'product' | 'comment' | 'chat' | 'post' | 'user' | 'other';
   referenceId?: string;
   reportedUser?: mongoose.Types.ObjectId;
-  status: 'pending' | 'on_work' | 'solved' | 'rejected';
+  status: ReportStatus;
   adminNotes?: string;
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
+  statusHistory: IReportStatusHistory[];
 }
+
+const reportStatusHistorySchema = new Schema<IReportStatusHistory>({
+  fromStatus: {
+    type: String,
+    enum: ['pending', 'on_work', 'solved', 'rejected'],
+    required: true,
+  },
+  toStatus: {
+    type: String,
+    enum: ['pending', 'on_work', 'solved', 'rejected'],
+    required: true,
+  },
+  reason: {
+    type: String,
+    trim: true,
+  },
+  actedBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  actedAt: {
+    type: Date,
+    required: true,
+  },
+}, {
+  _id: false,
+});
 
 const reportSchema = new Schema<IReport>({
   reportId: {
@@ -68,6 +107,10 @@ const reportSchema = new Schema<IReport>({
     ref: 'User',
   },
   reviewedAt: Date,
+  statusHistory: {
+    type: [reportStatusHistorySchema],
+    default: [],
+  },
 }, {
   timestamps: true,
 });
@@ -91,4 +134,3 @@ reportSchema.pre('save', async function(next) {
 const Report = mongoose.model<IReport>('Report', reportSchema);
 
 export default Report;
-
