@@ -1,7 +1,32 @@
+export interface PaymentMethod {
+  _id: string;
+  type: 'bank' | 'esewa' | 'khalti' | 'other';
+  label: string;
+  holderName: string;
+  accountNumber?: string;
+  bankName?: string;
+  branchName?: string;
+  phoneNumber?: string;
+  additionalInfo?: string;
+}
+
+export interface DeliveryAddress {
+  fullName?: string;
+  phone?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
 export interface User {
   _id: string;
   name: string;
   email: string;
+  isVerified?: boolean;
   phone?: string;
   address?: string;
   location?: {
@@ -16,6 +41,8 @@ export interface User {
   avatar?: string;
   organizationName?: string;
   expertise?: string[];
+  paymentMethods?: PaymentMethod[];
+  deliveryAddress?: DeliveryAddress;
 }
 
 export interface AuthResponse {
@@ -25,6 +52,7 @@ export interface AuthResponse {
     _id: string;
     name: string;
     email: string;
+    isVerified?: boolean;
     role: 'user' | 'admin';
     roles?: ('farmer' | 'organization' | 'expert')[];
     token: string;
@@ -37,26 +65,18 @@ export interface Product {
   description: string;
   price: number;
   category: 'seeds' | 'fertilizers' | 'pesticides' | 'equipment' | 'machinery' | 'other';
-  type: 'B2B' | 'B2C' | 'rental';
+  type: 'B2B' | 'B2C';
   images: string[];
   seller: User;
   sellerType: 'farmer' | 'organization';
   quantity?: number;
   unit?: string;
-  location?: {
-    city?: string;
-    district?: string;
-  };
-  rentalInfo?: {
-    pricePerHour?: number;
-    pricePerDay?: number;
-    availability?: boolean;
-  };
-  pricePerHour?: number;
-  pricePerDay?: number;
   priceB2B?: number;
   minQuantityB2B?: number;
   isAvailable: boolean;
+  isRefundable?: boolean;
+  isDisabled?: boolean;
+  isDeleted?: boolean;
 }
 
 export interface CustomField {
@@ -168,15 +188,44 @@ export interface ForumComment {
   _id: string;
   user: User;
   text: string;
+  parentComment: string | null;
+  depth: number;
+  upvotes: string[];
+  downvotes: string[];
+  isDeleted: boolean;
+  isSolution: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ForumPost {
   _id: string;
-  content: string;
+  title: string;
+  description: string;
   author: User;
-  likes: string[] | User[];
+  type: 'qa' | 'discussion' | 'article';
+  tags: string[];
+  attachments: { url: string; type: 'image' | 'video'; originalName: string }[];
+  upvotes: string[];
+  downvotes: string[];
+  views: number;
+  isDeleted: boolean;
+  deletedBy?: User | null;
   comments: ForumComment[];
+  upvoteCount: number;
+  downvoteCount: number;
+  voteScore: number;
+  commentCount: number;
+  hasUpvoted: boolean;
+  hasDownvoted: boolean;
+  hasSolution?: boolean;
+  bestSolution?: {
+    _id: string;
+    text: string;
+    voteScore: number;
+    user: User | null;
+    createdAt: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -191,9 +240,14 @@ export interface ExpertPackage {
   duration: number; // Duration in hours
   expertise: string[];
   image?: string;
-  isActive: boolean;
+  status: 'active' | 'disabled' | 'deleted';
+  isActive: boolean; // virtual
+  customFields: { topic: string; description: string }[];
+  serviceCharge: number;
+  finalPrice: number;
   averageRating?: number;
   totalRatings?: number;
+  ratings?: { user: User | string; rating: number; review?: string; createdAt: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -208,14 +262,35 @@ export interface DaySlot {
   timeRanges: TimeRange[];
 }
 
+export interface DateSlot {
+  date: string;
+  timeRanges: TimeRange[];
+}
+
 export interface ExpertAvailability {
   _id: string;
   expert: string;
-  dateFrom: string;
-  dateTo: string;
+  mode: 'weekly' | 'specific_date';
   slots: DaySlot[];
+  dateSlots: DateSlot[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PostponeEntry {
+  _id: string;
+  postponedBy: 'consultant' | 'user' | 'admin';
+  reason: string;
+  oldDate: string;
+  oldStartTime: string;
+  oldEndTime: string;
+  newDate: string;
+  newStartTime: string;
+  newEndTime: string;
+  status: 'applied' | 'pending' | 'accepted' | 'rejected';
+  rejectionReason?: string;
+  requestedAt: string;
+  respondedAt?: string;
 }
 
 export interface Booking {
@@ -223,12 +298,20 @@ export interface Booking {
   user: User;
   expert: User;
   package: ExpertPackage;
-  subscription: string;
+  subscription?: string;
   selectedDate: string;
   selectedDay: number;
   startTime: string;
   endTime: string;
-  status: 'confirmed' | 'completed' | 'cancelled';
+  status: 'confirmed' | 'completed' | 'cancelled' | 'missed';
+  meetingStatus: 'upcoming' | 'ongoing' | 'completed' | 'missed';
+  meetingStartedAt?: string;
+  meetingEndedAt?: string;
+  chatExpiresAt?: string;
+  amountPaid: number;
+  consultantEarning: number;
+  postponeHistory: PostponeEntry[];
+  postponeCount: number;
   zoomMeetingId?: string;
   zoomJoinUrl?: string;
   zoomStartUrl?: string;
@@ -264,7 +347,9 @@ export interface PackageRating {
 
 export interface ChatMessage {
   _id: string;
-  subscription: string | Subscription;
+  subscription?: string | Subscription;
+  booking?: string | Booking;
+  conversation?: string;
   sender: User;
   receiver: User;
   message: string;
@@ -277,6 +362,19 @@ export interface ChatMessage {
   isRead: boolean;
   readAt?: string;
   createdAt: string;
+}
+
+export interface WithdrawalRequest {
+  _id: string;
+  consultant: string | User;
+  amount: number;
+  status: 'pending' | 'completed' | 'rejected';
+  requestedAt: string;
+  completedAt?: string;
+  completedBy?: string | User;
+  rejectionReason?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Field {
@@ -317,36 +415,6 @@ export interface Crop {
   updatedAt: string;
 }
 
-export interface FarmExpense {
-  _id: string;
-  farmer: string | User;
-  category: 'seeds' | 'fertilizer' | 'pesticide' | 'labor' | 'equipment' | 'irrigation' | 'fuel' | 'other';
-  description: string;
-  amount: number;
-  currency: string;
-  date: string;
-  field?: string | Field;
-  crop?: string | Crop;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface FarmRevenue {
-  _id: string;
-  farmer: string | User;
-  source: 'crop_sale' | 'product_sale' | 'service' | 'other';
-  description: string;
-  amount: number;
-  currency: string;
-  date: string;
-  crop?: string | Crop;
-  product?: string | Product;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface WeatherRecord {
   _id: string;
   farmer: string | User;
@@ -367,14 +435,7 @@ export interface FarmDashboardAnalytics {
     totalCrops: number;
     activeCrops: number;
     harvestedCrops: number;
-    totalExpenses: number;
-    totalRevenue: number;
-    profit: number;
   };
-  expensesByCategory: Array<{ _id: string; total: number }>;
-  revenueBySource: Array<{ _id: string; total: number }>;
-  monthlyExpenses: Array<{ _id: { year: number; month: number }; total: number }>;
-  monthlyRevenue: Array<{ _id: { year: number; month: number }; total: number }>;
   cropYield: Array<{ _id: string; totalYield: number; count: number }>;
   fieldUtilization: Array<{ _id: string; totalArea: number }>;
   weatherData: WeatherRecord[];
@@ -396,7 +457,13 @@ export interface Report {
   adminNotes?: string;
   reviewedBy?: User;
   reviewedAt?: string;
+  statusHistory?: Array<{
+    fromStatus: 'pending' | 'on_work' | 'solved' | 'rejected';
+    toStatus: 'pending' | 'on_work' | 'solved' | 'rejected';
+    reason?: string;
+    actedBy?: User;
+    actedAt: string;
+  }>;
   createdAt?: string;
   updatedAt?: string;
 }
-
