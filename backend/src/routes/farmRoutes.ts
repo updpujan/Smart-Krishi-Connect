@@ -5,12 +5,17 @@ import {
   createField,
   getCrops,
   createCrop,
-  getExpenses,
-  createExpense,
-  getRevenue,
-  createRevenue,
+  updateCrop,
+  deleteCrop,
+  getSoilTests,
+  createSoilTest,
+  deleteSoilTest,
+  getCalendarEvents,
+  createCalendarEvent,
+  deleteCalendarEvent,
   getWeatherRecords,
   createWeatherRecord,
+  deleteWeatherRecord,
 } from '../controllers/farmController.js';
 import { protect } from '../middleware/auth.js';
 
@@ -21,12 +26,16 @@ router.get('/fields', protect, getFields);
 router.post('/fields', protect, createField);
 router.get('/crops', protect, getCrops);
 router.post('/crops', protect, createCrop);
-router.get('/expenses', protect, getExpenses);
-router.post('/expenses', protect, createExpense);
-router.get('/revenue', protect, getRevenue);
-router.post('/revenue', protect, createRevenue);
+router.put('/crops/:id', protect, updateCrop);
+router.delete('/crops/:id', protect, deleteCrop);
+router.get('/soil', protect, getSoilTests);
+router.post('/soil', protect, createSoilTest);
+router.delete('/soil/:id', protect, deleteSoilTest);
+router.get('/calendar', protect, getCalendarEvents);
+router.post('/calendar', protect, createCalendarEvent);
+router.delete('/calendar/:id', protect, deleteCalendarEvent);
 router.get('/weather', protect, getWeatherRecords);
 router.post('/weather', protect, createWeatherRecord);
+router.delete('/weather/:id', protect, deleteWeatherRecord);
 
 export default router;
-
