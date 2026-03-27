@@ -14,7 +14,10 @@ const folderStructure = [
   'reports',
   'chat',
   'packages',
-  'cv_resume'
+  'cv_resume',
+  'forum',
+  'refunds',
+  'avatars'
 ];
 
 // Ensure all directories exist
@@ -229,6 +232,43 @@ export const jobApplicationUpload = multer({
   fileFilter: documentFileFilter
 });
 
+// Storage for forum attachments (images + videos)
+const forumStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'forum');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const timestamp = Date.now();
+    const userName = (req.user?.name || 'unknown').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const userId = req.user?._id?.toString() || 'unknown';
+    cb(null, `${userName}_${userId}_${timestamp}${ext}`);
+  }
+});
+
+const forumFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedTypes = /jpeg|jpg|png|gif|webp|mp4|mov|avi|mkv|webm/;
+  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+  const isImage = file.mimetype.startsWith('image/');
+  const isVideo = file.mimetype.startsWith('video/');
+
+  if ((isImage || isVideo) && extname) {
+    return cb(null, true);
+  } else {
+    cb(new Error('Only image and video files are allowed (jpg, png, gif, webp, mp4, mov, avi, mkv, webm)'));
+  }
+};
+
+export const forumUpload = multer({
+  storage: forumStorage,
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
+  fileFilter: forumFileFilter
+});
+
 // Legacy export for backward compatibility
 export const upload = roleUpload;
 
@@ -265,3 +305,47 @@ export const getDocumentTypeDisplay = (docType: string): string => {
   };
   return displayNames[docType.toLowerCase()] || docType.charAt(0).toUpperCase() + docType.slice(1);
 };
+
+// Storage for refund proof images
+const refundStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'refunds');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const fileName = generateFileName('refund', 'proof', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+export const refundUpload = multer({
+  storage: refundStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: imageFileFilter
+});
+
+// Storage for avatar/profile pictures
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(baseUploadDir, 'avatars');
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req: any, file, cb) => {
+    const userId = req.user?._id?.toString() || 'unknown';
+    const fileName = generateFileName('avatar', 'profile', userId, file.originalname);
+    cb(null, fileName);
+  }
+});
+
+export const avatarUpload = multer({
+  storage: avatarStorage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  fileFilter: imageFileFilter
+});

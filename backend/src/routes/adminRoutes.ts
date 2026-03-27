@@ -1,22 +1,14 @@
 import express from 'express';
 import {
     getDashboardStats,
-    getAllUsers,
-    getUserById,
-    moderateUser,
-    getAllProductsAdmin,
-    getProductByIdAdmin,
-    moderateProduct,
-    getAllJobsAdmin,
-    getJobByIdAdmin,
-    moderateJob,
-    getAllForumPostsAdmin,
-    moderateForumPost,
-    getAllConsultantsAdmin,
-    getConsultantByIdAdmin,
-    getAllOrdersAdmin,
-    getOrderByIdAdmin,
+    getAllMissedMeetings,
+    rescheduleMissedMeeting,
+    cancelMissedMeeting,
+    completeMissedMeeting,
+    getAllPaymentRequests,
+    updateRefundStatus,
 } from '../controllers/adminController.js';
+import { getReportingDetail, getReportingFilterOptions, getReportingMeta, getReportingResults } from '../controllers/reportingController.js';
 import { protect, admin } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -24,31 +16,20 @@ const router = express.Router();
 // Dashboard
 router.get('/dashboard', protect, admin, getDashboardStats);
 
-// User Management
-router.get('/users', protect, admin, getAllUsers);
-router.get('/users/:id', protect, admin, getUserById);
-router.put('/users/:id/moderate', protect, admin, moderateUser);
+// Global Reporting
+router.get('/reporting/meta', protect, admin, getReportingMeta);
+router.get('/reporting/filter-options', protect, admin, getReportingFilterOptions);
+router.get('/reporting', protect, admin, getReportingResults);
+router.get('/reporting/detail', protect, admin, getReportingDetail);
 
-// Product Management
-router.get('/products-manage', protect, admin, getAllProductsAdmin);
-router.get('/products-manage/:id', protect, admin, getProductByIdAdmin);
-router.put('/products-manage/:id/moderate', protect, admin, moderateProduct);
+// Missed Meetings Management
+router.get('/missed-meetings', protect, admin, getAllMissedMeetings);
+router.put('/missed-meetings/:bookingId/reschedule', protect, admin, rescheduleMissedMeeting);
+router.put('/missed-meetings/:bookingId/cancel', protect, admin, cancelMissedMeeting);
+router.put('/missed-meetings/:bookingId/complete', protect, admin, completeMissedMeeting);
 
-// Job Management
-router.get('/jobs-manage', protect, admin, getAllJobsAdmin);
-router.get('/jobs-manage/:id', protect, admin, getJobByIdAdmin);
-router.put('/jobs-manage/:id/moderate', protect, admin, moderateJob);
-
-// Forum Management
-router.get('/forum-manage', protect, admin, getAllForumPostsAdmin);
-router.put('/forum-manage/:id/moderate', protect, admin, moderateForumPost);
-
-// Consultant Management
-router.get('/consultants-manage', protect, admin, getAllConsultantsAdmin);
-router.get('/consultants-manage/:id', protect, admin, getConsultantByIdAdmin);
-
-// Order Management
-router.get('/orders-manage', protect, admin, getAllOrdersAdmin);
-router.get('/orders-manage/:id', protect, admin, getOrderByIdAdmin);
+// Payment Requests (Withdrawals + Refunds)
+router.get('/payment-requests', protect, admin, getAllPaymentRequests);
+router.put('/payment-requests/refunds/:id', protect, admin, updateRefundStatus);
 
 export default router;

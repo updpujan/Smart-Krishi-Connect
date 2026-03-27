@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { RoleApplication, Report } from '../../types';
+import SupportAttachmentList from '../../components/Admin/SupportAttachmentList';
+import SupportDetailsModal from '../../components/Admin/SupportDetailsModal';
 
 const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -15,7 +18,7 @@ const AdminDashboard: React.FC = () => {
   const [activeReportTab, setActiveReportTab] = useState<'all' | 'pending' | 'on_work' | 'solved' | 'rejected'>('all');
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
-  const [adminNotes, setAdminNotes] = useState('');
+  const [updatingReport, setUpdatingReport] = useState(false);
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -144,23 +147,32 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const handleUpdateReport = async (id: string, status: 'pending' | 'on_work' | 'solved' | 'rejected') => {
+  const handleUpdateReport = async (id: string, status: 'on_work' | 'solved' | 'rejected', reason?: string) => {
+    setUpdatingReport(true);
     try {
-      const response = await api.put(`/reports/${id}`, { status, adminNotes });
+      const response = await api.put(`/reports/${id}`, { status, reason });
       if (response.data.success) {
-        fetchDashboardData();
-        setShowReportModal(false);
-        setSelectedReport(null);
-        setAdminNotes('');
+        const updatedReport = response.data.data as Report;
+        setReports((currentReports) => currentReports.map((report) => (
+          report._id === updatedReport._id ? updatedReport : report
+        )));
+        setSelectedReport(updatedReport);
+        await fetchDashboardData();
       }
     } catch (error) {
       console.error('Error updating report:', error);
+      throw new Error(
+        axios.isAxiosError(error)
+          ? error.response?.data?.message || 'Failed to update the support request'
+          : 'Failed to update the support request'
+      );
+    } finally {
+      setUpdatingReport(false);
     }
   };
 
   const handleViewReport = (report: Report) => {
     setSelectedReport(report);
-    setAdminNotes(report.adminNotes || '');
     setShowReportModal(true);
   };
 
@@ -509,24 +521,14 @@ const AdminDashboard: React.FC = () => {
                       
                       {report.screenshots && report.screenshots.length > 0 && (
                         <div className="mt-4">
-                          <strong className="block mb-2">Screenshots:</strong>
-                          <div className="flex flex-wrap gap-2">
-                            {report.screenshots.map((screenshot, index) => (
-                              <img
-                                key={index}
-                                src={`http://localhost:5000/${screenshot}`}
-                                alt={`Screenshot ${index + 1}`}
-                                className="w-24 h-24 object-cover rounded border border-gray-300 cursor-pointer hover:opacity-80"
-                                onClick={() => window.open(`http://localhost:5000/${screenshot}`, '_blank')}
-                              />
-                            ))}
-                          </div>
+                          <strong className="block mb-2">Attachments:</strong>
+                          <SupportAttachmentList attachments={report.screenshots} imageClassName="h-24 w-24" />
                         </div>
                       )}
 
                       {report.adminNotes && (
                         <div className="mt-4 p-3 bg-gray-50 rounded">
-                          <strong className="block mb-1">Admin Notes:</strong>
+                          <strong className="block mb-1">Recorded Reason:</strong>
                           <p className="text-sm text-gray-600">{report.adminNotes}</p>
                         </div>
                       )}
@@ -555,96 +557,18 @@ const AdminDashboard: React.FC = () => {
         })()}
       </div>
 
-      {/* Report Detail Modal */}
-      {showReportModal && selectedReport && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-[#2d5016]">Report Details - {selectedReport.reportId}</h2>
-              <button
-                onClick={() => {
-                  setShowReportModal(false);
-                  setSelectedReport(null);
-                  setAdminNotes('');
-                }}
-                className="text-gray-500 hover:text-gray-700 text-2xl"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="space-y-4 mb-6">
-              <div>
-                <strong>Report Type:</strong> {selectedReport.reportType}
-              </div>
-              <div>
-                <strong>Issue Type:</strong> {selectedReport.issueType}
-              </div>
-              <div>
-                <strong>Description:</strong>
-                <p className="mt-1 p-3 bg-gray-50 rounded">{selectedReport.description}</p>
-              </div>
-              {selectedReport.screenshots && selectedReport.screenshots.length > 0 && (
-                <div>
-                  <strong className="block mb-2">Screenshots:</strong>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedReport.screenshots.map((screenshot, index) => (
-                      <img
-                        key={index}
-                        src={`http://localhost:5000/${screenshot}`}
-                        alt={`Screenshot ${index + 1}`}
-                        className="w-32 h-32 object-cover rounded border border-gray-300 cursor-pointer hover:opacity-80"
-                        onClick={() => window.open(`http://localhost:5000/${screenshot}`, '_blank')}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mb-6">
-              <label className="block mb-2 text-gray-700 font-medium">Admin Notes</label>
-              <textarea
-                value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-                placeholder="Add notes about this report..."
-              />
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'pending')}
-                className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600"
-              >
-                Mark as Pending
-              </button>
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'on_work')}
-                className="flex-1 bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
-              >
-                Mark as On Work
-              </button>
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'solved')}
-                className="flex-1 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
-              >
-                Mark as Solved
-              </button>
-              <button
-                onClick={() => handleUpdateReport(selectedReport._id, 'rejected')}
-                className="flex-1 bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
-              >
-                Reject
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SupportDetailsModal
+        report={selectedReport}
+        open={showReportModal}
+        isSubmitting={updatingReport}
+        onClose={() => {
+          setShowReportModal(false);
+          setSelectedReport(null);
+        }}
+        onTransition={handleUpdateReport}
+      />
     </div>
   );
 };
 
 export default AdminDashboard;
-

@@ -4,15 +4,12 @@ import RoleApplication from '../models/RoleApplication.js';
 import Product from '../models/Product.js';
 import Job from '../models/Job.js';
 import Report from '../models/Report.js';
-import ForumPost from '../models/ForumPost.js';
-import Order from '../models/Order.js';
-import Consultation from '../models/Consultation.js';
-import ExpertPackage from '../models/ExpertPackage.js';
-import Subscription from '../models/Subscription.js';
 import Booking from '../models/Booking.js';
-import JobApplication from '../models/JobApplication.js';
-import Payment from '../models/Payment.js';
+import WithdrawalRequest from '../models/WithdrawalRequest.js';
+import RefundRequest from '../models/RefundRequest.js';
+import ChatMessage from '../models/ChatMessage.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { createZoomMeeting } from '../utils/zoomService.js';
 
 // ==================== DASHBOARD ====================
 
@@ -63,62 +60,338 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
   }
 };
 
-// ==================== USER MANAGEMENT ====================
+// ==================== MISSED MEETINGS ====================
 
-// @desc    Get all users with search/filter/pagination
-// @route   GET /api/admin/users
+const getBookingEndDate = (booking: any): Date | null => {
+  if (!booking?.selectedDate || !booking?.endTime) return null;
+
+  const dateStr = booking.selectedDate.toISOString().split('T')[0];
+  const [hours, minutes] = booking.endTime.split(':').map(Number);
+  const endDate = new Date(`${dateStr}T00:00:00`);
+  endDate.setHours(hours || 0, minutes || 0, 0, 0);
+  return endDate;
+};
+
+const getBookingDateOnly = (booking: any): Date | null => {
+  if (!booking?.selectedDate) return null;
+  const bookingDate = new Date(booking.selectedDate);
+  bookingDate.setHours(0, 0, 0, 0);
+  return bookingDate;
+};
+
+const isPendingMissedMeeting = (booking: any, now: Date): boolean => {
+  if (!booking || booking.status === 'cancelled') return false;
+  if (booking.status === 'completed' && booking.meetingStatus === 'completed') return false;
+
+  if (booking.meetingStatus === 'missed' || booking.status === 'missed') return true;
+  if (booking.meetingStatus !== 'upcoming') return false;
+
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const bookingDate = getBookingDateOnly(booking);
+  if (bookingDate && bookingDate < today) return true;
+
+  const endDate = getBookingEndDate(booking);
+  return endDate ? now > endDate : false;
+};
+
+const isCompletedMissedMeeting = (booking: any): boolean => {
+  if (!booking) return false;
+  if (booking.status !== 'completed' || booking.meetingStatus !== 'completed') return false;
+
+  if (booking.resolvedFromMissedMeeting) return true;
+
+  // Backward-compatible heuristic for older records that were marked complete
+  // from the missed-meeting flow before the explicit flag existed.
+  return !booking.meetingStartedAt && !booking.meetingEndedAt;
+};
+
+const hasAdminRescheduleHistory = (booking: any): boolean => {
+  if (!booking || !Array.isArray(booking.postponeHistory)) return false;
+
+  return booking.postponeHistory.some((entry: any) => {
+    const reason = typeof entry?.reason === 'string' ? entry.reason.toLowerCase() : '';
+    return entry?.postponedBy === 'admin' || reason.includes('rescheduled by admin');
+  });
+};
+
+const isResolvedMissedMeeting = (booking: any): boolean => {
+  if (!booking) return false;
+  if (booking.resolvedFromMissedMeeting) return true;
+  if (isCompletedMissedMeeting(booking)) return true;
+
+  // Backward-compatible fallback for older admin-rescheduled missed meetings
+  // that were saved before the explicit resolved flag existed.
+  if (booking.status === 'confirmed' && booking.meetingStatus === 'upcoming' && hasAdminRescheduleHistory(booking)) {
+    return true;
+  }
+
+  return false;
+};
+
+// @desc    Get all missed meetings
+// @route   GET /api/admin/missed-meetings
 // @access  Private/Admin
-export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getAllMissedMeetings = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-    const roleFilter = (req.query.role as string) || '';
-    const statusFilter = (req.query.status as string) || '';
+    const requestedStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
+    const statusFilter = ['pending', 'completed', 'all'].includes(requestedStatus) ? requestedStatus : 'pending';
 
-    const query: any = {};
+    // Find bookings related to the missed-meeting flow
+    const allBookings = await Booking.find({
+      status: { $in: ['confirmed', 'completed', 'missed', 'cancelled'] },
+    })
+      .populate('user', 'name email avatar phone address location deliveryAddress roles')
+      .populate('expert', 'name email avatar phone organizationName expertise location roles')
+      .populate('package', 'title description price finalPrice serviceCharge duration image currency expertise status customFields')
+      .sort({ selectedDate: -1, startTime: -1 });
 
-    // Search by name or email
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-      ];
+    const now = new Date();
+    const pendingMeetings = allBookings.filter((booking) => isPendingMissedMeeting(booking, now));
+    const completedMeetings = allBookings.filter((booking) => isCompletedMissedMeeting(booking));
+    const allTrackedMeetings = allBookings.filter((booking) => isPendingMissedMeeting(booking, now) || isResolvedMissedMeeting(booking));
+
+    const missedMeetings = allBookings.filter((booking) => {
+      if (statusFilter === 'pending') return isPendingMissedMeeting(booking, now);
+      if (statusFilter === 'completed') return isCompletedMissedMeeting(booking);
+      return isPendingMissedMeeting(booking, now) || isResolvedMissedMeeting(booking);
+    });
+
+    res.json({
+      success: true,
+      data: missedMeetings,
+      count: missedMeetings.length,
+      counts: {
+        pending: pendingMeetings.length,
+        completed: completedMeetings.length,
+        all: allTrackedMeetings.length,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Reschedule a missed meeting (admin)
+// @route   PUT /api/admin/missed-meetings/:bookingId/reschedule
+// @access  Private/Admin
+export const rescheduleMissedMeeting = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { newDate, newStartTime, newEndTime, reason } = req.body;
+
+    if (!newDate || !newStartTime || !newEndTime) {
+      res.status(400).json({ success: false, message: 'newDate, newStartTime, and newEndTime are required' });
+      return;
     }
 
-    // Filter by role (farmer, organization, expert)
-    if (roleFilter) {
-      query.roles = roleFilter;
+    const booking = await Booking.findById(req.params.bookingId)
+      .populate('user', 'name email')
+      .populate('expert', 'name email')
+      .populate('package', 'title duration');
+
+    if (!booking) {
+      res.status(404).json({ success: false, message: 'Booking not found' });
+      return;
     }
 
-    // Filter by status
-    if (statusFilter === 'active') {
-      query.isActive = true;
-      query.$and = [
-        { $or: [{ suspendedUntil: null }, { suspendedUntil: { $lt: new Date() } }] },
-      ];
-    } else if (statusFilter === 'suspended') {
-      query.suspendedUntil = { $gt: new Date() };
-    } else if (statusFilter === 'banned') {
-      query.isActive = false;
+    const newDateObj = new Date(newDate);
+
+    // Check for overlap
+    const startOfDay = new Date(newDateObj);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(newDateObj);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const overlapping = await Booking.findOne({
+      _id: { $ne: booking._id },
+      expert: booking.expert._id,
+      selectedDate: { $gte: startOfDay, $lte: endOfDay },
+      startTime: newStartTime,
+      status: { $ne: 'cancelled' },
+    });
+
+    if (overlapping) {
+      res.status(400).json({ success: false, message: 'This time slot is already booked for this expert' });
+      return;
     }
 
-    const total = await User.countDocuments(query);
-    const users = await User.find(query)
-      .select('-password')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
+    // Save postpone history
+    booking.postponeHistory.push({
+      postponedBy: 'admin',
+      oldDate: booking.selectedDate,
+      oldStartTime: booking.startTime,
+      oldEndTime: booking.endTime,
+      newDate: newDateObj,
+      newStartTime,
+      newEndTime,
+      reason: reason || 'Rescheduled by admin',
+      requestedAt: new Date(),
+      status: 'applied',
+    });
+    booking.postponeCount += 1;
+
+    // Update booking
+    booking.selectedDate = newDateObj;
+    booking.selectedDay = newDateObj.getDay();
+    booking.startTime = newStartTime;
+    booking.endTime = newEndTime;
+    booking.meetingStatus = 'upcoming';
+    booking.status = 'confirmed';
+    booking.meetingStartedAt = undefined;
+    booking.meetingEndedAt = undefined;
+    booking.resolvedFromMissedMeeting = true;
+
+    // Recalculate chatExpiresAt
+    const newMeetingEndDate = new Date(newDateObj);
+    const [eh, em] = newEndTime.split(':').map(Number);
+    newMeetingEndDate.setHours(eh, em, 0, 0);
+    newMeetingEndDate.setDate(newMeetingEndDate.getDate() + 1);
+    booking.chatExpiresAt = newMeetingEndDate;
+
+    // Try to recreate Zoom meeting
+    try {
+      const pkg = booking.package as any;
+      const meetingTopic = `${pkg?.title || 'Consultation'} - Rescheduled by Admin`;
+      const meetingDate = new Date(newDateObj);
+      const [sh, sm] = newStartTime.split(':').map(Number);
+      meetingDate.setHours(sh, sm, 0, 0);
+      const durationMinutes = (pkg?.duration || 1) * 60;
+
+      const zoomResult = await createZoomMeeting(meetingTopic, meetingDate.toISOString(), durationMinutes);
+      booking.zoomMeetingId = zoomResult.meetingId;
+      booking.zoomJoinUrl = zoomResult.joinUrl;
+      booking.zoomStartUrl = zoomResult.startUrl;
+      booking.zoomPassword = zoomResult.password;
+    } catch (zoomError: any) {
+      console.error('Zoom meeting recreation failed:', zoomError.message);
+    }
+
+    await booking.save();
+
+    const user = booking.user as any;
+    const expert = booking.expert as any;
+    const meetingDateStr = newDateObj.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    const rescheduleMessage =
+      `📅 Meeting Rescheduled\n\n` +
+      `This meeting has been rescheduled by admin.\n` +
+      `📆 New Date: ${meetingDateStr}\n` +
+      `⏰ New Time: ${newStartTime} - ${newEndTime}\n` +
+      `📝 Reason: ${reason || 'Rescheduled by admin'}\n` +
+      (booking.zoomJoinUrl ? `🔗 Join Link: ${booking.zoomJoinUrl}\n` : '') +
+      (booking.zoomPassword ? `🔑 Password: ${booking.zoomPassword}\n` : '');
+
+    await ChatMessage.create({
+      booking: booking._id,
+      sender: expert._id,
+      receiver: user._id,
+      message: rescheduleMessage,
+      messageType: 'text',
+      isRead: false,
+    });
+
+    res.json({
+      success: true,
+      data: booking,
+      message: 'Meeting rescheduled successfully',
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// @desc    Cancel a missed meeting and create refund request
+// @route   PUT /api/admin/missed-meetings/:bookingId/cancel
+// @access  Private/Admin
+export const cancelMissedMeeting = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { reason } = req.body;
+
+    const booking = await Booking.findById(req.params.bookingId)
+      .populate('user', 'name email')
+      .populate('expert', 'name email')
+      .populate('package', 'title price finalPrice');
+
+    if (!booking) {
+      res.status(404).json({ success: false, message: 'Booking not found' });
+      return;
+    }
+
+    // Mark booking as cancelled
+    booking.status = 'cancelled';
+    booking.meetingStatus = 'missed';
+    booking.resolvedFromMissedMeeting = true;
+    await booking.save();
+
+    // Auto-create refund request
+    const refund = await RefundRequest.create({
+      booking: booking._id,
+      user: booking.user._id,
+      expert: booking.expert._id,
+      package: booking.package._id || booking.package,
+      amount: booking.amountPaid,
+      reason: reason || 'Meeting cancelled by admin due to missed meeting',
+      type: 'meeting_cancelled',
+      status: 'pending',
+      createdBy: req.user!._id,
+    });
+
+    res.json({
+      success: true,
+      data: { booking, refund },
+      message: 'Meeting cancelled and refund request created',
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// ==================== ADMIN PAYMENT REQUESTS ====================
+
+// @desc    Get all payment requests (withdrawals + refunds)
+// @route   GET /api/admin/payment-requests
+// @access  Private/Admin
+export const getAllPaymentRequests = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { type, status } = req.query;
+
+    let withdrawals: any[] = [];
+    let refunds: any[] = [];
+
+    if (!type || type === 'withdrawal' || type === 'all') {
+      const wQuery: any = {};
+      if (status && status !== 'all') wQuery.status = status;
+      withdrawals = await WithdrawalRequest.find(wQuery)
+        .populate('consultant', 'name email avatar organizationName phone')
+        .populate('completedBy', 'name email')
+        .sort({ createdAt: -1 });
+    }
+
+    if (!type || type === 'refund' || type === 'all') {
+      const rQuery: any = {};
+      if (status && status !== 'all') rQuery.status = status;
+      refunds = await RefundRequest.find(rQuery)
+        .populate('user', 'name email avatar phone')
+        .populate('expert', 'name email avatar')
+        .populate('package', 'title price')
+        .populate('booking', 'selectedDate startTime endTime amountPaid')
+        .populate('createdBy', 'name')
+        .populate('completedBy', 'name')
+        .sort({ createdAt: -1 });
+    }
 
     res.json({
       success: true,
       data: {
-        users,
-        pagination: {
-          total,
-          page,
-          pages: Math.ceil(total / limit),
-          limit,
+        withdrawals,
+        refunds,
+        counts: {
+          pendingWithdrawals: withdrawals.filter(w => w.status === 'pending').length,
+          pendingRefunds: refunds.filter(r => r.status === 'pending').length,
         },
       },
     });
@@ -127,590 +400,72 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
   }
 };
 
-// @desc    Get user by ID with related data
-// @route   GET /api/admin/users/:id
+// @desc    Update refund request status
+// @route   PUT /api/admin/payment-requests/refunds/:id
 // @access  Private/Admin
-export const getUserById = async (req: AuthRequest, res: Response): Promise<void> => {
+export const updateRefundStatus = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
-    if (!user) {
-      res.status(404).json({ success: false, message: 'User not found' });
+    const { status, rejectionReason, notes } = req.body;
+
+    if (!status || !['completed', 'rejected'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Status must be "completed" or "rejected"' });
       return;
     }
 
-    // Gather related stats
-    const [productCount, jobCount, forumPostCount, orderCount, reportCount] = await Promise.all([
-      Product.countDocuments({ seller: user._id }),
-      Job.countDocuments({ postedBy: user._id }),
-      ForumPost.countDocuments({ author: user._id }),
-      Order.countDocuments({ $or: [{ buyer: user._id }, { seller: user._id }] }),
-      Report.countDocuments({ reportedUser: user._id }),
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        user,
-        stats: {
-          products: productCount,
-          jobs: jobCount,
-          forumPosts: forumPostCount,
-          orders: orderCount,
-          reportsAgainst: reportCount,
-        },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Moderate a user (warn, block feature, suspend, ban, unblock)
-// @route   PUT /api/admin/users/:id/moderate
-// @access  Private/Admin
-export const moderateUser = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const { action, reason, details, duration } = req.body;
-    const user = await User.findById(req.params.id);
-    if (!user) {
-      res.status(404).json({ success: false, message: 'User not found' });
+    const refund = await RefundRequest.findById(req.params.id);
+    if (!refund) {
+      res.status(404).json({ success: false, message: 'Refund request not found' });
       return;
     }
 
-    const moderationEntry = {
-      action,
-      reason,
-      details: details || '',
-      performedBy: req.user!._id,
-      date: new Date(),
-    };
-
-    switch (action) {
-      case 'warning':
-        user.warningCount += 1;
-        // Auto-ban after 5 warnings
-        if (user.warningCount >= 5) {
-          user.isActive = false;
-          user.moderationHistory.push({
-            ...moderationEntry,
-            action: 'ban',
-            reason: `Auto-banned: reached ${user.warningCount} warnings. Last warning: ${reason}`,
-          } as any);
-        }
-        break;
-
-      case 'block_feature':
-        if (details && !user.blockedFeatures.includes(details)) {
-          user.blockedFeatures.push(details);
-        }
-        break;
-
-      case 'unblock_feature':
-        if (details) {
-          user.blockedFeatures = user.blockedFeatures.filter((f: string) => f !== details);
-        }
-        break;
-
-      case 'suspend':
-        // duration in days
-        const days = parseInt(duration) || 7;
-        user.suspendedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-        break;
-
-      case 'unsuspend':
-        user.suspendedUntil = undefined;
-        break;
-
-      case 'ban':
-        user.isActive = false;
-        break;
-
-      case 'unban':
-        user.isActive = true;
-        user.suspendedUntil = undefined;
-        break;
-
-      default:
-        res.status(400).json({ success: false, message: 'Invalid moderation action' });
-        return;
-    }
-
-    user.moderationHistory.push(moderationEntry as any);
-    await user.save();
-
-    res.json({
-      success: true,
-      message: `User ${action} action completed successfully`,
-      data: { user },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// ==================== PRODUCT MANAGEMENT ====================
-
-// @desc    Get all products with search/filter/pagination
-// @route   GET /api/admin/products-manage
-// @access  Private/Admin
-export const getAllProductsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-    const categoryFilter = (req.query.category as string) || '';
-    const typeFilter = (req.query.type as string) || '';
-    const statusFilter = (req.query.status as string) || '';
-
-    const query: any = {};
-
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-      ];
-    }
-    if (categoryFilter) query.category = categoryFilter;
-    if (typeFilter) query.type = typeFilter;
-    if (statusFilter) query.status = statusFilter;
-
-    const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .populate('seller', 'name email')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    res.json({
-      success: true,
-      data: {
-        products,
-        pagination: { total, page, pages: Math.ceil(total / limit), limit },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Get product by ID with seller and order stats
-// @route   GET /api/admin/products-manage/:id
-// @access  Private/Admin
-export const getProductByIdAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const product = await Product.findById(req.params.id)
-      .populate('seller', 'name email phone roles isActive warningCount blockedFeatures');
-
-    if (!product) {
-      res.status(404).json({ success: false, message: 'Product not found' });
+    if (refund.status !== 'pending') {
+      res.status(400).json({ success: false, message: 'Only pending requests can be updated' });
       return;
     }
 
-    // Get order stats for this product
-    const orders = await Order.find({ 'items.product': product._id })
-      .populate('buyer', 'name email');
+    refund.status = status;
+    refund.completedBy = req.user!._id;
+    if (notes) refund.notes = notes;
 
-    const totalSold = orders.reduce((acc, order) => {
-      const item = order.items.find((i: any) => i.product.toString() === product._id.toString());
-      return acc + (item ? item.quantity : 0);
-    }, 0);
+    if (status === 'completed') {
+      refund.completedAt = new Date();
+    } else if (status === 'rejected') {
+      refund.rejectionReason = rejectionReason || 'Rejected by admin';
+    }
+
+
+    await refund.save();
 
     res.json({
       success: true,
-      data: {
-        product,
-        orderStats: {
-          totalOrders: orders.length,
-          totalSold,
-          recentOrders: orders.slice(0, 10),
-        },
-      },
+      data: refund,
+      message: `Refund request ${status}`,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });
   }
 };
 
-// @desc    Moderate a product (remove, make unsalable, restore)
-// @route   PUT /api/admin/products-manage/:id/moderate
+// @desc    Mark a missed meeting as completed (admin)
+// @route   PUT /api/admin/missed-meetings/:bookingId/complete
 // @access  Private/Admin
-export const moderateProduct = async (req: AuthRequest, res: Response): Promise<void> => {
+export const completeMissedMeeting = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { action, reason } = req.body;
-    const product = await Product.findById(req.params.id);
-
-    if (!product) {
-      res.status(404).json({ success: false, message: 'Product not found' });
+    const booking = await Booking.findById(req.params.bookingId);
+    if (!booking) {
+      res.status(404).json({ success: false, message: 'Booking not found' });
       return;
     }
 
-    switch (action) {
-      case 'remove':
-        product.status = 'rejected';
-        product.isAvailable = false;
-        product.rejectionReason = reason || 'Removed by admin';
-        product.reviewedBy = req.user!._id;
-        product.reviewedAt = new Date();
-        break;
-
-      case 'make_unsalable':
-        product.isAvailable = false;
-        product.reviewedBy = req.user!._id;
-        product.reviewedAt = new Date();
-        break;
-
-      case 'restore':
-        product.status = 'verified';
-        product.isAvailable = true;
-        product.rejectionReason = undefined;
-        product.reviewedBy = req.user!._id;
-        product.reviewedAt = new Date();
-        break;
-
-      default:
-        res.status(400).json({ success: false, message: 'Invalid action' });
-        return;
-    }
-
-    await product.save();
-    res.json({
-      success: true,
-      message: `Product ${action} completed successfully`,
-      data: { product },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// ==================== JOB MANAGEMENT ====================
-
-// @desc    Get all jobs with search/filter/pagination
-// @route   GET /api/admin/jobs-manage
-// @access  Private/Admin
-export const getAllJobsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-    const statusFilter = (req.query.status as string) || '';
-    const categoryFilter = (req.query.category as string) || '';
-
-    const query: any = {};
-
-    if (search) {
-      query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { category: { $elemMatch: { $regex: search as string, $options: 'i' } } },
-      ];
-    }
-    if (statusFilter) query.status = statusFilter;
-
-    const total = await Job.countDocuments(query);
-    const jobs = await Job.find(query)
-      .populate('postedBy', 'name email')
-      .populate('deletedBy', 'name')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
+    booking.meetingStatus = 'completed';
+    booking.status = 'completed';
+    booking.resolvedFromMissedMeeting = true;
+    await booking.save();
 
     res.json({
       success: true,
-      data: {
-        jobs,
-        pagination: { total, page, pages: Math.ceil(total / limit), limit },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Get job by ID with poster and applicants
-// @route   GET /api/admin/jobs-manage/:id
-// @access  Private/Admin
-export const getJobByIdAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const job = await Job.findById(req.params.id)
-      .populate('postedBy', 'name email phone roles');
-
-    if (!job) {
-      res.status(404).json({ success: false, message: 'Job not found' });
-      return;
-    }
-
-    const applications = await JobApplication.find({ job: job._id })
-      .populate('applicant', 'name email')
-      .sort({ createdAt: -1 });
-
-    res.json({
-      success: true,
-      data: {
-        job,
-        applications,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Moderate a job (delete - soft delete)
-// @route   PUT /api/admin/jobs-manage/:id/moderate
-// @access  Private/Admin
-export const moderateJob = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const { action } = req.body;
-    const job = await Job.findById(req.params.id);
-
-    if (!job) {
-      res.status(404).json({ success: false, message: 'Job not found' });
-      return;
-    }
-
-    switch (action) {
-      case 'delete':
-        job.status = 'deleted';
-        job.deletedBy = req.user!._id;
-        break;
-      default:
-        res.status(400).json({ success: false, message: 'Invalid action' });
-        return;
-    }
-
-    await job.save();
-    res.json({ success: true, message: `Job ${action} completed`, data: { job } });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// ==================== FORUM MANAGEMENT ====================
-
-// @desc    Get all forum posts with search/filter/pagination
-// @route   GET /api/admin/forum-manage
-// @access  Private/Admin
-export const getAllForumPostsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-
-    const query: any = {};
-
-    if (search) {
-      query.content = { $regex: search, $options: 'i' };
-    }
-
-    const total = await ForumPost.countDocuments(query);
-    const posts = await ForumPost.find(query)
-      .populate('author', 'name email avatar')
-      .populate('comments.user', 'name email')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    res.json({
-      success: true,
-      data: {
-        posts,
-        pagination: { total, page, pages: Math.ceil(total / limit), limit },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Moderate forum post (remove post, remove comment)
-// @route   PUT /api/admin/forum-manage/:id/moderate
-// @access  Private/Admin
-export const moderateForumPost = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const { action, commentId } = req.body;
-
-    if (action === 'remove_post') {
-      await ForumPost.findByIdAndDelete(req.params.id);
-      res.json({ success: true, message: 'Forum post removed successfully' });
-      return;
-    }
-
-    if (action === 'remove_comment' && commentId) {
-      const post = await ForumPost.findById(req.params.id);
-      if (!post) {
-        res.status(404).json({ success: false, message: 'Post not found' });
-        return;
-      }
-      post.comments = post.comments.filter(
-        (c: any) => c._id.toString() !== commentId
-      );
-      await post.save();
-      res.json({ success: true, message: 'Comment removed successfully', data: { post } });
-      return;
-    }
-
-    res.status(400).json({ success: false, message: 'Invalid action' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// ==================== CONSULTANT MANAGEMENT ====================
-
-// @desc    Get all consultants (experts) with search/filter/pagination
-// @route   GET /api/admin/consultants-manage
-// @access  Private/Admin
-export const getAllConsultantsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-
-    const query: any = { roles: 'expert' };
-
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-      ];
-    }
-
-    const total = await User.countDocuments(query);
-    const consultants = await User.find(query)
-      .select('-password')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    // Get package/booking counts for each consultant
-    const consultantsWithStats = await Promise.all(
-      consultants.map(async (consultant) => {
-        const [packageCount, bookingCount, subscriptionCount] = await Promise.all([
-          ExpertPackage.countDocuments({ expert: consultant._id }),
-          Booking.countDocuments({ expert: consultant._id }),
-          Subscription.countDocuments({ expert: consultant._id }),
-        ]);
-        return {
-          ...consultant.toObject(),
-          stats: { packages: packageCount, bookings: bookingCount, subscriptions: subscriptionCount },
-        };
-      })
-    );
-
-    res.json({
-      success: true,
-      data: {
-        consultants: consultantsWithStats,
-        pagination: { total, page, pages: Math.ceil(total / limit), limit },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Get consultant by ID with packages, subscriptions, bookings
-// @route   GET /api/admin/consultants-manage/:id
-// @access  Private/Admin
-export const getConsultantByIdAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const consultant = await User.findById(req.params.id).select('-password');
-    if (!consultant) {
-      res.status(404).json({ success: false, message: 'Consultant not found' });
-      return;
-    }
-
-    const [packages, subscriptions, bookings, consultations] = await Promise.all([
-      ExpertPackage.find({ expert: consultant._id }),
-      Subscription.find({ expert: consultant._id }).populate('user', 'name email').populate('package', 'title'),
-      Booking.find({ expert: consultant._id }).populate('user', 'name email').populate('package', 'title').sort({ selectedDate: -1 }).limit(20),
-      Consultation.find({ expert: consultant._id }).populate('farmer', 'name email').sort({ createdAt: -1 }).limit(20),
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        consultant,
-        packages,
-        subscriptions,
-        bookings,
-        consultations,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// ==================== ORDER MANAGEMENT ====================
-
-// @desc    Get all orders with search/filter/pagination
-// @route   GET /api/admin/orders-manage
-// @access  Private/Admin
-export const getAllOrdersAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-    const orderStatusFilter = (req.query.orderStatus as string) || '';
-    const paymentStatusFilter = (req.query.paymentStatus as string) || '';
-
-    const query: any = {};
-
-    if (search) {
-      query.$or = [
-        { orderId: { $regex: search, $options: 'i' } },
-      ];
-    }
-    if (orderStatusFilter) query.orderStatus = orderStatusFilter;
-    if (paymentStatusFilter) query.paymentStatus = paymentStatusFilter;
-
-    const total = await Order.countDocuments(query);
-    const orders = await Order.find(query)
-      .populate('buyer', 'name email')
-      .populate('seller', 'name email')
-      .populate('items.product', 'name price images')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    res.json({
-      success: true,
-      data: {
-        orders,
-        pagination: { total, page, pages: Math.ceil(total / limit), limit },
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: (error as Error).message });
-  }
-};
-
-// @desc    Get order by ID with full details
-// @route   GET /api/admin/orders-manage/:id
-// @access  Private/Admin
-export const getOrderByIdAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const order = await Order.findById(req.params.id)
-      .populate('buyer', 'name email phone address')
-      .populate('seller', 'name email phone')
-      .populate('items.product', 'name price images category type');
-
-    if (!order) {
-      res.status(404).json({ success: false, message: 'Order not found' });
-      return;
-    }
-
-    // Get payment info if exists
-    const payment = await Payment.findOne({ orderId: order.orderId });
-
-    res.json({
-      success: true,
-      data: {
-        order,
-        payment,
-      },
+      data: booking,
+      message: 'Meeting marked as completed',
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });
