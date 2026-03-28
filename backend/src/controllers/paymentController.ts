@@ -10,6 +10,7 @@ import Booking from '../models/Booking.js';
 import ChatMessage from '../models/ChatMessage.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { createZoomMeeting } from '../utils/zoomService.js';
+import PendingProductOrder from '../models/PendingProductOrder.js';
 import mongoose from 'mongoose';
 
 // Khalti API configuration
@@ -22,7 +23,7 @@ const generateOrderId = () => {
     return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 };
 
-// @desc    Initiate Khalti payment for product/rental purchase
+// @desc    Initiate Khalti payment for product purchase
 // @route   POST /api/payments/initiate-product
 // @access  Private
 export const initiateProductPayment = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -48,9 +49,9 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
             return;
         }
 
-        // Calculate total amount and prepare product details
+        // Calculate total amount
         let totalAmount = 0;
-        const productDetails: any[] = [];
+        let isB2BOrder = false; // Track if order contains B2B products
         const ordersBySeller: { [key: string]: any[] } = {};
         const sellerInfo: { [key: string]: { name: string; email: string; amount: number } } = {};
 
@@ -66,10 +67,45 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
                 return;
             }
 
-            const itemTotal = product.price * item.quantity;
-            totalAmount += itemTotal;
+            // Stock validation before payment
+            if (product.quantity !== undefined && product.quantity !== null) {
+                if (product.quantity <= 0) {
+                    res.status(400).json({
+                        success: false,
+                        message: `Product "${product.name}" is out of stock`
+                    });
+                    return;
+                }
+                if (item.quantity > product.quantity) {
+                    res.status(400).json({
+                        success: false,
+                        message: `Insufficient stock for "${product.name}". Only ${product.quantity} available, but ${item.quantity} requested.`
+                    });
+                    return;
+                }
+            }
 
-            // Group by seller
+            // B2B minimum quantity check
+            if (product.type === 'B2B' && product.minQuantityB2B && item.quantity < product.minQuantityB2B) {
+                res.status(400).json({
+                    success: false,
+                    message: `Minimum order quantity for "${product.name}" is ${product.minQuantityB2B}`
+                });
+                return;
+            }
+
+            // Check if order contains B2B products
+            if (product.type === 'B2B') {
+                isB2BOrder = true;
+            }
+
+            const buyerPrice = product.finalPrice || product.price; // finalPrice includes service charge (what customer pays)
+            const vendorPrice = product.price; // base price only (what vendor earns)
+            const itemTotalBuyer = buyerPrice * item.quantity;
+            const itemTotalVendor = vendorPrice * item.quantity;
+            totalAmount += itemTotalBuyer;
+
+            // Group by seller — store vendor's base price for earnings
             const sellerId = product.seller._id.toString();
             if (!ordersBySeller[sellerId]) {
                 ordersBySeller[sellerId] = [];
@@ -83,19 +119,14 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
                 product: product._id,
                 productName: product.name,
                 quantity: item.quantity,
-                price: product.price,
+                price: buyerPrice, // Store finalPrice (what customer paid)
             });
-            sellerInfo[sellerId].amount += itemTotal;
-
-            // Prepare product details for Khalti
-            productDetails.push({
-                identity: product._id.toString(),
-                name: product.name,
-                total_price: itemTotal * 100, // Convert to paisa
-                quantity: item.quantity,
-                unit_price: product.price * 100,
-            });
+            sellerInfo[sellerId].amount += itemTotalVendor; // vendor earnings = base price total
         }
+
+        // Shipping fee: Rs. 50 for B2B orders, Rs. 5 for B2C orders
+        const shippingFee = isB2BOrder ? 50 : 5;
+        const grandTotal = totalAmount + shippingFee;
 
         // Generate a unique order ID for this transaction
         const orderId = generateOrderId();
@@ -104,11 +135,24 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
         // Default to 'product' for now
         const paymentType = 'product';
 
-        // Prepare Khalti payload
+        // Save order data to DB before calling Khalti (merchant_extra has a size limit)
+        await PendingProductOrder.create({
+            orderId,
+            userId: req.user._id,
+            paymentType,
+            shippingAddress,
+            ordersBySeller,
+            sellerInfo,
+            subtotal: totalAmount,
+            shippingFee,
+            grandTotal,
+        });
+
+        // Prepare Khalti payload — only pass a small reference in merchant_extra
         const khaltiPayload = {
             return_url: `${FRONTEND_URL}/payment/callback`,
             website_url: FRONTEND_URL,
-            amount: totalAmount * 100, // Convert to paisa
+            amount: Math.round(grandTotal * 100), // Convert to paisa — must be integer
             purchase_order_id: orderId,
             purchase_order_name: `Order ${orderId}`,
             customer_info: {
@@ -116,14 +160,10 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
                 email: req.user.email,
                 phone: req.user.phone || '9800000000',
             },
-            product_details: productDetails,
             merchant_extra: JSON.stringify({
                 orderId,
                 userId: req.user._id.toString(),
                 paymentType,
-                shippingAddress,
-                ordersBySeller,
-                sellerInfo,
             }),
         };
 
@@ -149,15 +189,21 @@ export const initiateProductPayment = async (req: AuthRequest, res: Response): P
             },
         });
     } catch (error: any) {
-        console.error('Khalti initiate error:', error.response?.data || error.message);
+        console.error('Khalti initiate error:', JSON.stringify(error.response?.data || error.message, null, 2));
+        const khaltiError = error.response?.data;
+        let errorMessage = 'Failed to initiate payment';
+        if (khaltiError) {
+            // Khalti returns errors in different formats
+            errorMessage = khaltiError.detail || khaltiError.error_key || JSON.stringify(khaltiError);
+        }
         res.status(500).json({
             success: false,
-            message: error.response?.data?.detail || 'Failed to initiate payment',
+            message: errorMessage,
         });
     }
 };
 
-// @desc    Initiate Khalti payment for subscription/package purchase
+// @desc    Initiate Khalti payment for consultation/package purchase
 // @route   POST /api/payments/initiate-subscription
 // @access  Private
 export const initiateSubscriptionPayment = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -176,29 +222,14 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
 
         // Get package details
         const packageData = await ExpertPackage.findById(packageId).populate('expert', 'name email');
-        if (!packageData || !packageData.isActive) {
+        if (!packageData || packageData.status !== 'active') {
             res.status(404).json({ success: false, message: 'Package not found or inactive' });
             return;
         }
 
-        // Check if user already has active subscription
-        const existingSubscription = await Subscription.findOne({
-            user: req.user._id,
-            expert: packageData.expert,
-            isActive: true,
-            endDate: { $gt: new Date() },
-        });
-
-        if (existingSubscription) {
-            res.status(400).json({
-                success: false,
-                message: 'You already have an active subscription with this expert',
-            });
-            return;
-        }
-
         // Check if the slot is already booked
-        const slotDate = new Date(selectedDate);
+        // Parse selectedDate as local date (append T00:00:00 to avoid UTC shift)
+        const slotDate = new Date(selectedDate + 'T00:00:00');
         const startOfDay = new Date(slotDate);
         startOfDay.setHours(0, 0, 0, 0);
         const endOfDay = new Date(slotDate);
@@ -217,15 +248,18 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
         }
 
         const expert = packageData.expert as any;
-        const orderId = `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const orderId = `CONSULT-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+        // Use finalPrice (price + serviceCharge)
+        const payAmount = packageData.finalPrice || packageData.price;
 
         // Prepare Khalti payload
         const khaltiPayload = {
             return_url: `${FRONTEND_URL}/payment/callback`,
             website_url: FRONTEND_URL,
-            amount: packageData.price * 100, // Convert to paisa
+            amount: payAmount * 100, // Convert to paisa
             purchase_order_id: orderId,
-            purchase_order_name: `Subscription: ${packageData.title}`,
+            purchase_order_name: `Consultation: ${packageData.title}`,
             customer_info: {
                 name: req.user.name,
                 email: req.user.email,
@@ -235,19 +269,22 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
                 {
                     identity: packageData._id.toString(),
                     name: packageData.title,
-                    total_price: packageData.price * 100,
+                    total_price: payAmount * 100,
                     quantity: 1,
-                    unit_price: packageData.price * 100,
+                    unit_price: payAmount * 100,
                 },
             ],
             merchant_extra: JSON.stringify({
                 orderId,
                 userId: req.user._id.toString(),
-                paymentType: 'subscription',
+                paymentType: 'consultation',
                 packageId: packageData._id.toString(),
                 expertId: expert._id.toString(),
                 expertName: expert.name,
                 duration: packageData.duration,
+                price: packageData.price,
+                serviceCharge: packageData.serviceCharge,
+                finalPrice: payAmount,
                 selectedDate,
                 selectedDay: selectedDay !== undefined ? selectedDay : new Date(selectedDate).getDay(),
                 startTime,
@@ -277,7 +314,7 @@ export const initiateSubscriptionPayment = async (req: AuthRequest, res: Respons
             },
         });
     } catch (error: any) {
-        console.error('Khalti subscription initiate error:', error.response?.data || error.message);
+        console.error('Khalti consultation initiate error:', error.response?.data || error.message);
         res.status(500).json({
             success: false,
             message: error.response?.data?.detail || 'Failed to initiate payment',
@@ -365,8 +402,8 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
         }
 
         // Process based on payment type
-        if (merchantExtra.paymentType === 'subscription') {
-            // Create subscription
+        if (merchantExtra.paymentType === 'subscription' || merchantExtra.paymentType === 'consultation') {
+            // Consultation payment: create Booking directly (no Subscription)
             const packageData = await ExpertPackage.findById(merchantExtra.packageId);
             if (!packageData) {
                 res.status(400).json({ success: false, message: 'Package not found' });
@@ -376,42 +413,37 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
             // Fetch expert user data for email
             const expertUser = await mongoose.model('User').findById(merchantExtra.expertId);
 
-            // Create subscription with 5-day chat window
-            const startDate = new Date();
-            const endDate = new Date();
-            endDate.setDate(endDate.getDate() + 5); // Chat expires after 5 days
-
-            const subscription = await Subscription.create({
-                package: merchantExtra.packageId,
-                user: userId,
-                expert: merchantExtra.expertId,
-                startDate,
-                endDate,
-                paymentStatus: 'completed',
-                paymentDate: new Date(),
-            });
+            // Calculate chatExpiresAt: meeting end date + 1 day
+            const meetingDate = new Date(merchantExtra.selectedDate + 'T00:00:00');
+            const [endH, endM] = merchantExtra.endTime.split(':').map(Number);
+            meetingDate.setHours(endH, endM, 0, 0);
+            const chatExpiresAt = new Date(meetingDate);
+            chatExpiresAt.setDate(chatExpiresAt.getDate() + 1);
 
             // Create booking with selected date/time
             const bookingData: any = {
                 user: userId,
                 expert: merchantExtra.expertId,
                 package: merchantExtra.packageId,
-                subscription: subscription._id,
-                selectedDate: new Date(merchantExtra.selectedDate),
+                selectedDate: new Date(merchantExtra.selectedDate + 'T00:00:00'),
                 selectedDay: merchantExtra.selectedDay,
                 startTime: merchantExtra.startTime,
                 endTime: merchantExtra.endTime,
                 status: 'confirmed',
+                meetingStatus: 'upcoming',
+                chatExpiresAt,
+                amountPaid: merchantExtra.finalPrice || packageData.finalPrice || packageData.price,
+                consultantEarning: merchantExtra.price || packageData.price,
             };
 
             // Try to create Zoom meeting
             try {
                 const meetingTopic = `${packageData.title} - Consultation`;
-                const meetingDate = new Date(merchantExtra.selectedDate);
+                const zoomDate = new Date(merchantExtra.selectedDate + 'T00:00:00');
                 const [hours, minutes] = merchantExtra.startTime.split(':').map(Number);
-                meetingDate.setHours(hours, minutes, 0, 0);
-                const meetingStartTime = meetingDate.toISOString();
-                const durationMinutes = packageData.duration * 60; // duration is in hours
+                zoomDate.setHours(hours, minutes, 0, 0);
+                const meetingStartTime = zoomDate.toISOString();
+                const durationMinutes = packageData.duration * 60;
 
                 const zoomResult = await createZoomMeeting(meetingTopic, meetingStartTime, durationMinutes);
                 bookingData.zoomMeetingId = zoomResult.meetingId;
@@ -425,22 +457,25 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
 
             const booking = await Booking.create(bookingData);
 
-            // Auto-send Zoom meeting details via chat messages
-            const meetingDateStr = new Date(merchantExtra.selectedDate).toLocaleDateString('en-US', {
+            // Auto-send meeting details via chat messages linked to booking
+            const meetingDateStr = new Date(merchantExtra.selectedDate + 'T00:00:00').toLocaleDateString('en-US', {
                 weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
             });
             const zoomLink = bookingData.zoomJoinUrl || 'Zoom link will be provided soon';
+            const chatExpStr = chatExpiresAt.toLocaleDateString('en-US', {
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+            });
             const meetingMessage = `📅 Meeting Scheduled!\n\n` +
                 `📦 Package: ${packageData.title}\n` +
                 `📆 Date: ${meetingDateStr}\n` +
                 `⏰ Time: ${merchantExtra.startTime} - ${merchantExtra.endTime}\n` +
                 `🔗 Zoom Link: ${zoomLink}\n` +
                 (bookingData.zoomPassword ? `🔑 Password: ${bookingData.zoomPassword}\n` : '') +
-                `\n💬 Chat is available for 5 days from purchase.`;
+                `\n💬 Chat available until ${chatExpStr}.`;
 
-            // Send single meeting notification message (user → expert)
+            // Send meeting notification message linked to booking
             await ChatMessage.create({
-                subscription: subscription._id,
+                booking: booking._id,
                 sender: userId,
                 receiver: merchantExtra.expertId,
                 message: meetingMessage,
@@ -449,12 +484,13 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
             });
 
             // Create payment record
+            const serviceCharge = merchantExtra.serviceCharge || packageData.serviceCharge || 0;
             const payment = await Payment.create({
                 transactionId: lookupData.transaction_id,
                 pidx: pidx as string,
                 amount: lookupData.total_amount,
                 fee: lookupData.fee || 0,
-                paymentType: 'subscription',
+                paymentType: 'consultation',
                 status: 'Completed',
                 payerPhone: mobile as string || lookupData.mobile,
                 buyer: userId,
@@ -464,30 +500,42 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 sellers: [{
                     seller: merchantExtra.expertId,
                     sellerName: merchantExtra.expertName,
-                    sellerEmail: expertUser?.email || user.email || 'N/A',
+                    sellerEmail: expertUser?.email || 'N/A',
                     amount: lookupData.total_amount,
                 }],
-                subscriptionId: subscription._id,
+                bookingId: booking._id,
                 packageId: merchantExtra.packageId,
                 expertId: merchantExtra.expertId,
                 expertName: merchantExtra.expertName,
+                serviceCharge,
                 khaltiResponse: lookupData,
             });
 
             res.json({
                 success: true,
-                message: 'Subscription payment successful',
+                message: 'Consultation payment successful',
                 data: {
                     payment,
-                    subscription,
                     booking,
-                    paymentType: 'subscription',
+                    paymentType: 'consultation',
                 },
             });
         } else {
-            // Product/Rental payment - Create orders
-            const { shippingAddress, ordersBySeller, sellerInfo } = merchantExtra;
-            const orderId = merchantExtra.orderId;
+            // Product payment - Retrieve order data from DB and create orders
+            const pendingOrder = await PendingProductOrder.findOne({
+                orderId: merchantExtra.orderId,
+                userId: userId,
+                status: 'pending',
+            });
+
+            if (!pendingOrder) {
+                res.status(400).json({ success: false, message: 'Pending order not found or already processed' });
+                return;
+            }
+
+            const { shippingAddress, ordersBySeller } = pendingOrder;
+            const sellerInfo = pendingOrder.sellerInfo as { [key: string]: { name: string; email: string; amount: number } };
+            const orderId = pendingOrder.orderId;
             const createdOrders: any[] = [];
             const paymentItems: any[] = [];
             const paymentSellers: any[] = [];
@@ -495,7 +543,12 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
             // Create orders for each seller
             for (const [sellerId, items] of Object.entries(ordersBySeller as { [key: string]: any[] })) {
                 const sellerItems = items as any[];
-                const sellerAmount = sellerInfo[sellerId].amount;
+                const sellerBaseAmount = sellerInfo[sellerId].amount;
+
+                // Calculate total amount based on finalPrice (what customer paid for this seller)
+                const sellerTotalAmount = sellerItems.reduce((sum, item) => {
+                    return sum + (item.price * item.quantity);
+                }, 0);
 
                 const order = await Order.create({
                     orderId: `${orderId}-${sellerId.slice(-4)}`,
@@ -506,7 +559,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                         quantity: item.quantity,
                         price: item.price,
                     })),
-                    totalAmount: sellerAmount,
+                    totalAmount: sellerTotalAmount, // Total what customer paid (includes service charge)
                     shippingAddress,
                     paymentMethod: 'khalti',
                     paymentStatus: 'completed',
@@ -533,7 +586,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                     seller: sellerId,
                     sellerName: sellerInfo[sellerId].name,
                     sellerEmail: sellerInfo[sellerId].email,
-                    amount: sellerAmount,
+                    amount: sellerBaseAmount,
                 });
 
                 // Update product stock
@@ -546,6 +599,10 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
 
             // Clear user's cart
             await Cart.findOneAndUpdate({ user: userId }, { items: [] });
+
+            // Mark pending order as completed
+            pendingOrder.status = 'completed';
+            await pendingOrder.save();
 
             // Create payment record
             const payment = await Payment.create({
