@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Message from '../../components/Message';
 
@@ -35,9 +35,8 @@ const Register: React.FC = () => {
     }
 
     try {
-      // Register without auto-login - just save to database
       await registerOnly(formData, false);
-      setMessage('Registration successful! Redirecting to login...');
+      setMessage('Registration successful. Check your email for a verification link before logging in.');
       setShowMessage(true);
       setTimeout(() => {
         navigate('/login');
@@ -131,7 +130,7 @@ const Register: React.FC = () => {
           <button type="submit" className="w-full px-3 py-2 bg-[#2d5016] text-white border-none rounded text-base font-medium cursor-pointer transition-colors hover:bg-[#4a7c2a] mt-4">Register</button>
         </form>
         <div className="mt-6 text-center">
-          <p className="text-gray-600">Already have an account? <a href="/login" className="text-[#2d5016] no-underline font-medium hover:underline">Login</a></p>
+          <p className="text-gray-600">Already have an account? <Link to="/login" className="text-[#2d5016] no-underline font-medium hover:underline">Login</Link></p>
         </div>
       </div>
     </div>
@@ -139,4 +138,3 @@ const Register: React.FC = () => {
 };
 
 export default Register;
-

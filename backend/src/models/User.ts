@@ -9,10 +9,38 @@ export interface IModerationEntry {
   date: Date;
 }
 
+export interface IPaymentMethod {
+  _id: mongoose.Types.ObjectId;
+  type: 'bank' | 'esewa' | 'khalti' | 'other';
+  label: string;
+  holderName: string;
+  accountNumber?: string;
+  bankName?: string;
+  branchName?: string;
+  phoneNumber?: string;
+  additionalInfo?: string;
+}
+
+export interface IDeliveryAddress {
+  fullName?: string;
+  phone?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
 export interface IUser extends Document {
   name: string;
   email: string;
   password: string;
+  emailVerificationToken?: string;
+  emailVerificationExpires?: Date;
+  passwordResetToken?: string;
+  passwordResetExpires?: Date;
   phone?: string;
   address?: string;
   location?: {
@@ -30,6 +58,8 @@ export interface IUser extends Document {
   expertise?: string[];
   isVerified: boolean;
   isActive: boolean;
+  paymentMethods: IPaymentMethod[];
+  deliveryAddress?: IDeliveryAddress;
   // Moderation fields
   suspendedUntil?: Date;
   warningCount: number;
@@ -50,6 +80,33 @@ const moderationEntrySchema = new Schema({
   date: { type: Date, default: Date.now },
 }, { _id: false });
 
+const paymentMethodSchema = new Schema<IPaymentMethod>({
+  type: {
+    type: String,
+    enum: ['bank', 'esewa', 'khalti', 'other'],
+    required: true,
+  },
+  label: { type: String, required: true, trim: true },
+  holderName: { type: String, required: true, trim: true },
+  accountNumber: { type: String, trim: true },
+  bankName: { type: String, trim: true },
+  branchName: { type: String, trim: true },
+  phoneNumber: { type: String, trim: true },
+  additionalInfo: { type: String, trim: true },
+});
+
+const deliveryAddressSchema = new Schema<IDeliveryAddress>({
+  fullName: { type: String, trim: true },
+  phone: { type: String, trim: true },
+  addressLine1: { type: String, trim: true },
+  city: { type: String, trim: true },
+  state: { type: String, trim: true },
+  zipCode: { type: String, trim: true },
+  country: { type: String, trim: true, default: 'Nepal' },
+  latitude: { type: Number },
+  longitude: { type: Number },
+}, { _id: false });
+
 const userSchema = new Schema<IUser>({
   name: {
     type: String,
@@ -67,6 +124,22 @@ const userSchema = new Schema<IUser>({
     type: String,
     required: [true, 'Please provide a password'],
     minlength: 6,
+    select: false,
+  },
+  emailVerificationToken: {
+    type: String,
+    select: false,
+  },
+  emailVerificationExpires: {
+    type: Date,
+    select: false,
+  },
+  passwordResetToken: {
+    type: String,
+    select: false,
+  },
+  passwordResetExpires: {
+    type: Date,
     select: false,
   },
   phone: {
@@ -118,6 +191,14 @@ const userSchema = new Schema<IUser>({
     type: Boolean,
     default: true,
   },
+  paymentMethods: {
+    type: [paymentMethodSchema],
+    default: [],
+  },
+  deliveryAddress: {
+    type: deliveryAddressSchema,
+    default: undefined,
+  },
   // Moderation fields
   suspendedUntil: {
     type: Date,
@@ -157,4 +238,3 @@ userSchema.methods.comparePassword = async function (enteredPassword: string): P
 const User = mongoose.model<IUser>('User', userSchema);
 
 export default User;
-

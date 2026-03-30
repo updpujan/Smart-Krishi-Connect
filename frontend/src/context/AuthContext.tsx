@@ -9,6 +9,7 @@ interface AuthContextType {
   register: (data: any, isAdmin?: boolean) => Promise<void>;
   registerOnly: (data: any, isAdmin?: boolean) => Promise<void>;
   logout: () => void;
+  updateUser: (userData: Partial<User>) => void;
   isAuthenticated: boolean;
   loading: boolean;
 }
@@ -19,6 +20,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const persistSession = (authData: AuthResponse['data']) => {
+    const { token: authToken, ...userData } = authData;
+
+    setToken(authToken);
+    setUser(userData as User);
+    localStorage.setItem('token', authToken);
+    localStorage.setItem('user', JSON.stringify(userData));
+  };
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -54,28 +64,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const login = async (email: string, password: string) => {
     const response = await api.post<AuthResponse>('/auth/login', { email, password });
     if (response.data.success) {
-      const { token, ...userData } = response.data.data;
-      setToken(token);
-      setUser(userData as User);
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(userData));
+      persistSession(response.data.data);
     } else {
       throw new Error(response.data.message || 'Login failed');
     }
   };
 
   const register = async (data: any, isAdmin = false) => {
-    const endpoint = isAdmin ? '/auth/admin/register' : '/auth/register';
-    const response = await api.post<AuthResponse>(endpoint, { ...data, role: isAdmin ? 'admin' : 'user' });
-    if (response.data.success) {
-      const { token, ...userData } = response.data.data;
-      setToken(token);
-      setUser(userData as User);
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(userData));
-    } else {
-      throw new Error(response.data.message || 'Registration failed');
-    }
+    await registerOnly(data, isAdmin);
   };
 
   // Register without auto-login - just saves data and returns success
@@ -97,6 +93,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     localStorage.removeItem('user');
   };
 
+  const updateUser = (userData: Partial<User>) => {
+    if (user) {
+      const updatedUser = { ...user, ...userData };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -106,6 +110,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         register,
         registerOnly,
         logout,
+        updateUser,
         isAuthenticated: !!token && !!user,
         loading,
       }}
@@ -122,4 +127,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@emailjs/nodejs':
+        specifier: ^5.0.2
+        version: 5.0.2
       axios:
         specifier: ^1.13.4
         version: 1.13.4
@@ -65,6 +68,10 @@ importers:
         version: 5.9.3
 
 packages:
+
+  '@emailjs/nodejs@5.0.2':
+    resolution: {integrity: sha512-+BrO5rF0msaoEeSKxoa64weUkczd3fTXRCB8/EnKaIRzC8B1EyLDZfr9vYK5TNG/U3Eco9cpjMNnA1IlUBkmOw==}
+    engines: {node: '>=18.0.0'}
 
   '@esbuild/aix-ppc64@0.27.2':
     resolution: {integrity: sha512-GZMB+a0mOMZs4MpDbj8RJp4cw+w1WV5NYD6xzgvzUJ5Ek2jerwfO2eADyI6ExDSUED+1X8aMbegahsJi+8mgpw==}
@@ -862,6 +869,8 @@ packages:
     engines: {node: '>=0.4'}
 
 snapshots:
+
+  '@emailjs/nodejs@5.0.2': {}
 
   '@esbuild/aix-ppc64@0.27.2':
     optional: true
