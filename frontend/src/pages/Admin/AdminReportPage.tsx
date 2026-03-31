@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../utils/api';
 
 type ReportFilterType = 'string' | 'boolean' | 'dateRange';
@@ -945,8 +946,8 @@ const AdminReportPage: React.FC = () => {
         </>
       )}
 
-      {detailOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={closeDetailModal}>
+      {typeof document !== 'undefined' && detailOpen && createPortal(
+        <div className="fixed inset-0 z-[140] h-screen w-screen overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={closeDetailModal}>
           <div
             className="relative mx-auto my-3 flex max-h-[calc(100vh-1.5rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:my-6 sm:max-h-[calc(100vh-2rem)]"
             onClick={(event) => event.stopPropagation()}
@@ -1065,11 +1066,12 @@ const AdminReportPage: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {filterPanelOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70" onClick={closeFilterPanel}>
+      {typeof document !== 'undefined' && filterPanelOpen && createPortal(
+        <div className="fixed inset-0 z-[140] h-screen w-screen bg-black/70" onClick={closeFilterPanel}>
           <div
             className="absolute right-0 top-0 flex h-full w-full flex-col bg-white shadow-2xl sm:max-w-xl"
             onClick={(event) => event.stopPropagation()}
@@ -1179,7 +1181,8 @@ const AdminReportPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
