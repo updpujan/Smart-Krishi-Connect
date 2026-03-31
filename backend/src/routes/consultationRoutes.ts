@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getConsultations,
   getConsultation,
@@ -8,7 +8,7 @@ import {
 } from '../controllers/consultationController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.get('/experts', getExperts);
 router.get('/', protect, getConsultations);
@@ -17,4 +17,3 @@ router.post('/', protect, createConsultation);
 router.put('/:id', protect, updateConsultation);
 
 export default router;
-

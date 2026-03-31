@@ -145,11 +145,6 @@ export const createConsultation = async (req: AuthRequest, res: Response): Promi
   }
 };
 
-import { Request, Response } from 'express';
-import Consultation from '../models/Consultation.js';
-import User from '../models/User.js';
-import { AuthRequest } from '../middleware/auth.js';
-
 // @desc    Get available experts
 // @route   GET /api/consultations/experts
 // @access  Public
@@ -222,4 +217,3 @@ export const updateConsultation = async (req: AuthRequest, res: Response): Promi
     });
   }
 };
-

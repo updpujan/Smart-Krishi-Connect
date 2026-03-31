@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getDashboardAnalytics,
   getFields,
@@ -19,7 +19,7 @@ import {
 } from '../controllers/farmController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.get('/dashboard', protect, getDashboardAnalytics);
 router.get('/fields', protect, getFields);

@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
     getDashboardStats,
     getAllMissedMeetings,
@@ -11,7 +11,7 @@ import {
 import { applyReportingAction, getReportingDetail, getReportingFilterOptions, getReportingMeta, getReportingResults } from '../controllers/reportingController.js';
 import { protect, admin } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 // Dashboard
 router.get('/dashboard', protect, admin, getDashboardStats);

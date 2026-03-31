@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getExpertSubscribers,
   getExpertPackages,
@@ -6,7 +6,7 @@ import {
 } from '../controllers/expertController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.get('/stats', protect, getExpertStats);
 router.get('/subscribers', protect, getExpertSubscribers);

@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getForumPosts,
   getForumPost,
@@ -14,7 +14,7 @@ import {
 import { protect, optionalAuth } from '../middleware/auth.js';
 import { forumUpload } from '../config/upload.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 // Public (with optional auth for vote status)
 router.get('/', optionalAuth, getForumPosts);

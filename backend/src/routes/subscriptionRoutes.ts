@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
   getMySubscriptions,
   getExpertSubscriptions,
@@ -9,7 +9,7 @@ import {
 } from '../controllers/subscriptionController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.get('/', protect, getMySubscriptions);
 router.get('/expert', protect, getExpertSubscriptions);
@@ -19,4 +19,3 @@ router.post('/', protect, createSubscription);
 router.post('/:id/renew', protect, renewSubscription);
 
 export default router;
-

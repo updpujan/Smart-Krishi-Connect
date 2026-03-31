@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import {
     setAvailability,
     getMyAvailability,
@@ -8,7 +8,7 @@ import {
 } from '../controllers/availabilityController.js';
 import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+const router: Router = express.Router();
 
 router.post('/', protect, setAvailability);
 router.get('/my', protect, getMyAvailability);
