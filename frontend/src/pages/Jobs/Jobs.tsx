@@ -94,10 +94,10 @@ const Jobs: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '2rem' }}>
+    <div className="page-shell" style={{ width: 'min(120rem, calc(100vw - 1rem))', maxWidth: '100%' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: '700' }}>Job Portal</h1>
+        <h1 style={{ fontSize: 'clamp(1.8rem, 1.45rem + 0.7vw, 2.3rem)', fontWeight: '700' }}>Job Portal</h1>
         <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
           {isAuthenticated && (
             <div style={{ position: 'relative' }}>
@@ -115,7 +115,7 @@ const Jobs: React.FC = () => {
             </div>
           )}
           {isAuthenticated && (user?.roles?.includes('farmer') || user?.roles?.includes('organization')) && (
-            <Link to="/jobs/create" style={{ padding: '0.6rem 1.2rem', background: '#2e7d32', color: 'white', borderRadius: '8px', textDecoration: 'none', fontWeight: '600', fontSize: '0.9rem' }}>
+            <Link to="/jobs/create" style={{ padding: '0.7rem 1.25rem', background: '#2e7d32', color: 'white', borderRadius: '8px', textDecoration: 'none', fontWeight: '600', fontSize: 'clamp(0.9rem, 0.85rem + 0.2vw, 1rem)' }}>
               + Create Job Post
             </Link>
           )}
@@ -129,9 +129,9 @@ const Jobs: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by title, description, or category..."
-          style={{ flex: 1, padding: '0.7rem 1rem', borderRadius: '8px', border: '1px solid #ccc', fontSize: '1rem' }}
+          style={{ flex: 1, padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #ccc', fontSize: 'clamp(1rem, 0.95rem + 0.18vw, 1.08rem)' }}
         />
-        <button type="submit" style={{ padding: '0.7rem 1.5rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontWeight: '600' }}>Search</button>
+        <button type="submit" style={{ padding: '0.75rem 1.5rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontWeight: '600', fontSize: 'clamp(0.95rem, 0.9rem + 0.15vw, 1rem)' }}>Search</button>
       </form>
 
       {/* Jobs List */}
@@ -144,11 +144,11 @@ const Jobs: React.FC = () => {
           {jobs.map((job) => {
             const hasApplied = isAuthenticated && user && job.applicants.includes(user._id);
             return (
-              <div key={job._id} style={{ background: 'white', borderRadius: '12px', padding: '1.2rem 1.5rem', border: '1px solid #e0e0e0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+              <div key={job._id} style={{ background: 'white', borderRadius: '12px', padding: '1.25rem 1.4rem', border: '1px solid #e0e0e0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
-                      <h3 style={{ fontSize: '1.2rem', fontWeight: '600', margin: 0 }}>{job.title}</h3>
+                      <h3 style={{ fontSize: 'clamp(1.15rem, 1.05rem + 0.35vw, 1.35rem)', fontWeight: '600', margin: 0 }}>{job.title}</h3>
                       <span style={{ padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '600', background: job.status === 'open' ? '#e8f5e9' : '#fafafa', color: job.status === 'open' ? '#2e7d32' : '#757575' }}>
                         {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
                       </span>
@@ -156,13 +156,13 @@ const Jobs: React.FC = () => {
                         <span style={{ padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '600', background: '#e3f2fd', color: '#1565c0' }}>Applied</span>
                       )}
                     </div>
-                    <p style={{ color: '#555', margin: '0.3rem 0', fontSize: '0.95rem' }}>{job.description.length > 150 ? job.description.substring(0, 150) + '...' : job.description}</p>
+                    <p style={{ color: '#555', margin: '0.3rem 0', fontSize: 'clamp(0.95rem, 0.9rem + 0.15vw, 1.02rem)' }}>{job.description.length > 150 ? job.description.substring(0, 150) + '...' : job.description}</p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', margin: '0.4rem 0' }}>
                       {job.category.map((cat, i) => (
                         <span key={i} style={{ background: '#f3e5f5', color: '#7b1fa2', padding: '0.15rem 0.5rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '500' }}>{cat}</span>
                       ))}
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.85rem', color: '#666', marginTop: '0.3rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: 'clamp(0.88rem, 0.84rem + 0.15vw, 0.96rem)', color: '#666', marginTop: '0.3rem' }}>
                       {job.location && (job.location.city || job.location.district) && (
                         <span>📍 {[job.location.city, job.location.district].filter(Boolean).join(', ')}</span>
                       )}
@@ -171,13 +171,13 @@ const Jobs: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', marginLeft: '1rem', flexShrink: 0 }}>
-                    <Link to={`/jobs/${job._id}`} style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#f5f5f5', color: '#333', textDecoration: 'none', fontSize: '0.85rem', fontWeight: '600', border: '1px solid #e0e0e0' }}>
+                    <Link to={`/jobs/${job._id}`} style={{ padding: '0.6rem 1rem', borderRadius: '8px', background: '#f5f5f5', color: '#333', textDecoration: 'none', fontSize: 'clamp(0.85rem, 0.82rem + 0.12vw, 0.95rem)', fontWeight: '600', border: '1px solid #e0e0e0' }}>
                       View Details
                     </Link>
                     {isAuthenticated && job.status === 'open' && !hasApplied && (
                       <button
                         onClick={() => navigate(`/jobs/${job._id}`)}
-                        style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '600' }}
+                        style={{ padding: '0.6rem 1rem', borderRadius: '8px', background: '#2e7d32', color: 'white', border: 'none', cursor: 'pointer', fontSize: 'clamp(0.85rem, 0.82rem + 0.12vw, 0.95rem)', fontWeight: '600' }}
                       >
                         Apply Now
                       </button>
@@ -193,8 +193,8 @@ const Jobs: React.FC = () => {
 
       {/* Notification Overlay */}
       {showNotifications && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '5rem' }} onClick={() => setShowNotifications(false)}>
-          <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '500px', maxHeight: '70vh', overflow: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(13,18,9,0.78)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '5rem' }} onClick={() => setShowNotifications(false)}>
+          <div style={{ background: 'linear-gradient(180deg, #fcfdf8 0%, #f7faef 100%)', borderRadius: '16px', width: '100%', maxWidth: '520px', maxHeight: '70vh', overflow: 'auto', boxShadow: '0 8px 32px rgba(28,45,15,0.24)', border: '1px solid #d7e4c8' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ padding: '1.2rem 1.5rem', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Notifications</h2>
               <button onClick={() => setShowNotifications(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.5rem', color: '#666' }}>×</button>

@@ -52,9 +52,9 @@ const VendorB2BMarket: React.FC = () => {
     }
 
     return (
-        <div className="p-8 max-w-7xl mx-auto">
+        <div className="page-shell">
             <div className="mb-8">
-                <div className="flex justify-between items-center mb-4 flex-col sm:flex-row gap-4">
+                <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-[#2d5016] text-3xl font-bold">B2B Market</h1>
                         <p className="text-gray-600 text-sm">Browse business-to-business products from all vendors</p>
@@ -63,18 +63,18 @@ const VendorB2BMarket: React.FC = () => {
 
                 {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
 
-                <div className="flex gap-4 flex-wrap">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <input
                         type="text"
                         placeholder="Search B2B products..."
                         value={filters.search}
                         onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                        className="px-3 py-2 border border-gray-300 rounded text-base flex-1 min-w-[200px]"
+                        className="min-w-0 w-full flex-1 rounded border border-gray-300 px-3 py-2 text-base"
                     />
                     <select
                         value={filters.category}
                         onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-                        className="px-3 py-2 border border-gray-300 rounded text-base min-w-[150px]"
+                        className="w-full rounded border border-gray-300 px-3 py-2 text-base sm:w-auto sm:min-w-[11rem]"
                     >
                         <option value="">All Categories</option>
                         <option value="seeds">Seeds</option>
@@ -101,7 +101,7 @@ const VendorB2BMarket: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {groupedProducts.length === 0 ? (
                     <div className="col-span-full text-center py-16 text-gray-600">No B2B products found</div>
                 ) : (

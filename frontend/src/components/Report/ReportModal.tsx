@@ -34,13 +34,13 @@ const ReportModal: React.FC<ReportModalProps> = ({
 
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+      <div className="app-overlay z-50 flex items-center justify-center p-4">
+        <div className="app-modal-panel w-full max-w-md p-6 sm:p-8">
           <h2 className="text-2xl font-bold text-[#2d5016] mb-4">Login Required</h2>
           <p className="text-gray-600 mb-4">Please login to submit a report.</p>
           <button
             onClick={onClose}
-            className="w-full bg-[#2d5016] text-white px-4 py-2 rounded hover:bg-[#4a7c2a]"
+            className="w-full rounded-xl bg-[#2d5016] px-4 py-2.5 text-white transition-colors hover:bg-[#4a7c2a]"
           >
             Close
           </button>
@@ -166,8 +166,8 @@ const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="app-overlay z-50 flex items-center justify-center p-4">
+      <div className="app-modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-8">
         {showMessage && (
           <Message
             message={message}
@@ -176,11 +176,11 @@ const ReportModal: React.FC<ReportModalProps> = ({
           />
         )}
 
-        <div className="flex justify-between items-center mb-6">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <h2 className="text-2xl font-bold text-[#2d5016]">Submit Report</h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 text-2xl"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eedc] text-2xl text-[#2d5016] transition-colors hover:bg-[#dbe7cb]"
           >
             ×
           </button>
@@ -194,7 +194,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
               value={formData.reportType}
               onChange={handleChange}
               required
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm text-gray-700 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
             >
               <option value="content">Content Report</option>
               <option value="user">User Report</option>
@@ -209,7 +209,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
               value={formData.issueType}
               onChange={handleChange}
               required
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm text-gray-700 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
             >
               <option value="">Select issue type</option>
               {getIssueTypes().map((type) => (
@@ -228,7 +228,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
               onChange={handleChange}
               required
               rows={6}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm text-gray-700 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
               placeholder="Please provide a detailed description of the issue..."
             />
           </div>
@@ -240,7 +240,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
               accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               multiple
               onChange={handleFileChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm text-gray-700 shadow-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#eaf2de] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#2d5016] hover:file:bg-[#dce9cc] focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
             />
             {screenshots.length > 0 && (
               <p className="text-sm text-gray-600 mt-2">{screenshots.length} file(s) selected</p>
@@ -248,23 +248,23 @@ const ReportModal: React.FC<ReportModalProps> = ({
           </div>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-600">
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-red-600">
               {error}
             </div>
           )}
 
-          <div className="flex gap-4">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-[#2d5016] text-white px-6 py-3 rounded hover:bg-[#4a7c2a] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 rounded-xl bg-[#2d5016] px-6 py-3 text-white transition-colors hover:bg-[#4a7c2a] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Submitting...' : 'Submit Report'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+              className="flex-1 rounded-xl bg-[#e5ebda] px-6 py-3 text-[#304823] transition-colors hover:bg-[#d7e3ca]"
             >
               Cancel
             </button>

@@ -126,15 +126,15 @@ const FarmCalendar: React.FC = () => {
     .slice(0, 5);
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="page-shell space-y-6 2xl:space-y-8">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#2d5016] flex items-center gap-2">📅 Farm Calendar</h1>
           <p className="text-gray-500 text-sm mt-1">Schedule and track farming activities.</p>
         </div>
         <button onClick={() => { setError(''); setShowForm(true); setForm({ ...emptyForm, date: selectedDate || formatDateKey(new Date()) }); }}
-          className="flex items-center gap-2 bg-[#2d5016] text-white px-4 py-2 rounded-lg hover:bg-[#4a7c2a] transition-colors text-sm font-medium">
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2d5016] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2a] sm:w-auto">
           <span>+</span> Add Event
         </button>
       </div>
@@ -166,7 +166,10 @@ const FarmCalendar: React.FC = () => {
           {/* Day headers */}
           <div className="grid grid-cols-7 border-b border-gray-100">
             {DAYS.map(d => (
-              <div key={d} className="text-center py-2 text-xs font-semibold text-gray-400">{d}</div>
+              <div key={d} className="text-center py-2 text-xs font-semibold text-gray-400">
+                <span className="hidden sm:inline">{d}</span>
+                <span className="sm:hidden">{d.slice(0, 1)}</span>
+              </div>
             ))}
           </div>
 
@@ -230,7 +233,7 @@ const FarmCalendar: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {/* Upcoming events */}
             <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
               <h3 className="font-bold text-gray-700 text-sm mb-3">Upcoming Activities</h3>
@@ -269,27 +272,27 @@ const FarmCalendar: React.FC = () => {
 
       {/* Add Event Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+        <div className="app-overlay z-50 flex items-center justify-center p-4">
+          <div className="app-modal-panel w-full max-w-md p-6">
             <h2 className="text-lg font-bold text-[#2d5016] mb-4">Add Farming Activity</h2>
             {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm mb-4">{error}</div>}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Activity Title *</label>
                 <input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#4a7c2a]"
+                  className="w-full rounded-xl border border-[#cad8bb] px-3 py-2 text-sm shadow-sm focus:border-[#4a7c2a] focus:outline-none focus:ring-2 focus:ring-[#4a7c2a]/10"
                   placeholder="e.g. Irrigate Field A" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">Date *</label>
                   <input required type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#4a7c2a]" />
+                    className="w-full rounded-xl border border-[#cad8bb] px-3 py-2 text-sm shadow-sm focus:border-[#4a7c2a] focus:outline-none focus:ring-2 focus:ring-[#4a7c2a]/10" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">Type *</label>
                   <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as FarmEvent['type'] })}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#4a7c2a]">
+                    className="w-full rounded-xl border border-[#cad8bb] bg-white px-3 py-2 text-sm shadow-sm focus:border-[#4a7c2a] focus:outline-none focus:ring-2 focus:ring-[#4a7c2a]/10">
                     {Object.keys(eventIcons).map(t => <option key={t} value={t}>{eventIcons[t]} {t}</option>)}
                   </select>
                 </div>
@@ -297,7 +300,7 @@ const FarmCalendar: React.FC = () => {
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Notes</label>
                 <input value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#4a7c2a]"
+                  className="w-full rounded-xl border border-[#cad8bb] px-3 py-2 text-sm shadow-sm focus:border-[#4a7c2a] focus:outline-none focus:ring-2 focus:ring-[#4a7c2a]/10"
                   placeholder="Optional details" />
               </div>
               <div className="flex gap-3 justify-end">

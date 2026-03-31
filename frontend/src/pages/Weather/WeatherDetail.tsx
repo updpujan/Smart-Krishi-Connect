@@ -437,12 +437,12 @@ const WeatherDetail: React.FC = () => {
 
                             {/* Dropdown results */}
                             {showResults && searchResults.length > 0 && (
-                                <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-xl shadow-xl overflow-hidden z-50 border border-gray-100">
+                                <div className="app-popover-panel absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden">
                                     {searchResults.map((r) => (
                                         <button
                                             key={r.id}
                                             onClick={() => handleSelectLocation(r)}
-                                            className="w-full text-left px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-none"
+                                            className="w-full border-b border-[#edf3e3] px-4 py-3 text-left transition-colors hover:bg-[#f6f9ef] last:border-none"
                                         >
                                             <p className="text-sm font-semibold text-gray-800">{r.name}</p>
                                             <p className="text-xs text-gray-400">

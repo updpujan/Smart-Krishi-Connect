@@ -249,7 +249,7 @@ const Chat: React.FC<ChatProps> = (props) => {
   };
 
   return (
-    <div className="flex flex-col h-[600px] border border-gray-300 rounded-lg bg-white">
+    <div className="flex h-full min-h-[28rem] max-h-[calc(100vh-10rem)] flex-col overflow-hidden rounded-lg border border-gray-300 bg-white">
       {/* Chat Header */}
       <div className="bg-[#2d5016] text-white p-4 rounded-t-lg">
         <h3 className="font-semibold">{getHeaderText()}</h3>
@@ -348,13 +348,13 @@ const Chat: React.FC<ChatProps> = (props) => {
       </div>
 
       {/* Input */}
-      <div className="border-t border-gray-300 p-4">
+      <div className="border-t border-gray-300 p-3 sm:p-4">
         {!isActive ? (
           <div className="text-center text-gray-500 py-4">
             {getExpiredText()}
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <label className="cursor-pointer bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded flex items-center">
               <input
                 type="file"
@@ -382,7 +382,7 @@ const Chat: React.FC<ChatProps> = (props) => {
             <button
               onClick={() => sendMessage()}
               disabled={!newMessage.trim()}
-              className="bg-[#2d5016] text-white px-6 py-2 rounded hover:bg-[#4a7c2a] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="rounded bg-[#2d5016] px-6 py-2 text-white hover:bg-[#4a7c2a] disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
             >
               Send
             </button>
@@ -393,7 +393,7 @@ const Chat: React.FC<ChatProps> = (props) => {
       {/* Image Preview Modal */}
       {previewImage && (
         <div
-          className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 cursor-zoom-out"
+          className="app-overlay z-[100] flex cursor-zoom-out items-center justify-center p-4"
           onClick={() => setPreviewImage(null)}
         >
           <img
@@ -403,7 +403,7 @@ const Chat: React.FC<ChatProps> = (props) => {
             onClick={(e) => e.stopPropagation()}
           />
           <button
-            className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors bg-black/50 rounded-full p-2"
+            className="absolute right-4 top-4 rounded-full bg-[#1d2815]/80 p-2 text-white transition-colors hover:bg-[#2c3b21]"
             onClick={() => setPreviewImage(null)}
             title="Close (Esc)"
           >

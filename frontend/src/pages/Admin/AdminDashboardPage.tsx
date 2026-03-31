@@ -27,43 +27,43 @@ const AdminDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="p-8 min-h-full">
+    <div className="page-shell-wide space-y-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 mb-2">Dashboard Overview</h1>
+        <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl mb-2">Dashboard Overview</h1>
         <p className="text-gray-600">Welcome to the admin dashboard</p>
       </div>
 
       {stats && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-white p-6 rounded-lg shadow-md">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Total Users</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.total || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Farmers</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.farmers || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Organizations</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.organizations || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Experts</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.experts || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Pending Applications (Role)</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.applications?.pending || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Pending Reports (Issues)</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.reports?.pending || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Total Products</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.marketplace?.products || 0}</p>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow-md">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="text-gray-600 text-sm mb-2 uppercase">Total Jobs</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.jobs?.total || 0}</p>
           </div>
@@ -74,4 +74,3 @@ const AdminDashboardPage: React.FC = () => {
 };
 
 export default AdminDashboardPage;
-

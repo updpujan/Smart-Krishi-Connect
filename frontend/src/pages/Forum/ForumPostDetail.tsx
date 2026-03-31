@@ -330,7 +330,7 @@ const ForumPostDetail: React.FC = () => {
         : 'Unknown';
 
     return (
-        <div className="p-6 max-w-4xl mx-auto">
+        <div className="page-shell 2xl:py-8">
             {/* Back button */}
             <button
                 onClick={() => navigate(-1)}
@@ -343,7 +343,7 @@ const ForumPostDetail: React.FC = () => {
             </button>
 
             {/* Post */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+            <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm 2xl:p-8">
                 <div className="flex items-start gap-4">
                     {/* Vote column */}
                     <div className="flex flex-col items-center gap-1 pt-2">
@@ -379,9 +379,9 @@ const ForumPostDetail: React.FC = () => {
                             )}
                         </div>
 
-                        <h1 className="text-xl font-bold text-gray-900 mb-2">{post.title}</h1>
+                        <h1 className="mb-2 text-xl font-bold text-gray-900 2xl:text-3xl">{post.title}</h1>
 
-                        <div className="flex items-center gap-3 text-xs text-gray-500 mb-4">
+                        <div className="mb-4 flex items-center gap-3 text-xs text-gray-500 2xl:text-sm">
                             <span>by <strong className="text-gray-700">{authorName}</strong></span>
                             <span>{formatDate(post.createdAt)}</span>
                             <span className="flex items-center gap-1">
@@ -395,7 +395,7 @@ const ForumPostDetail: React.FC = () => {
 
                         {/* Tags */}
                         {post.tags && post.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mb-4">
+                            <div className="mb-4 flex flex-wrap gap-1.5">
                                 {post.tags.map((tag, idx) => (
                                     <span key={idx} className="px-2.5 py-0.5 bg-[#2d5016]/10 text-[#2d5016] rounded-full text-xs font-medium">
                                         {tag}
@@ -405,7 +405,7 @@ const ForumPostDetail: React.FC = () => {
                         )}
 
                         {/* Description */}
-                        <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">
+                        <div className="prose prose-sm max-w-none whitespace-pre-wrap text-gray-700 2xl:prose-base">
                             {post.description}
                         </div>
 
@@ -413,7 +413,7 @@ const ForumPostDetail: React.FC = () => {
                         {post.attachments && post.attachments.length > 0 && (
                             <div className="mt-4">
                                 <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Attachments ({post.attachments.length})</p>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 gap-3 2xl:grid-cols-3">
                                     {post.attachments.map((att, idx) => (
                                         <div key={idx} className="rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
                                             {att.type === 'image' ? (
@@ -455,28 +455,28 @@ const ForumPostDetail: React.FC = () => {
             </div>
 
             {/* Comments/Answers Section */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <h2 className="text-lg font-bold text-gray-800 mb-4">
+            <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm 2xl:p-8">
+                <h2 className="mb-4 text-lg font-bold text-gray-800 2xl:text-2xl">
                     {post.type === 'qa' ? 'Answers' : 'Comments'}
-                    <span className="text-gray-400 font-normal text-sm ml-2">
+                    <span className="ml-2 text-sm font-normal text-gray-400 2xl:text-base">
                         ({post.comments?.filter(c => !c.isDeleted && !c.parentComment).length || 0})
                     </span>
                 </h2>
 
                 {/* Add comment */}
                 {isAuthenticated ? (
-                    <div className="flex gap-2 mb-4">
+                    <div className="mb-4 flex gap-2">
                         <textarea
                             value={commentText}
                             onChange={(e) => setCommentText(e.target.value)}
                             placeholder={post.type === 'qa' ? 'Write your answer...' : 'Write a comment...'}
-                            className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 resize-none"
+                            className="flex-1 resize-none rounded-lg border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 2xl:text-base"
                             rows={3}
                         />
                         <button
                             onClick={() => handleAddComment()}
                             disabled={submitting || !commentText.trim()}
-                            className="self-end px-4 py-2.5 bg-[#2d5016] text-white rounded-lg text-sm font-medium hover:bg-[#4a7c2a] disabled:opacity-50 transition-colors"
+                            className="self-end rounded-lg bg-[#2d5016] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2a] disabled:opacity-50 2xl:text-base"
                         >
                             {submitting ? '...' : post.type === 'qa' ? 'Post Answer' : 'Comment'}
                         </button>

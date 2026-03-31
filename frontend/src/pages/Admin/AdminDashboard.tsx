@@ -6,6 +6,7 @@ import api from '../../utils/api';
 import { RoleApplication, Report } from '../../types';
 import SupportAttachmentList from '../../components/Admin/SupportAttachmentList';
 import SupportDetailsModal from '../../components/Admin/SupportDetailsModal';
+import ReviewReasonModal from '../../components/Admin/ReviewReasonModal';
 
 const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -19,6 +20,10 @@ const AdminDashboard: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [updatingReport, setUpdatingReport] = useState(false);
+  const [selectedApplication, setSelectedApplication] = useState<RoleApplication | null>(null);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -138,13 +143,19 @@ const AdminDashboard: React.FC = () => {
 
   const handleReviewApplication = async (id: string, status: 'approved' | 'rejected', reason?: string) => {
     try {
+      setReviewLoading(true);
       const response = await api.put(`/role-applications/${id}`, { status, rejectionReason: reason });
       if (response.data.success) {
-        fetchDashboardData();
+        await fetchDashboardData();
+        return true;
       }
     } catch (error) {
       console.error('Error reviewing application:', error);
+    } finally {
+      setReviewLoading(false);
     }
+
+    return false;
   };
 
   const handleUpdateReport = async (id: string, status: 'on_work' | 'solved' | 'rejected', reason?: string) => {
@@ -176,6 +187,33 @@ const AdminDashboard: React.FC = () => {
     setShowReportModal(true);
   };
 
+  const openRejectModal = (application: RoleApplication) => {
+    setSelectedApplication(application);
+    setRejectionReason('');
+    setShowRejectModal(true);
+  };
+
+  const closeRejectModal = () => {
+    if (reviewLoading) {
+      return;
+    }
+
+    setShowRejectModal(false);
+    setSelectedApplication(null);
+    setRejectionReason('');
+  };
+
+  const confirmReject = async () => {
+    if (!selectedApplication || !rejectionReason.trim()) {
+      return;
+    }
+
+    const success = await handleReviewApplication(selectedApplication._id, 'rejected', rejectionReason.trim());
+    if (success) {
+      closeRejectModal();
+    }
+  };
+
   if (user?.role !== 'admin') {
     return (
       <div className="text-center py-16 text-gray-600">
@@ -190,53 +228,53 @@ const AdminDashboard: React.FC = () => {
   }
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">      
+    <div className="page-shell-wide space-y-8 lg:space-y-10">
       {stats && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Total Users</h3>
+        <div className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Total Users</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.total || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Farmers</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Farmers</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.farmers || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Organizations</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Organizations</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.organizations || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Experts</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Experts</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.users?.experts || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Pending Applications (Role)</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Pending Applications (Role)</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.applications?.pending || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Pending Reports (Issues)</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Pending Reports (Issues)</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.reports?.pending || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Total Products</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Total Products</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.marketplace?.products || 0}</p>
           </div>
-          <div className="bg-white p-8 rounded-lg shadow-md text-center">
-            <h3 className="text-gray-600 text-sm mb-4 uppercase">Total Jobs</h3>
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-6">
+            <h3 className="mb-3 text-sm uppercase tracking-wide text-gray-600">Total Jobs</h3>
             <p className="text-4xl font-bold text-[#2d5016]">{stats.jobs?.total || 0}</p>
           </div>
         </div>
         
       )}
 
-      <div className="bg-white p-8 rounded-lg shadow-md">
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
         <h2 className="text-[#2d5016] mb-6 text-2xl font-semibold">Role Applications</h2>
         
         {/* Tabs */}
-        <div className="flex gap-2 mb-6 border-b border-gray-200">
+        <div className="mb-6 flex min-w-max gap-2 overflow-x-auto border-b border-gray-200 pb-1">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeTab === 'all'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -246,7 +284,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('pending')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeTab === 'pending'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -256,7 +294,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('approved')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeTab === 'approved'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -266,7 +304,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('rejected')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeTab === 'rejected'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -289,10 +327,10 @@ const AdminDashboard: React.FC = () => {
           return (
             <div className="flex flex-col gap-6">
               {filteredApps.map((app) => (
-                <div key={app._id} className="border border-gray-300 rounded-lg p-6">
-                  <div className="flex justify-between items-start gap-8 flex-col md:flex-row">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
+                <div key={app._id} className="rounded-2xl border border-gray-200 p-4 sm:p-6">
+                  <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="flex-1 space-y-4">
+                      <div className="flex flex-wrap items-center gap-3">
                         <h4 className="text-[#2d5016] text-lg font-semibold">{app.user.name}</h4>
                         <span className={`px-3 py-1 rounded text-xs font-medium ${
                           app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
@@ -302,38 +340,42 @@ const AdminDashboard: React.FC = () => {
                           {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
                         </span>
                       </div>
-                      <p className="text-gray-600 mb-1">Email: {app.user.email}</p>
-                      {app.user.phone && <p className="text-gray-600 mb-1">Phone: {app.user.phone}</p>}
-                      <p className="text-gray-600 mb-1">Role: <strong className="capitalize">{app.role}</strong></p>
-                      <p className="text-gray-600 mb-1">Applied: {app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}</p>
+                      <div className="space-y-1.5 text-sm leading-6 text-gray-600">
+                        <p><strong className="font-medium text-gray-800">Email:</strong> {app.user.email}</p>
+                        {app.user.phone && <p><strong className="font-medium text-gray-800">Phone:</strong> {app.user.phone}</p>}
+                        <p><strong className="font-medium text-gray-800">Role:</strong> <span className="capitalize">{app.role}</span></p>
+                        <p><strong className="font-medium text-gray-800">Applied:</strong> {app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}</p>
+                      </div>
                       
                       {app.status !== 'pending' && (
-                        <div className="mt-3 p-3 bg-gray-50 rounded">
-                          <p className="text-sm text-gray-600">
+                        <div className="rounded-xl bg-gray-50 p-4">
+                          <div className="space-y-2 text-sm leading-6 text-gray-600">
+                          <p>
                             <strong>Reviewed by:</strong> {typeof app.reviewedBy === 'object' && app.reviewedBy ? app.reviewedBy.name : 'N/A'}
                           </p>
                           {app.reviewedAt && (
-                            <p className="text-sm text-gray-600">
+                            <p>
                               <strong>Reviewed on:</strong> {new Date(app.reviewedAt).toLocaleString()}
                             </p>
                           )}
                           {app.status === 'rejected' && app.rejectionReason && (
-                            <p className="text-sm text-red-600 mt-2">
+                            <p className="text-red-600">
                               <strong>Rejection Reason:</strong> {app.rejectionReason}
                             </p>
                           )}
+                          </div>
                         </div>
                       )}
 
                       {app.additionalInfo && Object.keys(app.additionalInfo).length > 0 && (() => {
                         const formattedInfo = formatAdditionalInfo(app.additionalInfo);
                         return (
-                          <div className="mt-4 p-4 bg-gray-50 rounded">
+                          <div className="rounded-xl bg-gray-50 p-4">
                             <strong className="block mb-2">Additional Info:</strong>
                             {formattedInfo.length > 0 ? (
                               <div className="mt-2 space-y-2">
                                 {formattedInfo.map((item, index) => (
-                                  <div key={index} className="text-sm">
+                                  <div key={index} className="text-sm leading-6">
                                     <span className="font-medium text-gray-700">{item.label}:</span>{' '}
                                     <span className="text-gray-600">{String(item.value)}</span>
                                   </div>
@@ -357,7 +399,7 @@ const AdminDashboard: React.FC = () => {
                                     displayValue = String(value);
                                   }
                                   return (
-                                    <div key={key} className="text-sm">
+                                    <div key={key} className="text-sm leading-6">
                                       <span className="font-medium text-gray-700">{label}:</span>{' '}
                                       <span className="text-gray-600">{displayValue}</span>
                                     </div>
@@ -370,14 +412,14 @@ const AdminDashboard: React.FC = () => {
                       })()}
 
                       {app.documents && app.documents.length > 0 && (
-                        <div className="mt-4">
+                        <div>
                           <strong className="block mb-2">Documents:</strong>
                           <div className="flex flex-wrap gap-2">
                             {app.documents.map((doc, index) => (
                               <button
                                 key={index}
-                                onClick={() => handleViewDocument(doc)}
-                                className="text-[#2d5016] no-underline px-3 py-1 bg-green-100 rounded text-sm hover:bg-green-200 border-none cursor-pointer transition-colors"
+                                onClick={() => handleViewDocument(typeof doc === 'string' ? doc : doc.path)}
+                                className="rounded-lg bg-green-100 px-3 py-2 text-sm text-[#2d5016] transition-colors hover:bg-green-200"
                               >
                                 View Document {index + 1}
                               </button>
@@ -388,21 +430,18 @@ const AdminDashboard: React.FC = () => {
                     </div>
                     
                     {app.status === 'pending' && (
-                      <div className="flex flex-col gap-2 md:flex-row">
+                      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row xl:flex-col">
                         <button
-                          onClick={() => handleReviewApplication(app._id, 'approved')}
-                          className="bg-green-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-green-600"
+                          onClick={() => { void handleReviewApplication(app._id, 'approved'); }}
+                          disabled={reviewLoading}
+                          className="rounded-lg bg-green-500 px-4 py-2 text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Approve
                         </button>
                         <button
-                          onClick={() => {
-                            const reason = prompt('Enter rejection reason:');
-                            if (reason) {
-                              handleReviewApplication(app._id, 'rejected', reason);
-                            }
-                          }}
-                          className="bg-red-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-red-600"
+                          onClick={() => openRejectModal(app)}
+                          disabled={reviewLoading}
+                          className="rounded-lg bg-red-500 px-4 py-2 text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Reject
                         </button>
@@ -417,14 +456,14 @@ const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Reports Section */}
-      <div className="bg-white p-8 rounded-lg shadow-md mt-8">
+      <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
         <h2 className="text-[#2d5016] mb-6 text-2xl font-semibold">Reports</h2>
         
         {/* Report Tabs */}
-        <div className="flex gap-2 mb-6 border-b border-gray-200">
+        <div className="mb-6 flex min-w-max gap-2 overflow-x-auto border-b border-gray-200 pb-1">
           <button
             onClick={() => setActiveReportTab('all')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeReportTab === 'all'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -434,7 +473,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveReportTab('pending')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeReportTab === 'pending'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -444,7 +483,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveReportTab('on_work')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeReportTab === 'on_work'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -454,7 +493,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveReportTab('solved')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeReportTab === 'solved'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -464,7 +503,7 @@ const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveReportTab('rejected')}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${
               activeReportTab === 'rejected'
                 ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                 : 'text-gray-600 hover:text-[#2d5016]'
@@ -487,10 +526,10 @@ const AdminDashboard: React.FC = () => {
           return (
             <div className="flex flex-col gap-6">
               {filteredReports.map((report) => (
-                <div key={report._id} className="border border-gray-300 rounded-lg p-6">
-                  <div className="flex justify-between items-start gap-8 flex-col md:flex-row">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
+                <div key={report._id} className="rounded-2xl border border-gray-200 p-4 sm:p-6">
+                  <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="flex-1 space-y-4">
+                      <div className="flex flex-wrap items-center gap-3">
                         <h4 className="text-[#2d5016] text-lg font-semibold">Report ID: {report.reportId}</h4>
                         <span className={`px-3 py-1 rounded text-xs font-medium ${
                           report.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
@@ -508,16 +547,18 @@ const AdminDashboard: React.FC = () => {
                           {report.reportType.toUpperCase()}
                         </span>
                       </div>
-                      <p className="text-gray-600 mb-1"><strong>Reported by:</strong> {report.reportedBy.name} ({report.reportedBy.email})</p>
-                      <p className="text-gray-600 mb-1"><strong>Issue Type:</strong> {report.issueType}</p>
-                      <p className="text-gray-600 mb-1"><strong>Description:</strong> {report.description}</p>
-                      {report.reportedUser && (
-                        <p className="text-gray-600 mb-1"><strong>Reported User:</strong> {typeof report.reportedUser === 'object' ? report.reportedUser.name : 'N/A'}</p>
-                      )}
-                      {report.referenceType && (
-                        <p className="text-gray-600 mb-1"><strong>Reference:</strong> {report.referenceType} {report.referenceId ? `(ID: ${report.referenceId})` : ''}</p>
-                      )}
-                      <p className="text-gray-600 mb-1"><strong>Submitted:</strong> {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'N/A'}</p>
+                      <div className="space-y-1.5 text-sm leading-6 text-gray-600">
+                        <p><strong className="font-medium text-gray-800">Reported by:</strong> {report.reportedBy.name} ({report.reportedBy.email})</p>
+                        <p><strong className="font-medium text-gray-800">Issue Type:</strong> {report.issueType}</p>
+                        <p><strong className="font-medium text-gray-800">Description:</strong> {report.description}</p>
+                        {report.reportedUser && (
+                          <p><strong className="font-medium text-gray-800">Reported User:</strong> {typeof report.reportedUser === 'object' ? report.reportedUser.name : 'N/A'}</p>
+                        )}
+                        {report.referenceType && (
+                          <p><strong className="font-medium text-gray-800">Reference:</strong> {report.referenceType} {report.referenceId ? `(ID: ${report.referenceId})` : ''}</p>
+                        )}
+                        <p><strong className="font-medium text-gray-800">Submitted:</strong> {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'N/A'}</p>
+                      </div>
                       
                       {report.screenshots && report.screenshots.length > 0 && (
                         <div className="mt-4">
@@ -527,14 +568,14 @@ const AdminDashboard: React.FC = () => {
                       )}
 
                       {report.adminNotes && (
-                        <div className="mt-4 p-3 bg-gray-50 rounded">
+                        <div className="rounded-xl bg-gray-50 p-4">
                           <strong className="block mb-1">Recorded Reason:</strong>
-                          <p className="text-sm text-gray-600">{report.adminNotes}</p>
+                          <p className="text-sm leading-6 text-gray-600">{report.adminNotes}</p>
                         </div>
                       )}
 
                       {report.reviewedBy && (
-                        <div className="mt-2 text-sm text-gray-600">
+                        <div className="text-sm leading-6 text-gray-600">
                           <strong>Reviewed by:</strong> {typeof report.reviewedBy === 'object' ? report.reviewedBy.name : 'N/A'}
                           {report.reviewedAt && ` on ${new Date(report.reviewedAt).toLocaleString()}`}
                         </div>
@@ -544,7 +585,7 @@ const AdminDashboard: React.FC = () => {
                     <div className="flex flex-col gap-2">
                       <button
                         onClick={() => handleViewReport(report)}
-                        className="bg-blue-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-blue-600"
+                        className="rounded-lg bg-blue-500 px-4 py-2 text-white transition-colors hover:bg-blue-600"
                       >
                         View Details
                       </button>
@@ -566,6 +607,19 @@ const AdminDashboard: React.FC = () => {
           setSelectedReport(null);
         }}
         onTransition={handleUpdateReport}
+      />
+
+      <ReviewReasonModal
+        open={showRejectModal}
+        title="Reject Role Application"
+        description={selectedApplication ? `Provide a short reason for rejecting ${selectedApplication.user.name}'s request.` : 'Provide a short reason for rejecting this role application.'}
+        value={rejectionReason}
+        confirmLabel="Reject Application"
+        confirmTone="danger"
+        submitting={reviewLoading}
+        onChange={setRejectionReason}
+        onClose={closeRejectModal}
+        onConfirm={() => { void confirmReject(); }}
       />
     </div>
   );

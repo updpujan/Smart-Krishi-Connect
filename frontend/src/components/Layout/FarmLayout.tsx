@@ -1,20 +1,9 @@
 import React from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import {
-    SidebarProvider,
-    Sidebar,
-    SidebarHeader,
-    SidebarContent,
-    SidebarGroup,
-    SidebarMenu,
-    SidebarMenuItem,
-    SidebarMenuButton,
-    SidebarTrigger,
-    useSidebar,
-} from '../ui/Sidebar';
+import ResponsiveSidebarLayout, { ResponsiveSidebarItem } from './ResponsiveSidebarLayout';
 
-const menuItems = [
+const menuItems: ResponsiveSidebarItem[] = [
     {
         title: 'Overview',
         path: '/farm-dashboard',
@@ -81,70 +70,22 @@ const menuItems = [
     },
 ];
 
-const FarmLayoutContent: React.FC = () => {
-    const location = useLocation();
-    const navigate = useNavigate();
-    const { user } = useAuth();
-    const { open } = useSidebar();
-
-    const isActive = (item: { path: string; exact?: boolean }) => {
-        if (item.exact) return location.pathname === item.path;
-        return location.pathname === item.path || location.pathname.startsWith(item.path + '/');
-    };
-
-    return (
-        <div className="flex w-full bg-gray-100 min-h-[calc(100vh-200px)] relative">
-            <Sidebar className="h-full border-r border-green-200">
-                <SidebarHeader>
-                    <div className="flex items-center gap-3">
-                        <SidebarTrigger />
-                        {open && (
-                            <div className="flex-1 overflow-hidden">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xl">🌾</span>
-                                    <h2 className="text-lg font-bold text-[#2d5016] whitespace-nowrap">Farm Portal</h2>
-                                </div>
-                                {user && (
-                                    <div className="text-xs text-gray-500 whitespace-nowrap truncate pl-8">
-                                        {user.name}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </SidebarHeader>
-
-                <SidebarContent>
-                    <SidebarGroup label="Farm Management">
-                        <SidebarMenu>
-                            {menuItems.map((item) => (
-                                <SidebarMenuItem
-                                    key={item.path}
-                                    active={isActive(item)}
-                                    onClick={() => navigate(item.path)}
-                                >
-                                    <SidebarMenuButton icon={item.icon}>
-                                        {item.title}
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            ))}
-                        </SidebarMenu>
-                    </SidebarGroup>
-                </SidebarContent>
-            </Sidebar>
-
-            <main className="flex-1 overflow-y-auto bg-gray-50">
-                <Outlet />
-            </main>
-        </div>
-    );
-};
-
 const FarmLayout: React.FC = () => {
+    const { user } = useAuth();
+
     return (
-        <SidebarProvider defaultOpen={true}>
-            <FarmLayoutContent />
-        </SidebarProvider>
+        <ResponsiveSidebarLayout
+            title="Farm Portal"
+            subtitle={user?.name}
+            menuItems={menuItems}
+            groupLabel="Farm Management"
+            contentClassName="app-content-shell"
+            sidebarClassName="border-r border-green-200"
+        >
+            <div className="min-w-0 flex-1 bg-gray-50">
+                <Outlet />
+            </div>
+        </ResponsiveSidebarLayout>
     );
 };
 

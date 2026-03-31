@@ -150,7 +150,7 @@ const AppContent: React.FC = () => {
         element={
           <div className="min-h-screen flex flex-col">
             <Navbar />
-            <main className="flex-1 min-h-[calc(100vh-200px)]">
+            <main className="flex-1 min-h-[calc(100vh-200px)] min-w-0 overflow-x-clip">
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/weather" element={<WeatherDetail />} />

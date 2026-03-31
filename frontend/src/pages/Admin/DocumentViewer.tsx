@@ -32,7 +32,7 @@ const DocumentViewer: React.FC = () => {
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(decodedPath);
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
+    <div className="page-shell-wide">
       <div className="mb-6">
         <button
           onClick={() => navigate('/admin/dashboard')}
@@ -42,8 +42,8 @@ const DocumentViewer: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-white p-8 rounded-lg shadow-md">
-        <h2 className="text-[#2d5016] mb-6 text-2xl font-semibold">Document Viewer</h2>
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
+        <h2 className="mb-6 text-xl font-semibold text-[#2d5016] sm:text-2xl">Document Viewer</h2>
         
         {error && (
           <div className="bg-red-50 border border-red-200 rounded p-4 mb-4">
@@ -55,7 +55,7 @@ const DocumentViewer: React.FC = () => {
           {isPdf ? (
             <iframe
               src={documentUrl}
-              className="w-full h-[calc(100vh-300px)] min-h-[600px]"
+              className="h-[65vh] min-h-[420px] w-full sm:h-[calc(100vh-320px)] sm:min-h-[600px]"
               title="PDF Document Viewer"
               onError={() => setError('Failed to load PDF document')}
             />
@@ -69,7 +69,7 @@ const DocumentViewer: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="p-8 text-center">
+            <div className="p-6 text-center sm:p-8">
               <p className="text-gray-600 mb-4">This document type cannot be previewed in the browser.</p>
               <a
                 href={documentUrl}
@@ -83,8 +83,8 @@ const DocumentViewer: React.FC = () => {
           )}
         </div>
 
-        <div className="mt-4 flex justify-between items-center">
-          <p className="text-sm text-gray-600">Document: {decodedPath.split('/').pop()}</p>
+        <div className="mt-4 flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+          <p className="break-all">Document: {decodedPath.split('/').pop()}</p>
           <a
             href={documentUrl}
             target="_blank"
@@ -100,4 +100,3 @@ const DocumentViewer: React.FC = () => {
 };
 
 export default DocumentViewer;
-

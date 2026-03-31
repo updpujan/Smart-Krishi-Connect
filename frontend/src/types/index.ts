@@ -64,6 +64,8 @@ export interface Product {
   name: string;
   description: string;
   price: number;
+  finalPrice?: number;
+  serviceCharge?: number;
   category: 'seeds' | 'fertilizers' | 'pesticides' | 'equipment' | 'machinery' | 'other';
   type: 'B2B' | 'B2C';
   images: string[];

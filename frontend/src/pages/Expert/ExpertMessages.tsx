@@ -105,11 +105,11 @@ const ExpertMessages: React.FC = () => {
         }
     };
 
-    if (loading) return <div className="text-center py-16 text-gray-600">Loading...</div>;
+    if (loading) return <div className="page-shell text-center py-16 text-gray-600">Loading...</div>;
 
     return (
-        <div className="flex h-full min-h-[calc(100vh-250px)]">
-            <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
+        <div className="flex min-h-[70vh] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:flex-row">
+            <div className={`${selectedBooking ? 'hidden lg:flex' : 'flex'} w-full flex-col border-b border-gray-200 bg-white lg:w-80 lg:flex-shrink-0 lg:border-b-0 lg:border-r`}>
                 <div className="p-4 border-b border-gray-200">
                     <h2 className="text-xl font-bold text-gray-800">Messages</h2>
                     <p className="text-sm text-gray-500">{clients.length} client(s)</p>
@@ -162,10 +162,10 @@ const ExpertMessages: React.FC = () => {
                                                                     setShowMenu(null);
                                                                 }}
                                                             />
-                                                            <div className="absolute right-0 mt-1 w-32 bg-white rounded-md shadow-lg z-20 border border-gray-100 py-1">
+                                                            <div className="app-popover-panel absolute right-0 z-20 mt-1 w-36 overflow-hidden py-1">
                                                                 <button
                                                                     onClick={(e) => handleHideChat(e, booking._id)}
-                                                                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                                                                    className="w-full px-4 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
                                                                 >
                                                                     Delete Chat
                                                                 </button>
@@ -196,9 +196,31 @@ const ExpertMessages: React.FC = () => {
                     </div>
                 )}
             </div>
-            <div className="flex-1 bg-gray-50">
+            <div className={`${selectedBooking ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col bg-gray-50`}>
                 {selectedBooking ? (
-                    <Chat booking={selectedBooking} isActive={isChatActive(selectedBooking)} onChatOpen={handleChatOpen} />
+                    <>
+                        <div className="flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedBooking(null)}
+                                className="rounded-lg border border-gray-200 p-2 text-gray-600 transition-colors hover:bg-gray-50"
+                                aria-label="Back to client list"
+                            >
+                                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                            <div className="min-w-0">
+                                <p className="truncate font-semibold text-gray-800">{getUserName(typeof selectedBooking.user === 'object' ? selectedBooking.user : null)}</p>
+                                {typeof selectedBooking.package === 'object' && (
+                                    <p className="truncate text-xs text-gray-500">{selectedBooking.package.title}</p>
+                                )}
+                            </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <Chat booking={selectedBooking} isActive={isChatActive(selectedBooking)} onChatOpen={handleChatOpen} />
+                        </div>
+                    </>
                 ) : (
                     <div className="h-full flex flex-col items-center justify-center text-gray-400">
                         <svg className="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

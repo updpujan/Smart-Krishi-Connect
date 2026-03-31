@@ -1,9 +1,11 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 interface SidebarContextType {
   open: boolean;
   setOpen: (open: boolean) => void;
   toggle: () => void;
+  close: () => void;
+  isMobile: boolean;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
@@ -23,11 +25,37 @@ interface SidebarProviderProps {
 
 export const SidebarProvider: React.FC<SidebarProviderProps> = ({ children, defaultOpen = true }) => {
   const [open, setOpen] = useState(defaultOpen);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const mediaQuery = window.matchMedia('(max-width: 1023px)');
+
+    const handleChange = (event: MediaQueryListEvent | MediaQueryList) => {
+      const mobile = event.matches;
+      setIsMobile(mobile);
+      setOpen(mobile ? false : defaultOpen);
+    };
+
+    handleChange(mediaQuery);
+
+    const listener = (event: MediaQueryListEvent) => handleChange(event);
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
+    }
+
+    mediaQuery.addListener(listener);
+    return () => mediaQuery.removeListener(listener);
+  }, [defaultOpen]);
 
   const toggle = () => setOpen((prev) => !prev);
+  const close = () => setOpen(false);
 
   return (
-    <SidebarContext.Provider value={{ open, setOpen, toggle }}>
+    <SidebarContext.Provider value={{ open, setOpen, toggle, close, isMobile }}>
       {children}
     </SidebarContext.Provider>
   );
@@ -39,12 +67,29 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ children, className = '' }) => {
-  const { open } = useSidebar();
+  const { open, close, isMobile } = useSidebar();
+
+  if (isMobile) {
+    return (
+      <>
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          onClick={close}
+          className={`app-overlay z-30 transition-opacity duration-300 lg:hidden ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
+        />
+        <aside
+          className={`fixed inset-y-0 left-0 z-40 flex h-screen w-[min(20rem,85vw)] flex-col border-r border-[#d7e4c8] bg-[#f9fbf4] text-gray-800 shadow-2xl transition-transform duration-300 lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'} ${className}`}
+        >
+          {children}
+        </aside>
+      </>
+    );
+  }
 
   return (
     <aside
-      className={`bg-white border-r border-gray-200 text-gray-800 transition-all duration-300 flex flex-col h-full ${open ? 'w-64' : 'w-16'
-        } ${className}`}
+      className={`hidden border-r border-[#d7e4c8] bg-[#f9fbf4] text-gray-800 transition-all duration-300 lg:flex lg:flex-col ${open ? 'lg:w-64' : 'lg:w-16'} ${className}`}
     >
       {children}
     </aside>
@@ -52,7 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children, className = '' }) =>
 };
 
 export const SidebarHeader: React.FC<{ children: ReactNode }> = ({ children }) => {
-  return <div className="p-4 border-b border-gray-200">{children}</div>;
+  return <div className="border-b border-[#dbe5cf] p-4">{children}</div>;
 };
 
 export const SidebarContent: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -60,7 +105,7 @@ export const SidebarContent: React.FC<{ children: ReactNode }> = ({ children }) 
 };
 
 export const SidebarFooter: React.FC<{ children: ReactNode }> = ({ children }) => {
-  return <div className="p-4 border-t border-gray-200">{children}</div>;
+  return <div className="border-t border-[#dbe5cf] p-4">{children}</div>;
 };
 
 export const SidebarGroup: React.FC<{ children: ReactNode; label?: string }> = ({ children, label }) => {
@@ -69,7 +114,7 @@ export const SidebarGroup: React.FC<{ children: ReactNode; label?: string }> = (
   return (
     <div className="px-2 py-2">
       {label && open && (
-        <div className="px-3 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+        <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[#728166]">
           {label}
         </div>
       )}
@@ -94,7 +139,7 @@ export const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({ children, acti
       onClick={onClick}
       className={`px-3 py-2 rounded-lg cursor-pointer transition-colors ${active
         ? 'bg-[#2d5016] text-white'
-        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+        : 'text-gray-600 hover:bg-[#eef4e3] hover:text-[#213114]'
         }`}
     >
       {children}
@@ -124,12 +169,14 @@ export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({ children, 
 };
 
 export const SidebarTrigger: React.FC = () => {
-  const { toggle } = useSidebar();
+  const { toggle, open } = useSidebar();
 
   return (
     <button
       onClick={toggle}
-      className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+      type="button"
+      aria-expanded={open}
+      className="rounded-lg p-2 transition-colors hover:bg-[#eef4e3]"
       aria-label="Toggle sidebar"
     >
       <svg
@@ -167,7 +214,7 @@ export const SidebarMenuSub: React.FC<SidebarMenuSubProps> = ({ children, label,
         onClick={() => setExpanded(!expanded)}
         className={`px-3 py-2 rounded-lg cursor-pointer transition-colors flex items-center justify-between ${isActive
             ? 'bg-[#2d5016]/10 text-[#2d5016]'
-            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+            : 'text-gray-600 hover:bg-[#eef4e3] hover:text-[#213114]'
           }`}
       >
         <div className="flex items-center gap-3">
@@ -185,11 +232,7 @@ export const SidebarMenuSub: React.FC<SidebarMenuSubProps> = ({ children, label,
           </svg>
         )}
       </div>
-      {expanded && sidebarOpen && (
-        <div className="ml-4 mt-1 space-y-1 border-l-2 border-gray-200 pl-2">
-          {children}
-        </div>
-      )}
+      {expanded && sidebarOpen && <div className="ml-4 mt-1 space-y-1 border-l-2 border-[#d7e4c8] pl-2">{children}</div>}
     </div>
   );
 };

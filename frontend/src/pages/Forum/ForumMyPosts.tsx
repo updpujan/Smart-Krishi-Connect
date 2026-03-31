@@ -50,12 +50,12 @@ const ForumMyPosts: React.FC = () => {
     };
 
     return (
-        <div className="p-6 max-w-5xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-                <h1 className="text-2xl font-bold text-[#2d5016]">My Posts</h1>
+        <div className="page-shell 2xl:py-8">
+            <div className="mb-6 flex items-center justify-between">
+                <h1 className="text-2xl font-bold text-[#2d5016] 2xl:text-3xl">My Posts</h1>
                 <button
                     onClick={() => navigate('/community/create')}
-                    className="bg-[#2d5016] text-white px-5 py-2.5 rounded-lg font-medium hover:bg-[#4a7c2a] transition-colors flex items-center gap-2"
+                    className="flex items-center gap-2 rounded-lg bg-[#2d5016] px-5 py-2.5 font-medium text-white transition-colors hover:bg-[#4a7c2a] 2xl:text-base"
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -72,16 +72,17 @@ const ForumMyPosts: React.FC = () => {
                     <p className="text-gray-400 text-sm mt-1">Start a conversation or ask a question!</p>
                 </div>
             ) : (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <table className="w-full">
-                        <thead className="bg-gray-50 border-b border-gray-200">
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <div className="overflow-x-auto">
+                    <table className="w-full min-w-[860px] xl:text-base">
+                        <thead className="border-b border-gray-200 bg-gray-50">
                             <tr>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Post</th>
-                                <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20">Type</th>
-                                <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20">Views</th>
-                                <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-24">Comments</th>
-                                <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20">Votes</th>
-                                <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-28">Date</th>
+                                <th className="w-[46%] px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Post</th>
+                                <th className="w-24 px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Type</th>
+                                <th className="w-24 px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Views</th>
+                                <th className="w-28 px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Comments</th>
+                                <th className="w-24 px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Votes</th>
+                                <th className="w-32 px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500 xl:py-4 xl:text-sm">Date</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -91,33 +92,34 @@ const ForumMyPosts: React.FC = () => {
                                     onClick={() => navigate(`/community/post/${post._id}`)}
                                     className="hover:bg-gray-50 cursor-pointer transition-colors"
                                 >
-                                    <td className="px-4 py-3">
-                                        <div className="font-medium text-gray-800 text-sm truncate max-w-md">{post.title}</div>
+                                    <td className="px-4 py-3 xl:py-4">
+                                        <div className="max-w-none truncate text-sm font-medium text-gray-800 xl:text-base">{post.title}</div>
                                         <div className="flex gap-1 mt-1">
                                             {post.tags?.slice(0, 3).map((tag, idx) => (
                                                 <span key={idx} className="px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded text-[10px]">{tag}</span>
                                             ))}
                                         </div>
                                     </td>
-                                    <td className="px-4 py-3 text-center">{getTypeBadge(post.type)}</td>
-                                    <td className="px-4 py-3 text-center">
-                                        <span className="text-sm font-medium text-gray-600">{post.views}</span>
+                                    <td className="px-4 py-3 text-center xl:py-4">{getTypeBadge(post.type)}</td>
+                                    <td className="px-4 py-3 text-center xl:py-4">
+                                        <span className="text-sm font-medium text-gray-600 xl:text-base">{post.views}</span>
                                     </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <span className="text-sm font-medium text-gray-600">{post.commentCount}</span>
+                                    <td className="px-4 py-3 text-center xl:py-4">
+                                        <span className="text-sm font-medium text-gray-600 xl:text-base">{post.commentCount}</span>
                                     </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <span className={`text-sm font-bold ${post.voteScore > 0 ? 'text-[#2d5016]' : post.voteScore < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                                    <td className="px-4 py-3 text-center xl:py-4">
+                                        <span className={`text-sm font-bold xl:text-base ${post.voteScore > 0 ? 'text-[#2d5016]' : post.voteScore < 0 ? 'text-red-500' : 'text-gray-400'}`}>
                                             {post.voteScore > 0 ? '+' : ''}{post.voteScore}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3 text-center text-xs text-gray-500">
+                                    <td className="px-4 py-3 text-center text-xs text-gray-500 xl:py-4 xl:text-sm">
                                         {new Date(post.createdAt).toLocaleDateString()}
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             )}
         </div>

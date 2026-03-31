@@ -300,8 +300,8 @@ const VendorPaymentRequests: React.FC = () => {
                                         <td className="py-3 text-gray-500">{formatDate(req.createdAt)}</td>
                                         <td className="py-3 text-gray-900 font-medium">
                                             NRS {req.amount.toLocaleString()}
-                                            {req.commission > 0 && (
-                                                <span className="block text-xs text-gray-400">+{req.commission.toFixed(2)} fee</span>
+                                            {(req.commission ?? 0) > 0 && (
+                                                <span className="block text-xs text-gray-400">+{(req.commission ?? 0).toFixed(2)} fee</span>
                                             )}
                                         </td>
                                         <td className="py-3 text-gray-600 text-xs">

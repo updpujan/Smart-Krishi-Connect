@@ -117,18 +117,18 @@ const AdminProductRequestsPage: React.FC = () => {
     };
 
     return (
-        <div className="p-8 min-h-full">
+        <div className="page-shell-wide space-y-6">
             <div className="mb-8">
-                <h1 className="text-3xl font-bold text-gray-800 mb-2">Product Requests</h1>
+                <h1 className="mb-2 text-2xl font-bold text-gray-800 sm:text-3xl">Product Requests</h1>
                 <p className="text-gray-600">Review and approve vendor product submissions</p>
             </div>
 
             {/* Tabs */}
-            <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-                <div className="flex gap-2 border-b border-gray-200">
+            <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+                <div className="flex min-w-max gap-2 overflow-x-auto border-b border-gray-200 pb-1">
                     <button
                         onClick={() => setActiveTab('all')}
-                        className={`px-4 py-2 font-medium transition-colors ${activeTab === 'all'
+                        className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'all'
                             ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                             : 'text-gray-600 hover:text-[#2d5016]'
                             }`}
@@ -137,7 +137,7 @@ const AdminProductRequestsPage: React.FC = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('pending')}
-                        className={`px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
+                        className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
                             ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                             : 'text-gray-600 hover:text-[#2d5016]'
                             }`}
@@ -146,7 +146,7 @@ const AdminProductRequestsPage: React.FC = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('verified')}
-                        className={`px-4 py-2 font-medium transition-colors ${activeTab === 'verified'
+                        className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'verified'
                             ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                             : 'text-gray-600 hover:text-[#2d5016]'
                             }`}
@@ -155,7 +155,7 @@ const AdminProductRequestsPage: React.FC = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('rejected')}
-                        className={`px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
+                        className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
                             ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
                             : 'text-gray-600 hover:text-[#2d5016]'
                             }`}
@@ -167,35 +167,35 @@ const AdminProductRequestsPage: React.FC = () => {
 
             {/* Products List */}
             {filteredProducts.length === 0 ? (
-                <div className="bg-white rounded-lg shadow-md p-8 text-center">
+                <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm sm:p-8">
                     <p className="text-gray-600">No {activeTab === 'all' ? '' : activeTab} products found</p>
                 </div>
             ) : (
                 <div className="space-y-4">
                     {filteredProducts.map((product) => (
-                        <div key={product._id} className="bg-white rounded-lg shadow-md p-6">
-                            <div className="flex gap-6">
+                        <div key={product._id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                            <div className="flex flex-col gap-5 lg:flex-row">
                                 {/* Product Image */}
                                 <div className="flex-shrink-0">
                                     <img
                                         src={product.images?.[0] ? `http://localhost:5000/${product.images[0]}` : 'https://via.placeholder.com/120'}
                                         alt={product.name}
-                                        className="w-28 h-28 object-cover rounded-lg bg-gray-100"
+                                        className="mx-auto h-32 w-full max-w-[220px] rounded-xl bg-gray-100 object-cover sm:mx-0 sm:h-28 sm:w-28"
                                     />
                                 </div>
 
                                 {/* Product Info */}
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-3 mb-2">
+                                <div className="flex-1 space-y-4">
+                                    <div className="flex flex-wrap items-center gap-3">
                                         <h3 className="text-lg font-semibold text-[#2d5016]">{product.name}</h3>
                                         <span className={`px-3 py-1 rounded text-xs font-medium ${getStatusBadge(product.status)}`}>
                                             {product.status.charAt(0).toUpperCase() + product.status.slice(1)}
                                         </span>
                                     </div>
 
-                                    <p className="text-gray-600 text-sm mb-3 line-clamp-2">{product.description}</p>
+                                    <p className="text-sm leading-6 text-gray-600">{product.description}</p>
 
-                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                                    <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
                                         <div>
                                             <span className="text-gray-500">Price:</span>{' '}
                                             <span className="font-medium">Rs. {product.price}</span>
@@ -217,15 +217,15 @@ const AdminProductRequestsPage: React.FC = () => {
                                     </div>
 
                                     {/* Seller Info */}
-                                    <div className="mt-3 p-3 bg-gray-50 rounded">
-                                        <p className="text-sm">
+                                    <div className="rounded-xl bg-gray-50 p-4">
+                                        <p className="text-sm leading-6">
                                             <span className="text-gray-500">Seller:</span>{' '}
                                             <span className="font-medium">{product.seller?.name}</span>
                                             {product.seller?.organizationName && (
                                                 <span className="text-gray-500"> ({product.seller.organizationName})</span>
                                             )}
                                         </p>
-                                        <p className="text-sm text-gray-600">
+                                        <p className="text-sm leading-6 text-gray-600">
                                             {product.seller?.email} {product.seller?.phone && `• ${product.seller.phone}`}
                                         </p>
                                         <p className="text-xs text-gray-400 mt-1">
@@ -235,17 +235,17 @@ const AdminProductRequestsPage: React.FC = () => {
 
                                     {/* Review Info (for processed products) */}
                                     {product.status !== 'pending' && product.reviewedBy && (
-                                        <div className="mt-3 p-3 bg-gray-50 rounded">
-                                            <p className="text-sm text-gray-600">
+                                        <div className="rounded-xl bg-gray-50 p-4">
+                                            <p className="text-sm leading-6 text-gray-600">
                                                 <strong>Reviewed by:</strong> {product.reviewedBy.name}
                                             </p>
                                             {product.reviewedAt && (
-                                                <p className="text-sm text-gray-600">
+                                                <p className="text-sm leading-6 text-gray-600">
                                                     <strong>Reviewed on:</strong> {new Date(product.reviewedAt).toLocaleString()}
                                                 </p>
                                             )}
                                             {product.status === 'rejected' && product.rejectionReason && (
-                                                <p className="text-sm text-red-600 mt-2">
+                                                <p className="mt-2 text-sm leading-6 text-red-600">
                                                     <strong>Rejection Reason:</strong> {product.rejectionReason}
                                                 </p>
                                             )}
@@ -255,18 +255,18 @@ const AdminProductRequestsPage: React.FC = () => {
 
                                 {/* Action Buttons */}
                                 {product.status === 'pending' && (
-                                    <div className="flex flex-col gap-2">
+                                    <div className="flex w-full flex-col gap-2 sm:w-auto">
                                         <button
                                             onClick={() => handleApprove(product._id)}
                                             disabled={actionLoading}
-                                            className="bg-green-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-green-600 disabled:opacity-50"
+                                            className="rounded-lg bg-green-500 px-4 py-2 text-white transition-colors hover:bg-green-600 disabled:opacity-50"
                                         >
                                             Approve
                                         </button>
                                         <button
                                             onClick={() => handleRejectClick(product)}
                                             disabled={actionLoading}
-                                            className="bg-red-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-red-600 disabled:opacity-50"
+                                            className="rounded-lg bg-red-500 px-4 py-2 text-white transition-colors hover:bg-red-600 disabled:opacity-50"
                                         >
                                             Reject
                                         </button>
@@ -280,9 +280,10 @@ const AdminProductRequestsPage: React.FC = () => {
 
             {/* Reject Modal */}
             {showRejectModal && selectedProduct && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg w-full max-w-md">
-                        <div className="p-6">
+                <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4">
+                    <div className="flex min-h-full items-center justify-center">
+                    <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+                        <div className="p-4 sm:p-6">
                             <h3 className="text-lg font-semibold text-gray-800 mb-2">Reject Product</h3>
                             <p className="text-gray-600 text-sm mb-4">
                                 Please provide a reason for rejecting "{selectedProduct.name}"
@@ -295,24 +296,25 @@ const AdminProductRequestsPage: React.FC = () => {
                                 className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
                             />
                         </div>
-                        <div className="flex gap-3 p-4 border-t border-gray-200">
+                        <div className="flex flex-col-reverse gap-3 border-t border-gray-200 p-4 sm:flex-row">
                             <button
                                 onClick={() => {
                                     setShowRejectModal(false);
                                     setSelectedProduct(null);
                                 }}
-                                className="flex-1 px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleRejectConfirm}
                                 disabled={!rejectionReason.trim() || actionLoading}
-                                className="flex-1 px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 transition-colors cursor-pointer disabled:opacity-50 border-none"
+                                className="flex-1 rounded-lg bg-red-500 px-4 py-2 text-white transition-colors hover:bg-red-600 disabled:opacity-50"
                             >
                                 {actionLoading ? 'Rejecting...' : 'Reject'}
                             </button>
                         </div>
+                    </div>
                     </div>
                 </div>
             )}

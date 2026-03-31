@@ -16,7 +16,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
     const [loading, setLoading] = useState(true);
     const [successMessage, setSuccessMessage] = useState('');
     const [cartError, setCartError] = useState('');
-    const { isAuthenticated, user } = useAuth();
+    const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const isBuyerView = location.pathname.startsWith('/buyer');
@@ -61,7 +61,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
     }
 
     return (
-        <div className="p-8 max-w-7xl mx-auto">
+        <div className="page-shell">
             <div className="mb-8">
                 <button
                     onClick={() => navigate(isVendorView ? '/vendor/market' : isBuyerView ? '/buyer/marketplace' : '/marketplace')}
@@ -69,7 +69,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
                 >
                     ← Back to Marketplace
                 </button>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-[#2d5016] text-3xl font-bold">{productName}</h1>
                         <p className="text-gray-600 mt-1">
@@ -88,7 +88,7 @@ const ProductGroup: React.FC<ProductGroupProps> = ({ isVendorView = false }) => 
                 </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {products.length === 0 ? (
                     <div className="col-span-full text-center py-16 text-gray-600">No products found</div>
                 ) : (

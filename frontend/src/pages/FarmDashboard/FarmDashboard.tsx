@@ -71,23 +71,23 @@ const FarmDashboard: React.FC = () => {
   ];
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="page-shell space-y-6 2xl:space-y-8">
 
       {/* Page title */}
       <div>
-        <h1 className="text-2xl font-bold text-[#2d5016]">Welcome, {user?.name} 🌾</h1>
-        <p className="text-gray-500 text-sm mt-1">Here's a snapshot of your farm today.</p>
+        <h1 className="text-2xl font-bold text-[#2d5016] 2xl:text-3xl">Welcome, {user?.name} 🌾</h1>
+        <p className="mt-1 text-sm text-gray-500 2xl:text-base">Here's a snapshot of your farm today.</p>
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 2xl:gap-5">
         {summaryCards.map((c, i) => (
-          <div key={i} className={`${c.card} border rounded-xl p-4 flex items-start gap-3 shadow-sm`}>
-            <span className="text-3xl">{c.icon}</span>
+          <div key={i} className={`${c.card} flex items-start gap-3 rounded-xl border p-4 shadow-sm 2xl:p-5`}>
+            <span className="text-3xl 2xl:text-4xl">{c.icon}</span>
             <div className="min-w-0">
-              <p className="text-gray-500 text-xs mb-1">{c.label}</p>
-              <p className={`text-lg font-bold ${c.val} leading-tight break-words`}>{c.value}</p>
-              {c.sub && <p className="text-gray-400 text-xs mt-1">{c.sub}</p>}
+              <p className="mb-1 text-xs text-gray-500 2xl:text-sm">{c.label}</p>
+              <p className={`break-words text-lg font-bold leading-tight 2xl:text-2xl ${c.val}`}>{c.value}</p>
+              {c.sub && <p className="mt-1 text-xs text-gray-400 2xl:text-sm">{c.sub}</p>}
             </div>
           </div>
         ))}
@@ -96,8 +96,8 @@ const FarmDashboard: React.FC = () => {
       {/* Crop status quick view */}
       {analytics.cropStatusDistribution.length > 0 && (
         <section>
-          <h2 className="text-[#2d5016] font-bold text-base mb-3 flex items-center gap-2">🌱 Crop Status</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-[#2d5016] 2xl:text-lg">🌱 Crop Status</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 2xl:gap-4">
             {analytics.cropStatusDistribution.map((s, i) => {
               const stageMap: Record<string, { icon: string; color: string }> = {
                 planted:    { icon: '🌱', color: 'bg-green-100 text-green-700 border-green-200' },
@@ -111,11 +111,11 @@ const FarmDashboard: React.FC = () => {
               const stage = stageMap[s._id.toLowerCase()] ?? { icon: '🌱', color: 'bg-gray-100 text-gray-600 border-gray-200' };
               const label = s._id.charAt(0).toUpperCase() + s._id.slice(1);
               return (
-                <div key={i} className={`${stage.color} border rounded-xl p-3 text-center`}>
-                  <span className="text-2xl">{stage.icon}</span>
-                  <p className="text-xs font-semibold mt-1">{label}</p>
-                  <p className="text-xl font-bold">{s.count}</p>
-                  <p className="text-xs opacity-70">crops</p>
+                <div key={i} className={`${stage.color} rounded-xl border p-3 text-center 2xl:p-4`}>
+                  <span className="text-2xl 2xl:text-3xl">{stage.icon}</span>
+                  <p className="mt-1 text-xs font-semibold 2xl:text-sm">{label}</p>
+                  <p className="text-xl font-bold 2xl:text-2xl">{s.count}</p>
+                  <p className="text-xs opacity-70 2xl:text-sm">crops</p>
                 </div>
               );
             })}

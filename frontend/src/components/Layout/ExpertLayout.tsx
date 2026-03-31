@@ -1,26 +1,12 @@
 import React from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import {
-    SidebarProvider,
-    Sidebar,
-    SidebarHeader,
-    SidebarContent,
-    SidebarGroup,
-    SidebarMenu,
-    SidebarMenuItem,
-    SidebarMenuButton,
-    SidebarTrigger,
-    useSidebar,
-} from '../ui/Sidebar';
+import ResponsiveSidebarLayout, { ResponsiveSidebarItem } from './ResponsiveSidebarLayout';
 
-const ExpertLayoutContent: React.FC = () => {
-    const location = useLocation();
-    const navigate = useNavigate();
+const ExpertLayout: React.FC = () => {
     const { user } = useAuth();
-    const { open } = useSidebar();
 
-    const menuItems = [
+    const menuItems: ResponsiveSidebarItem[] = [
         {
             title: 'Dashboard',
             path: '/expert/dashboard',
@@ -87,57 +73,17 @@ const ExpertLayoutContent: React.FC = () => {
     ];
 
     return (
-        <>
-            <div className="flex w-full bg-gray-100 min-h-[calc(100vh-200px)] relative">
-                <Sidebar className="h-full border-r border-gray-200">
-                    <SidebarHeader>
-                        <div className="flex items-center gap-3">
-                            <SidebarTrigger />
-                            {open && (
-                                <div className="flex-1 overflow-hidden">
-                                    <h2 className="text-lg font-bold text-[#2d5016] whitespace-nowrap">Consultant</h2>
-                                    {user && (
-                                        <div className="text-xs text-gray-500 whitespace-nowrap truncate">
-                                            Consultant
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    </SidebarHeader>
-
-                    <SidebarContent>
-                        <SidebarGroup label="Manage">
-                            <SidebarMenu>
-                                {menuItems.map((item) => (
-                                    <SidebarMenuItem
-                                        key={item.path}
-                                        active={location.pathname === item.path || location.pathname.startsWith(item.path + '/')}
-                                        onClick={() => navigate(item.path)}
-                                    >
-                                        <SidebarMenuButton icon={item.icon}>
-                                            {item.title}
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                ))}
-                            </SidebarMenu>
-                        </SidebarGroup>
-                    </SidebarContent>
-                </Sidebar>
-
-                <main className="flex-1 overflow-y-auto bg-gray-50">
-                    <Outlet />
-                </main>
+        <ResponsiveSidebarLayout
+            title="Consultant"
+            subtitle={user ? 'Consultant workspace' : undefined}
+            menuItems={menuItems}
+            groupLabel="Manage"
+            contentClassName="app-content-shell"
+        >
+            <div className="min-w-0 flex-1 bg-gray-50">
+                <Outlet />
             </div>
-        </>
-    );
-};
-
-const ExpertLayout: React.FC = () => {
-    return (
-        <SidebarProvider defaultOpen={true}>
-            <ExpertLayoutContent />
-        </SidebarProvider>
+        </ResponsiveSidebarLayout>
     );
 };
 

@@ -27,14 +27,14 @@ const isImageAttachment = (attachmentPath: string) =>
 
 const SupportAttachmentList: React.FC<SupportAttachmentListProps> = ({
   attachments,
-  imageClassName = 'h-28 w-28',
+  imageClassName = 'aspect-square h-auto w-full sm:h-28 sm:w-28',
 }) => {
   if (attachments.length === 0) {
     return null;
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
       {attachments.map((attachment, index) => {
         const attachmentUrl = getAttachmentUrl(attachment);
         const attachmentName = getAttachmentName(attachment);
@@ -57,7 +57,7 @@ const SupportAttachmentList: React.FC<SupportAttachmentListProps> = ({
             key={`${attachment}-${index}`}
             type="button"
             onClick={() => window.open(attachmentUrl, '_blank')}
-            className="flex min-h-[112px] w-48 flex-col justify-between rounded border border-gray-300 bg-gray-50 p-3 text-left transition-colors hover:bg-gray-100"
+            className="flex min-h-[112px] w-full flex-col justify-between rounded border border-gray-300 bg-gray-50 p-3 text-left transition-colors hover:bg-gray-100 sm:w-48"
           >
             <div>
               <span className="inline-flex rounded bg-[#2d5016] px-2 py-1 text-xs font-semibold text-white">

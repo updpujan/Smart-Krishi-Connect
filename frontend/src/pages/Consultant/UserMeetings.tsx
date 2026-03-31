@@ -94,29 +94,31 @@ const UserMeetings: React.FC = () => {
     if (loading) return <div className="p-8 text-center text-gray-600">Loading meetings...</div>;
 
     return (
-        <div className="p-8">
+        <div className="p-4 sm:p-6 lg:p-8">
             <h1 className="text-2xl font-bold text-gray-800 mb-2">My Meetings</h1>
             <p className="text-gray-500 mb-6">View and manage your consultation meetings</p>
 
             {/* Filter Tabs */}
-            <div className="flex gap-2 mb-6">
-                {(['all', 'upcoming', 'ongoing', 'completed', 'missed'] as const).map(f => (
-                    <button
-                        key={f}
-                        onClick={() => setFilter(f)}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${filter === f
-                            ? 'bg-[#2d5016] text-white'
-                            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                            }`}
-                    >
-                        {f.charAt(0).toUpperCase() + f.slice(1)}
-                        {f !== 'all' && (
-                            <span className="ml-1 text-xs">
-                                ({meetings.filter(m => getEffectiveMeetingStatus(m) === f).length})
-                            </span>
-                        )}
-                    </button>
-                ))}
+            <div className="mb-6 overflow-x-auto pb-1">
+                <div className="flex min-w-max gap-2">
+                    {(['all', 'upcoming', 'ongoing', 'completed', 'missed'] as const).map(f => (
+                        <button
+                            key={f}
+                            onClick={() => setFilter(f)}
+                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${filter === f
+                                ? 'bg-[#2d5016] text-white'
+                                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                                }`}
+                        >
+                            {f.charAt(0).toUpperCase() + f.slice(1)}
+                            {f !== 'all' && (
+                                <span className="ml-1 text-xs">
+                                    ({meetings.filter(m => getEffectiveMeetingStatus(m) === f).length})
+                                </span>
+                            )}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {/* Meetings List */}
@@ -221,9 +223,9 @@ const UserMeetings: React.FC = () => {
 
             {/* Postpone Request Modal */}
             {showPostponeModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-                        <h2 className="text-lg font-bold text-gray-800 mb-4">Request Postponement</h2>
+                <div className="app-overlay z-50 flex items-center justify-center p-4">
+                    <div className="app-modal-panel w-full max-w-lg p-6">
+                        <h2 className="mb-4 text-lg font-bold text-[#2d5016]">Request Postponement</h2>
                         <p className="text-sm text-gray-500 mb-4">Your request will be sent to the consultant for approval.</p>
                         <div className="space-y-4">
                             <div>
@@ -233,7 +235,7 @@ const UserMeetings: React.FC = () => {
                                     type="date"
                                     value={postponeData.newDate}
                                     onChange={e => setPostponeData(p => ({ ...p, newDate: e.target.value }))}
-                                    className="w-full p-2 border rounded-lg"
+                                    className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                     min={new Date().toISOString().split('T')[0]}
                                 />
                             </div>
@@ -245,7 +247,7 @@ const UserMeetings: React.FC = () => {
                                         type="time"
                                         value={postponeData.newStartTime}
                                         onChange={e => setPostponeData(p => ({ ...p, newStartTime: e.target.value }))}
-                                        className="w-full p-2 border rounded-lg"
+                                        className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                     />
                                 </div>
                                 <div>
@@ -255,7 +257,7 @@ const UserMeetings: React.FC = () => {
                                         type="time"
                                         value={postponeData.newEndTime}
                                         onChange={e => setPostponeData(p => ({ ...p, newEndTime: e.target.value }))}
-                                        className="w-full p-2 border rounded-lg"
+                                        className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                     />
                                 </div>
                             </div>
@@ -265,7 +267,7 @@ const UserMeetings: React.FC = () => {
                                     id="postpone-reason"
                                     value={postponeData.reason}
                                     onChange={e => setPostponeData(p => ({ ...p, reason: e.target.value }))}
-                                    className="w-full p-2 border rounded-lg"
+                                    className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 text-sm shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                     rows={3}
                                     placeholder="Why do you need to postpone?"
                                 />
@@ -274,14 +276,14 @@ const UserMeetings: React.FC = () => {
                         <div className="flex justify-end gap-3 mt-6">
                             <button
                                 onClick={() => setShowPostponeModal(false)}
-                                className="px-4 py-2 text-gray-600 border rounded-lg hover:bg-gray-50"
+                                className="rounded-xl border border-[#cad8bb] px-4 py-2 text-[#516149] transition-colors hover:bg-[#eef5e2]"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleRequestPostpone}
                                 disabled={!!actionLoading}
-                                className="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50"
+                                className="rounded-xl bg-[#c46b1f] px-4 py-2 text-white transition-colors hover:bg-[#a95c1b] disabled:opacity-50"
                             >
                                 {actionLoading ? 'Sending...' : 'Send Request'}
                             </button>

@@ -63,9 +63,9 @@ const MeetingsDropdown: React.FC = () => {
 
             {/* Dropdown */}
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl border border-gray-200 z-50 max-h-96 overflow-y-auto">
-                    <div className="p-3 border-b border-gray-100">
-                        <h3 className="font-semibold text-gray-800">📅 My Meetings</h3>
+                <div className="app-popover-panel absolute right-0 z-50 mt-2 max-h-96 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto">
+                    <div className="border-b border-[#dfe8d3] bg-[#f4f8ec] p-4">
+                        <h3 className="font-semibold text-[#223216]">📅 My Meetings</h3>
                     </div>
 
                     {loading ? (
@@ -77,7 +77,7 @@ const MeetingsDropdown: React.FC = () => {
                             {upcomingBookings.map((booking) => (
                                 <div
                                     key={booking._id}
-                                    className="p-3 hover:bg-gray-50 cursor-pointer transition-colors"
+                                    className="cursor-pointer p-3 transition-colors hover:bg-[#f6f9ef]"
                                     onClick={() => {
                                         setSelectedBooking(booking);
                                         setIsOpen(false);
@@ -123,9 +123,9 @@ const MeetingsDropdown: React.FC = () => {
 
             {/* Meeting Detail Modal */}
             {selectedBooking && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-                        <h3 className="text-lg font-bold mb-4">📋 Meeting Details</h3>
+                <div className="app-overlay z-50 flex items-center justify-center p-4">
+                    <div className="app-modal-panel w-full max-w-md p-6">
+                        <h3 className="mb-4 text-lg font-bold text-[#2d5016]">📋 Meeting Details</h3>
                         <div className="space-y-2 text-sm">
                             <p><strong>Package:</strong> {(selectedBooking.package as any)?.title || 'N/A'}</p>
                             <p><strong>Expert:</strong> {(selectedBooking.expert as any)?.name || 'N/A'}</p>
@@ -149,7 +149,7 @@ const MeetingsDropdown: React.FC = () => {
                         </div>
                         <button
                             onClick={() => setSelectedBooking(null)}
-                            className="mt-4 bg-gray-200 text-gray-700 px-4 py-2 rounded hover:bg-gray-300 w-full"
+                            className="mt-5 w-full rounded-xl bg-[#e5ebda] px-4 py-2 text-[#304823] transition-colors hover:bg-[#d7e3ca]"
                         >
                             Close
                         </button>

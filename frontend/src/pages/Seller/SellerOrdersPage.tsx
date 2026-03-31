@@ -95,13 +95,13 @@ const SellerOrdersPage: React.FC = () => {
     };
 
     if (!isAuthenticated || (user?.role !== 'admin' && !user?.roles?.includes('farmer') && !user?.roles?.includes('organization'))) {
-        return <div className="p-16 text-center text-gray-500">Access denied. Only sellers can view this page.</div>;
+        return <div className="page-shell text-center text-gray-500">Access denied. Only sellers can view this page.</div>;
     }
 
-    if (loading) return <div className="p-16 text-center text-gray-500">Loading orders...</div>;
+    if (loading) return <div className="page-shell text-center text-gray-500">Loading orders...</div>;
 
     return (
-        <div className="h-full p-8">
+        <div className="page-shell h-full">
             <h1 className="text-2xl font-bold text-gray-800 mb-8">Manage Orders</h1>
 
             {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
@@ -112,9 +112,10 @@ const SellerOrdersPage: React.FC = () => {
                     <p className="text-gray-500 text-lg">No orders received yet.</p>
                 </div>
             ) : (
-                <div className="overflow-x-auto bg-white rounded-lg shadow">
-                    <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
+                <div className="overflow-hidden rounded-lg border border-[#dfe8d3] bg-white shadow">
+                    <div className="overflow-x-auto">
+                    <table className="w-full min-w-[900px] divide-y divide-gray-200">
+                        <thead className="bg-[#f7faef]">
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order ID</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
@@ -201,14 +202,15 @@ const SellerOrdersPage: React.FC = () => {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             )}
 
             {/* Order Detail Modal */}
             {selectedOrder && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedOrder(null)}>
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <div className="p-6 border-b border-gray-100">
+                <div className="app-overlay z-50 flex items-center justify-center p-4" onClick={() => setSelectedOrder(null)}>
+                    <div className="app-modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                        <div className="border-b border-[#dfe8d3] bg-[#fbfcf6] p-6">
                             <div className="flex justify-between items-start">
                                 <div>
                                     <h2 className="text-xl font-bold text-gray-800">Order #{selectedOrder.orderId}</h2>
@@ -216,7 +218,7 @@ const SellerOrdersPage: React.FC = () => {
                                 </div>
                                 <button
                                     onClick={() => setSelectedOrder(null)}
-                                    className="p-2 hover:bg-gray-100 rounded-full bg-transparent border-none cursor-pointer"
+                                    className="rounded-full bg-[#e8eedc] p-2 transition-colors hover:bg-[#dbe7cb]"
                                 >
                                     <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -227,14 +229,14 @@ const SellerOrdersPage: React.FC = () => {
 
                         <div className="p-6 space-y-6">
                             {/* Status & Payment */}
-                            <div className="flex gap-4">
-                                <div className="flex-1 bg-gray-50 rounded-lg p-4">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="flex-1 rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-4">
                                     <p className="text-xs text-gray-500 uppercase font-medium mb-1">Order Status</p>
                                     <span className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(selectedOrder.orderStatus)}`}>
                                         {selectedOrder.orderStatus}
                                     </span>
                                 </div>
-                                <div className="flex-1 bg-gray-50 rounded-lg p-4">
+                                <div className="flex-1 rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-4">
                                     <p className="text-xs text-gray-500 uppercase font-medium mb-1">Payment</p>
                                     <div className="flex items-center gap-2">
                                         {getPaymentBadge(selectedOrder.paymentMethod, selectedOrder.paymentStatus)}
@@ -243,9 +245,9 @@ const SellerOrdersPage: React.FC = () => {
                             </div>
 
                             {/* Buyer Info */}
-                            <div className="bg-blue-50 rounded-lg p-4">
+                            <div className="rounded-xl border border-[#d9e6ca] bg-[#eef5e2] p-4">
                                 <h3 className="text-sm font-semibold text-gray-700 mb-2">Buyer Information</h3>
-                                <div className="grid grid-cols-2 gap-2 text-sm">
+                                <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                                     <div>
                                         <span className="text-gray-500">Name:</span>
                                         <span className="ml-1 font-medium">{selectedOrder.shippingAddress?.fullName}</span>
@@ -269,7 +271,7 @@ const SellerOrdersPage: React.FC = () => {
                                 <div className="space-y-3">
                                     {selectedOrder.items?.map((item: any, idx: number) => (
                                         <div key={idx}>
-                                            <div className={`flex items-center gap-3 p-3 rounded-lg ${item.refund ? 'bg-orange-50 border border-orange-200' : 'bg-gray-50'}`}>
+                                            <div className={`flex flex-col gap-3 rounded-lg p-3 sm:flex-row sm:items-center ${item.refund ? 'border border-orange-200 bg-orange-50' : 'bg-gray-50'}`}>
                                                 <img
                                                     src={item.product?.images?.[0] ? `http://localhost:5000/${item.product.images[0]}` : 'https://via.placeholder.com/48'}
                                                     alt={item.product?.name || 'Product'}
@@ -335,7 +337,7 @@ const SellerOrdersPage: React.FC = () => {
                             )}
 
                             {/* Actions */}
-                            <div className="flex gap-3 pt-2">
+                            <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                                 {selectedOrder.orderStatus === 'placed' && (
                                     <button onClick={() => { updateStatus(selectedOrder._id, 'processing'); setSelectedOrder(null); }}
                                         className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer border-none font-medium">

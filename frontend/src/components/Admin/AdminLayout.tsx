@@ -1,27 +1,16 @@
 import React from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  SidebarProvider,
-  Sidebar,
-  SidebarHeader,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarMenu,
-  SidebarMenuItem,
   SidebarMenuButton,
-  SidebarTrigger,
-  useSidebar,
+  SidebarMenuItem,
 } from '../ui/Sidebar';
+import ResponsiveSidebarLayout, { ResponsiveSidebarItem } from '../Layout/ResponsiveSidebarLayout';
 
-const AdminLayoutContent: React.FC = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
+const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
-  const { open } = useSidebar();
 
-  const menuItems = [
+  const menuItems: ResponsiveSidebarItem[] = [
     {
       title: 'Dashboard',
       path: '/admin/dashboard',
@@ -98,78 +87,34 @@ const AdminLayoutContent: React.FC = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    window.location.href = '/login';
   };
 
   return (
-    <>
-      <div className="flex h-screen bg-gray-100">
-        <Sidebar>
-          <SidebarHeader>
-            <div className="flex items-center gap-3">
-              <SidebarTrigger />
-              {open && (
-                <div className="flex-1 overflow-hidden">
-                  <h2 className="text-lg font-bold text-white whitespace-nowrap">Admin Panel</h2>
-                  {user && (
-                    <p className="text-xs text-gray-400 whitespace-nowrap truncate">{user.name}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </SidebarHeader>
-
-          <SidebarContent>
-            <SidebarGroup label="Navigation">
-              <SidebarMenu>
-                {menuItems.map((item) => (
-                  <SidebarMenuItem
-                    key={item.path}
-                    active={location.pathname === item.path}
-                    onClick={() => navigate(item.path)}
-                  >
-                    <SidebarMenuButton icon={item.icon}>
-                      {item.title}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-
-          </SidebarContent>
-
-          <SidebarFooter>
-            <SidebarMenuItem onClick={handleLogout}>
-              <SidebarMenuButton
-                icon={
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
-                }
-              >
-                Logout
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarFooter>
-        </Sidebar>
-
-        <main
-          className="flex-1 overflow-y-auto transition-all duration-300 bg-gray-100"
-        >
-          <div className="h-full">
-            <Outlet />
-          </div>
-        </main>
+    <ResponsiveSidebarLayout
+      title="Admin Panel"
+      subtitle={user?.name}
+      menuItems={menuItems}
+      contentClassName="mx-auto flex min-h-full w-full max-w-screen-2xl flex-1"
+      viewportClassName="min-h-screen"
+      footerContent={
+        <SidebarMenuItem onClick={handleLogout}>
+          <SidebarMenuButton
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+            }
+          >
+            Logout
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      }
+    >
+      <div className="h-full min-w-0 flex-1">
+        <Outlet />
       </div>
-    </>
-  );
-};
-
-const AdminLayout: React.FC = () => {
-  return (
-    <SidebarProvider defaultOpen={true}>
-      <AdminLayoutContent />
-    </SidebarProvider>
+    </ResponsiveSidebarLayout>
   );
 };
 

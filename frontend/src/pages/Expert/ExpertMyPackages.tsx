@@ -256,8 +256,8 @@ const ExpertMyPackages: React.FC = () => {
     const activeCount = packages.filter(p => p.status !== 'deleted').length;
 
     return (
-        <div className="p-8">
-            <div className="flex justify-between items-center mb-8">
+        <div className="p-4 sm:p-6 lg:p-8">
+            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-[#2d5016] text-3xl font-bold mb-2">My Packages</h1>
                     <p className="text-gray-600">Manage your consultation packages ({activeCount}/5)</p>
@@ -270,25 +270,25 @@ const ExpertMyPackages: React.FC = () => {
 
             {/* Create/Edit Modal */}
             {showCreateForm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+                <div className="app-overlay z-50 flex items-center justify-center p-4">
+                    <div className="app-modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6">
                         <h2 className="text-2xl font-bold mb-4">{editingPackage ? 'Edit Package' : 'Create Package'}</h2>
                         <form onSubmit={handleSubmit}>
                             <div className="mb-4">
                                 <label className="block text-gray-700 font-medium mb-2">Title *</label>
                                 <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded" required />
+                                    className="w-full rounded-xl border border-[#cad8bb] px-4 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" required />
                             </div>
                             <div className="mb-4">
                                 <label className="block text-gray-700 font-medium mb-2">Description *</label>
                                 <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded" rows={4} required />
+                                    className="w-full rounded-xl border border-[#cad8bb] px-4 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" rows={4} required />
                             </div>
 
                             {/* Package Image */}
                             <div className="mb-4">
                                 <label className="block text-gray-700 font-medium mb-2">Package Image</label>
-                                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                                <div className="rounded-xl border-2 border-dashed border-[#c8d7b8] bg-[#fbfdf7] p-4">
                                     {formData.imagePreview ? (
                                         <div className="relative">
                                             <img
@@ -317,7 +317,7 @@ const ExpertMyPackages: React.FC = () => {
                                         type="file"
                                         accept="image/*"
                                         onChange={handleImageChange}
-                                        className="w-full"
+                                        className="w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#eaf2de] file:px-4 file:py-2 file:font-medium file:text-[#2d5016] hover:file:bg-[#dce9cc]"
                                     />
                                 </div>
                             </div>
@@ -325,7 +325,7 @@ const ExpertMyPackages: React.FC = () => {
                                 <div>
                                     <label className="block text-gray-700 font-medium mb-2">Price (NRS) *</label>
                                     <input type="number" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded" min="1" required />
+                                        className="w-full rounded-xl border border-[#cad8bb] px-4 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" min="1" required />
                                     {formData.price && parseFloat(formData.price) > 0 && (
                                         <div className="mt-2 p-3 bg-green-50 rounded border border-green-200 text-sm">
                                             <div className="flex justify-between text-gray-600">
@@ -347,7 +347,7 @@ const ExpertMyPackages: React.FC = () => {
                                     <label className="block text-gray-700 font-medium mb-2">Duration (hours) *</label>
                                     {durationOptions.length > 0 ? (
                                         <select value={formData.duration} onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                                            className="w-full px-4 py-2 border border-gray-300 rounded" required>
+                                            className="w-full rounded-xl border border-[#cad8bb] px-4 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" required>
                                             <option value="">Select duration</option>
                                             {durationOptions.map(h => (
                                                 <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''}</option>
@@ -368,8 +368,8 @@ const ExpertMyPackages: React.FC = () => {
                                 <div className="flex gap-2 mb-2">
                                     <input type="text" value={expertiseInput} onChange={(e) => setExpertiseInput(e.target.value)}
                                         onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddExpertise())} placeholder="Add expertise"
-                                        className="flex-1 px-4 py-2 border border-gray-300 rounded" />
-                                    <button type="button" onClick={handleAddExpertise} className="bg-[#2d5016] text-white px-4 py-2 rounded">Add</button>
+                                        className="flex-1 rounded-xl border border-[#cad8bb] px-4 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" />
+                                    <button type="button" onClick={handleAddExpertise} className="rounded-xl bg-[#2d5016] px-4 py-2 text-white transition-colors hover:bg-[#4a7c2a]">Add</button>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     {formData.expertise.map((skill, i) => (
@@ -401,18 +401,18 @@ const ExpertMyPackages: React.FC = () => {
                                 )}
                                 <div className="flex gap-2">
                                     <input type="text" value={customFieldInput.topic} onChange={(e) => setCustomFieldInput({ ...customFieldInput, topic: e.target.value })}
-                                        placeholder="Topic (e.g. Education)" className="w-1/3 px-3 py-2 border border-gray-300 rounded text-sm" />
+                                        placeholder="Topic (e.g. Education)" className="w-1/3 rounded-xl border border-[#cad8bb] px-3 py-2 shadow-sm text-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10" />
                                     <input type="text" value={customFieldInput.description} onChange={(e) => setCustomFieldInput({ ...customFieldInput, description: e.target.value })}
-                                        placeholder="Description" className="flex-1 px-3 py-2 border border-gray-300 rounded text-sm"
+                                        placeholder="Description" className="flex-1 rounded-xl border border-[#cad8bb] px-3 py-2 shadow-sm text-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                         onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCustomField())} />
-                                    <button type="button" onClick={handleAddCustomField} className="bg-gray-600 text-white px-3 py-2 rounded text-sm">Add</button>
+                                    <button type="button" onClick={handleAddCustomField} className="rounded-xl bg-[#5b6c4f] px-3 py-2 text-sm text-white transition-colors hover:bg-[#495a3f]">Add</button>
                                 </div>
                             </div>
 
-                            <div className="flex gap-4 justify-end">
-                                <button type="button" onClick={() => { setShowCreateForm(false); setEditingPackage(null); }} className="bg-gray-300 text-gray-700 px-6 py-2 rounded">Cancel</button>
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <button type="button" onClick={() => { setShowCreateForm(false); setEditingPackage(null); }} className="rounded-xl bg-[#e5ebda] px-6 py-2.5 text-[#304823] transition-colors hover:bg-[#d7e3ca]">Cancel</button>
                                 <button type="submit" disabled={saving || (durationOptions.length === 0)}
-                                    className="bg-[#2d5016] text-white px-6 py-2 rounded disabled:opacity-50">{saving ? 'Saving...' : (editingPackage ? 'Update' : 'Create')}</button>
+                                    className="rounded-xl bg-[#2d5016] px-6 py-2.5 text-white transition-colors hover:bg-[#4a7c2a] disabled:opacity-50">{saving ? 'Saving...' : (editingPackage ? 'Update' : 'Create')}</button>
                             </div>
                         </form>
                     </div>
@@ -590,8 +590,8 @@ const ExpertMyPackages: React.FC = () => {
 
             {/* ── Confirmation Dialog ── */}
             {confirmDialog && (
-                <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-                    <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full mx-4 overflow-hidden">
+                <div className="app-overlay z-[200] flex items-center justify-center p-4">
+                    <div className="app-modal-panel max-w-sm w-full overflow-hidden">
                         <div className={`px-6 py-4 ${
                             confirmDialog.type === 'delete' ? 'bg-red-50' :
                             confirmDialog.type === 'disable' ? 'bg-yellow-50' : 'bg-green-50'

@@ -344,7 +344,7 @@ const formatDeliveryAddress = (address?: DeliveryAddress) => {
 const FieldCard: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
     <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
-    <div className="text-sm text-gray-800">{value}</div>
+    <div className="break-words text-sm leading-6 text-gray-800">{value}</div>
   </div>
 );
 
@@ -354,7 +354,7 @@ const PersonSection: React.FC<{ title: string; person?: PaymentUser }> = ({ titl
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5">
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
       <h3 className="mb-4 text-lg font-semibold text-[#2d5016]">{title}</h3>
       <div className="grid gap-4 md:grid-cols-2">
         <FieldCard label="Name" value={person.name || 'N/A'} />
@@ -374,7 +374,7 @@ const PersonSection: React.FC<{ title: string; person?: PaymentUser }> = ({ titl
                 {person.paymentMethods.map((method, index) => (
                   <div key={`${method.label}-${index}`} className="rounded border border-gray-200 bg-white p-2">
                     <p className="font-medium text-gray-800">{method.label}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs leading-5 text-gray-500">
                       {method.type} | {method.holderName}
                       {method.bankName ? ` | ${method.bankName}` : ''}
                       {method.phoneNumber ? ` | ${method.phoneNumber}` : ''}
@@ -421,17 +421,17 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="mx-auto my-4 max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-[#f5f7f1] shadow-2xl"
+        className="mx-auto my-3 max-h-[calc(100vh-1.5rem)] w-full max-w-6xl overflow-y-auto rounded-2xl bg-[#f5f7f1] shadow-2xl sm:my-4 sm:max-h-[calc(100vh-2rem)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white px-6 py-5">
+        <div className="sticky top-0 z-10 flex flex-col gap-4 border-b border-gray-200 bg-white px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:py-5">
           <div>
-            <h2 className="text-2xl font-bold text-gray-800">Payment Details</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <h2 className="text-xl font-bold text-gray-800 sm:text-2xl">Payment Details</h2>
+            <p className="mt-1 text-sm leading-6 text-gray-500">
               {paymentSummary ? `Transaction ${paymentSummary.transactionId}` : 'Loading transaction'}
             </p>
           </div>
@@ -443,7 +443,7 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {loading && (
             <div className="flex min-h-[280px] items-center justify-center">
               <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#2d5016] border-t-transparent"></div>
@@ -483,9 +483,10 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
               <PersonSection title="Buyer Record" person={payment.buyer} />
 
               {payment.sellers && payment.sellers.length > 0 && (
-                <div className="rounded-xl border border-gray-200 bg-white p-5">
+                <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
                   <h3 className="mb-4 text-lg font-semibold text-[#2d5016]">Seller / Expert Breakdown</h3>
-                  <div className="overflow-x-auto">
+                  <p className="mb-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                  <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                     <table className="w-full min-w-[760px] divide-y divide-gray-200 text-sm">
                       <thead>
                         <tr className="bg-gray-50">
@@ -517,9 +518,10 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
               )}
 
               {payment.items && payment.items.length > 0 && (
-                <div className="rounded-xl border border-gray-200 bg-white p-5">
+                <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
                   <h3 className="mb-4 text-lg font-semibold text-[#2d5016]">Purchased Products Breakdown</h3>
-                  <div className="overflow-x-auto">
+                  <p className="mb-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                  <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                     <table className="w-full min-w-[1080px] divide-y divide-gray-200 text-sm">
                       <thead>
                         <tr className="bg-gray-50">
@@ -569,7 +571,7 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
               )}
 
               {relatedOrders.length > 0 && (
-                <div className="rounded-xl border border-gray-200 bg-white p-5">
+                <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
                   <h3 className="mb-4 text-lg font-semibold text-[#2d5016]">Related Orders</h3>
                   <div className="space-y-4">
                     {relatedOrders.map((order) => (
@@ -585,7 +587,8 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                           <FieldCard label="Shipping Address" value={formatDeliveryAddress(order.shippingAddress)} />
                         </div>
 
-                        <div className="mt-4 overflow-x-auto">
+                        <p className="mt-4 mb-2 text-xs text-gray-500 sm:hidden">Swipe sideways to see all order columns.</p>
+                        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                           <table className="w-full min-w-[720px] divide-y divide-gray-200 text-sm">
                             <thead>
                               <tr className="bg-white">
@@ -629,7 +632,7 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                     <FieldCard label="Final Price" value={typeof packageDetails.finalPrice === 'number' ? formatCurrencyFromRupees(packageDetails.finalPrice) : 'N/A'} />
                     <FieldCard label="Expertise" value={packageDetails.expertise && packageDetails.expertise.length > 0 ? packageDetails.expertise.join(', ') : 'N/A'} />
                   </div>
-                  <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                  <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700">
                     <p className="font-medium text-gray-800">Description</p>
                     <p className="mt-1">{packageDetails.description || 'No description stored'}</p>
                   </div>
@@ -638,7 +641,7 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                       {packageDetails.customFields.map((field, index) => (
                         <div key={`${field.topic}-${index}`} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                           <p className="font-medium text-gray-800">{field.topic}</p>
-                          <p className="mt-1 text-sm text-gray-600">{field.description}</p>
+                          <p className="mt-1 text-sm leading-6 text-gray-600">{field.description}</p>
                         </div>
                       ))}
                     </div>
@@ -678,9 +681,9 @@ const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                       {consultationBooking.postponeHistory.map((entry, index) => (
                         <div key={`${entry.requestedAt}-${index}`} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                           <p className="font-medium text-gray-800">{entry.postponedBy} | {entry.status}</p>
-                          <p className="mt-1 text-sm text-gray-600">Old Slot: {formatDate(entry.oldDate)} | {entry.oldStartTime} - {entry.oldEndTime}</p>
-                          <p className="mt-1 text-sm text-gray-600">New Slot: {entry.newDate ? formatDate(entry.newDate) : 'N/A'} {entry.newStartTime && entry.newEndTime ? `| ${entry.newStartTime} - ${entry.newEndTime}` : ''}</p>
-                          <p className="mt-1 text-sm text-gray-600">Reason: {entry.reason}</p>
+                          <p className="mt-1 text-sm leading-6 text-gray-600">Old Slot: {formatDate(entry.oldDate)} | {entry.oldStartTime} - {entry.oldEndTime}</p>
+                          <p className="mt-1 text-sm leading-6 text-gray-600">New Slot: {entry.newDate ? formatDate(entry.newDate) : 'N/A'} {entry.newStartTime && entry.newEndTime ? `| ${entry.newStartTime} - ${entry.newEndTime}` : ''}</p>
+                          <p className="mt-1 text-sm leading-6 text-gray-600">Reason: {entry.reason}</p>
                           {entry.rejectionReason && <p className="mt-1 text-sm text-red-600">Rejection: {entry.rejectionReason}</p>}
                         </div>
                       ))}
@@ -777,14 +780,14 @@ const AdminPaymentsPage: React.FC = () => {
   }
 
   return (
-    <div className="p-6">
+    <div className="page-shell-wide space-y-6">
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Payment Records</h1>
+          <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">Payment Records</h1>
           <p className="text-gray-500">View all successful Khalti payments and inspect the full transaction details.</p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
@@ -810,8 +813,9 @@ const AdminPaymentsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg bg-white shadow">
-        <div className="overflow-x-auto">
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[900px]">
             <thead>
               <tr className="border-b bg-gray-50">
@@ -895,24 +899,24 @@ const AdminPaymentsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-4">
-        <div className="rounded-lg bg-white p-4 shadow">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="text-sm text-gray-500">Total Payments</p>
           <p className="text-2xl font-bold text-gray-800">{payments.length}</p>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="text-sm text-gray-500">Total Revenue</p>
           <p className="text-2xl font-bold text-[#2d5016]">
             {formatCurrencyFromPaisa(payments.reduce((sum, payment) => sum + payment.amount, 0))}
           </p>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="text-sm text-gray-500">Product Sales</p>
           <p className="text-2xl font-bold text-blue-600">
             {payments.filter((payment) => payment.paymentType === 'product').length}
           </p>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="text-sm text-gray-500">Consultation Packages</p>
           <p className="text-2xl font-bold text-emerald-600">{consultationCount}</p>
         </div>

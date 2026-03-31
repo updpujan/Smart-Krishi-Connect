@@ -54,7 +54,7 @@ const VendorB2BProductGroup: React.FC = () => {
     }
 
     return (
-        <div className="p-8 max-w-7xl mx-auto">
+        <div className="page-shell">
             <div className="mb-8">
                 <button
                     onClick={() => navigate('/vendor/b2b-market')}
@@ -62,7 +62,7 @@ const VendorB2BProductGroup: React.FC = () => {
                 >
                     ← Back to B2B Market
                 </button>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-[#2d5016] text-3xl font-bold">{productName}</h1>
                         <p className="text-gray-600 mt-1">
@@ -71,7 +71,7 @@ const VendorB2BProductGroup: React.FC = () => {
                     </div>
                     <Link
                         to="/cart"
-                        className="bg-white text-[#2d5016] border border-[#2d5016] px-4 py-2 rounded flex items-center gap-2 no-underline hover:bg-green-50"
+                        className="flex w-full items-center justify-center gap-2 rounded border border-[#2d5016] bg-white px-4 py-2 text-[#2d5016] no-underline hover:bg-green-50 sm:w-auto"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -99,7 +99,7 @@ const VendorB2BProductGroup: React.FC = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {products.length === 0 ? (
                     <div className="col-span-full text-center py-16 text-gray-600">No products found</div>
                 ) : (

@@ -35,7 +35,7 @@ const formatTime = (time: string): string => {
   return `${h12}:${String(m).padStart(2, '0')} ${period}`;
 };
 
-const PackageDetail: React.FC<PackageDetailProps> = ({ isExpertView = false }) => {
+const PackageDetail: React.FC<PackageDetailProps> = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();

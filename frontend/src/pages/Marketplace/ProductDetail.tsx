@@ -175,7 +175,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
   );
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <div className="page-shell 2xl:text-[1.03rem]">
       {showMessage && (
         <Message
           message={message}
@@ -188,7 +188,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
         <Link to={isVendorView ? "/vendor/market" : isBuyerView ? "/buyer/marketplace" : "/marketplace"} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Marketplace</Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+      <div className="mb-8 grid grid-cols-1 gap-8 lg:grid-cols-2 2xl:gap-10">
         {/* Product Images */}
         <div>
           {product.images.length > 0 ? (
@@ -221,13 +221,13 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
         </div>
 
         {/* Product Info */}
-        <div className="bg-white p-8 rounded-lg shadow-md">
+        <div className="rounded-lg bg-white p-8 shadow-md 2xl:p-10">
           <div className="flex justify-between items-start mb-4">
-            <h1 className="text-[#2d5016] text-3xl font-bold flex-1">{product.name}</h1>
+            <h1 className="flex-1 text-3xl font-bold text-[#2d5016] 2xl:text-4xl">{product.name}</h1>
           </div>
 
           <div className="mb-6">
-            <p className="text-3xl font-bold text-[#2d5016] mb-2">Rs. {product.finalPrice || product.price}</p>
+            <p className="mb-2 text-3xl font-bold text-[#2d5016] 2xl:text-4xl">Rs. {product.finalPrice || product.price}</p>
             {product.serviceCharge ? (
               <p className="text-sm text-gray-600">Includes service charge: Rs. {product.serviceCharge.toFixed(2)}</p>
             ) : null}
@@ -475,5 +475,4 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
 };
 
 export default ProductDetail;
-
 

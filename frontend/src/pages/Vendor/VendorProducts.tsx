@@ -80,18 +80,18 @@ const VendorProducts: React.FC = () => {
         return <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>;
     };
 
-    if (loading) return <div className="p-8 text-center text-gray-500">Loading inventory...</div>;
+    if (loading) return <div className="page-shell text-center text-gray-500">Loading inventory...</div>;
 
     return (
-        <div className="p-8">
-            <div className="flex justify-between items-center mb-8">
+        <div className="page-shell">
+            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-800">Inventory</h1>
                     <p className="text-gray-500">Manage your products and stock levels.</p>
                 </div>
                 <Link
                     to="/vendor/products/create"
-                    className="bg-[#2d5016] text-white px-4 py-2 rounded hover:bg-[#1e3a0f] no-underline flex items-center gap-2"
+                    className="flex w-full items-center justify-center gap-2 rounded bg-[#2d5016] px-4 py-2 text-white no-underline hover:bg-[#1e3a0f] sm:w-auto"
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                     Add Product
@@ -101,9 +101,10 @@ const VendorProducts: React.FC = () => {
             {error && <Message type="error" message={error} onClose={() => setError('')} />}
             {success && <Message type="success" message={success} onClose={() => setSuccess('')} />}
 
-            <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-                <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+            <div className="overflow-hidden rounded-lg border border-[#dfe8d3] bg-white shadow-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] divide-y divide-gray-200">
+                    <thead className="bg-[#f7faef]">
                         <tr>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
@@ -184,17 +185,18 @@ const VendorProducts: React.FC = () => {
                         )}
                     </tbody>
                 </table>
+                </div>
             </div>
 
             {/* Product Detail Modal */}
             {selectedProduct && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedProduct(null)}>
-                    <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="app-overlay z-50 flex items-center justify-center p-4" onClick={() => setSelectedProduct(null)}>
+                    <div className="app-modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                         {/* Header */}
-                        <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center rounded-t-xl z-10">
+                        <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl border-b border-[#dfe8d3] bg-[#fbfcf6] px-6 py-4">
                             <h2 className="text-lg font-bold text-gray-800">Product Details</h2>
                             <button onClick={() => setSelectedProduct(null)}
-                                className="text-gray-400 hover:text-gray-600 text-2xl bg-transparent border-none cursor-pointer leading-none">
+                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eedc] text-2xl leading-none text-[#2d5016] transition-colors hover:bg-[#dbe7cb]">
                                 &times;
                             </button>
                         </div>
@@ -222,41 +224,41 @@ const VendorProducts: React.FC = () => {
                             </div>
 
                             {/* Details Grid */}
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                <div className="bg-gray-50 rounded-lg p-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Price</div>
                                     <div className="font-bold text-[#2d5016]">Rs. {selectedProduct.price}</div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Stock</div>
                                     <div className="font-medium">{selectedProduct.quantity || 0} {selectedProduct.unit || 'units'}</div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Category</div>
                                     <div className="font-medium capitalize">{selectedProduct.category?.replace(/_/g, ' ')}</div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Type</div>
                                     <div className="font-medium">{selectedProduct.type}</div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Status</div>
                                     <div>{getStatusBadge(selectedProduct)}</div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Rating</div>
                                     <div className="font-medium">
                                         <span className="text-yellow-400">*</span> {selectedProduct.averageRating?.toFixed(1) || '0.0'} ({selectedProduct.numReviews || 0})
                                     </div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                     <div className="text-xs text-gray-500">Refundable</div>
                                     <div className={`font-medium ${selectedProduct.isRefundable ? 'text-green-600' : 'text-gray-400'}`}>
                                         {selectedProduct.isRefundable ? 'Yes' : 'No'}
                                     </div>
                                 </div>
                                 {selectedProduct.priceB2B && (
-                                    <div className="bg-gray-50 rounded-lg p-3">
+                                    <div className="rounded-xl border border-[#dfe8d3] bg-[#f4f8ec] p-3">
                                         <div className="text-xs text-gray-500">B2B Price</div>
                                         <div className="font-medium">Rs. {selectedProduct.priceB2B}</div>
                                     </div>
@@ -273,7 +275,7 @@ const VendorProducts: React.FC = () => {
 
                             {/* Action Buttons */}
                             {!selectedProduct.isDeleted && (
-                                <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-200">
+                                <div className="flex flex-col gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:flex-wrap">
                                     <button
                                         onClick={() => { setSelectedProduct(null); navigate(`/vendor/market/product/${selectedProduct._id}`); }}
                                         className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 border-none cursor-pointer">
@@ -317,9 +319,9 @@ const VendorProducts: React.FC = () => {
 
             {/* Restock Modal */}
             {restockModal.open && restockModal.product && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={() => setRestockModal({ open: false, product: null })}>
-                    <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="text-lg font-bold text-gray-800 mb-4">Restock: {restockModal.product.name}</h3>
+                <div className="app-overlay z-[60] flex items-center justify-center p-4" onClick={() => setRestockModal({ open: false, product: null })}>
+                    <div className="app-modal-panel w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="mb-4 text-lg font-bold text-[#2d5016]">Restock: {restockModal.product.name}</h3>
                         <p className="text-sm text-gray-500 mb-4">Current stock: {restockModal.product.quantity || 0} {restockModal.product.unit || 'units'}</p>
                         <div className="mb-4">
                             <label className="block text-sm font-medium text-gray-700 mb-1">Add Quantity</label>
@@ -328,7 +330,7 @@ const VendorProducts: React.FC = () => {
                                 min="1"
                                 value={restockQty}
                                 onChange={(e) => setRestockQty(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                 placeholder="Enter quantity to add"
                             />
                         </div>
@@ -337,10 +339,10 @@ const VendorProducts: React.FC = () => {
                                 New stock will be: {(restockModal.product.quantity || 0) + parseInt(restockQty)} {restockModal.product.unit || 'units'}
                             </p>
                         )}
-                        <div className="flex gap-3 justify-end">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                             <button
                                 onClick={() => setRestockModal({ open: false, product: null })}
-                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 cursor-pointer border-none"
+                                className="rounded-xl bg-[#e5ebda] px-4 py-2 text-[#304823] transition-colors hover:bg-[#d7e3ca]"
                             >
                                 Cancel
                             </button>

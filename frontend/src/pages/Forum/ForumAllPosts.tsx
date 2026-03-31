@@ -95,13 +95,13 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
         : 'All Posts';
 
     return (
-        <div className="p-6 max-w-5xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-                <h1 className="text-2xl font-bold text-[#2d5016]">{pageTitle}</h1>
+        <div className="page-shell 2xl:py-8">
+            <div className="mb-6 flex items-center justify-between">
+                <h1 className="text-2xl font-bold text-[#2d5016] 2xl:text-3xl">{pageTitle}</h1>
                 {isAuthenticated && (
                     <button
                         onClick={() => navigate('/community/create')}
-                        className="bg-[#2d5016] text-white px-5 py-2.5 rounded-lg font-medium hover:bg-[#4a7c2a] transition-colors flex items-center gap-2"
+                        className="flex items-center gap-2 rounded-lg bg-[#2d5016] px-5 py-2.5 font-medium text-white transition-colors hover:bg-[#4a7c2a] 2xl:text-base"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -112,7 +112,7 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
             </div>
 
             {/* Search and Filter Bar */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+            <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm 2xl:p-5">
                 <div className="flex flex-col sm:flex-row gap-3">
                     <div className="flex-1 flex gap-2">
                         <div className="relative flex-1">
@@ -124,13 +124,13 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                                 placeholder="Search posts..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 focus:border-[#2d5016]"
+                                className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-4 text-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 2xl:text-base"
                             />
                         </div>
                         <select
                             value={searchBy}
                             onChange={(e) => setSearchBy(e.target.value)}
-                            className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 bg-white"
+                            className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 2xl:text-base"
                         >
                             <option value="all">All</option>
                             <option value="title">Title</option>
@@ -141,7 +141,7 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                         <select
                             value={typeFilter}
                             onChange={(e) => setTypeFilter(e.target.value)}
-                            className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 bg-white min-w-[140px]"
+                            className="min-w-[140px] rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d5016]/30 2xl:text-base"
                         >
                             <option value="all">All Types</option>
                             <option value="qa">Q/A</option>
@@ -164,17 +164,17 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                     <p className="text-gray-400 text-sm mt-1">Be the first to start a conversation!</p>
                 </div>
             ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 2xl:space-y-4">
                     {posts.map((post) => (
                         <div
                             key={post._id}
                             onClick={() => navigate(`/community/post/${post._id}`)}
-                            className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 hover:shadow-md hover:border-[#2d5016]/20 transition-all cursor-pointer"
+                            className="cursor-pointer rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:border-[#2d5016]/20 hover:shadow-md 2xl:p-6"
                         >
                             <div className="flex items-start gap-4">
                                 {/* Vote Score */}
                                 <div className="flex flex-col items-center min-w-[50px] pt-1">
-                                    <span className={`text-lg font-bold ${post.voteScore > 0 ? 'text-[#2d5016]' : post.voteScore < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                                    <span className={`text-lg font-bold 2xl:text-xl ${post.voteScore > 0 ? 'text-[#2d5016]' : post.voteScore < 0 ? 'text-red-500' : 'text-gray-400'}`}>
                                         {post.voteScore}
                                     </span>
                                     <span className="text-[10px] text-gray-400 uppercase">votes</span>
@@ -192,10 +192,10 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                                                 Answer Available
                                             </span>
                                         )}
-                                        <h2 className="text-base font-semibold text-gray-800 truncate">{post.title}</h2>
+                                        <h2 className="truncate text-base font-semibold text-gray-800 2xl:text-xl">{post.title}</h2>
                                     </div>
 
-                                    <p className="text-sm text-gray-500 line-clamp-2 mb-2">
+                                    <p className="mb-2 line-clamp-2 text-sm text-gray-500 2xl:text-base">
                                         {post.description.replace(/<[^>]*>/g, '').substring(0, 200)}
                                     </p>
 
@@ -210,7 +210,7 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-4 text-xs text-gray-400">
+                                    <div className="flex items-center gap-4 text-xs text-gray-400 2xl:text-sm">
                                         <span className="flex items-center gap-1">
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -238,7 +238,7 @@ const ForumAllPosts: React.FC<ForumAllPostsProps> = ({ presetType }) => {
                             {/* Best Solution for Q/A posts */}
                             {post.type === 'qa' && post.bestSolution && (
                                 <div className="mt-3 ml-[66px] border-t border-gray-100 pt-3">
-                                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                                    <div className="rounded-lg border border-green-200 bg-green-50 p-3 2xl:p-4">
                                         <div className="flex items-start gap-2.5">
                                             <div className="flex-shrink-0 mt-0.5">
                                                 <svg className="w-4.5 h-4.5 text-green-600" fill="currentColor" viewBox="0 0 20 20">

@@ -42,12 +42,12 @@ const VendorDashboard: React.FC = () => {
         fetchStats();
     }, []);
 
-    if (loading) return <div className="p-8 text-center">Loading dashboard...</div>;
+    if (loading) return <div className="page-shell text-center">Loading dashboard...</div>;
 
-    if (!stats) return <div className="p-8 text-center text-red-500">Failed to load dashboard data.</div>;
+    if (!stats) return <div className="page-shell text-center text-red-500">Failed to load dashboard data.</div>;
 
     return (
-        <div className="p-6 md:p-8">
+        <div className="page-shell">
             <div className="mb-8">
                 <h1 className="text-2xl font-bold text-gray-800">Welcome back, {user?.name}</h1>
                 <p className="text-gray-500 mt-1">Here's what's happening with your store today.</p>
@@ -57,7 +57,7 @@ const VendorDashboard: React.FC = () => {
 
             {/* Financial Stats */}
             <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Financial Overview</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+            <div className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
                 <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-gray-500 text-sm font-medium">Total Earned</h3>
@@ -96,7 +96,7 @@ const VendorDashboard: React.FC = () => {
 
             {/* Operational Stats */}
             <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Store Performance</h2>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+            <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-gray-500 text-sm font-medium">Total Sales</h3>
@@ -141,7 +141,7 @@ const VendorDashboard: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Recent Orders */}
                 <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
                     <div className="flex justify-between items-center mb-4">
@@ -150,7 +150,7 @@ const VendorDashboard: React.FC = () => {
                     </div>
                     {stats.recentOrders.length > 0 ? (
                         <div className="overflow-x-auto">
-                            <table className="min-w-full text-sm">
+                            <table className="w-full min-w-[680px] text-sm">
                                 <thead>
                                     <tr className="border-b border-gray-100">
                                         <th className="text-left py-3 font-medium text-gray-500">Order ID</th>

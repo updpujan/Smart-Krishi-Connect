@@ -3,8 +3,8 @@ import React from 'react';
 const Footer: React.FC = () => {
   return (
     <footer className="bg-[#1a3d0e] text-white py-8 mt-auto">
-      <div className="max-w-7xl mx-auto px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+      <div className="app-frame">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3 mb-8">
           <div>
             <h3 className="mb-4 text-lg font-semibold">SmartAgriConnect</h3>
             <p className="text-gray-300">Connecting farmers, organizations, and experts for a better agricultural future.</p>
@@ -32,4 +32,3 @@ const Footer: React.FC = () => {
 };
 
 export default Footer;
-

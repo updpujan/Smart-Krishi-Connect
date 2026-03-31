@@ -288,9 +288,9 @@ const OrderHistoryPage: React.FC = () => {
 
             {/* Refund Request Modal */}
             {refundModal.open && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
-                        <h3 className="text-lg font-bold text-gray-800 mb-1">Request Refund</h3>
+                <div className="app-overlay z-50 flex items-center justify-center p-4">
+                    <div className="app-modal-panel w-full max-w-md p-6">
+                        <h3 className="mb-1 text-lg font-bold text-[#2d5016]">Request Refund</h3>
                         <p className="text-sm text-gray-500 mb-1">Product: <span className="font-medium text-gray-700">{refundModal.productName}</span></p>
                         <p className="text-sm text-gray-500 mb-4">Amount paid: <span className="font-semibold text-[#2d5016]">Rs. {refundModal.amount.toLocaleString()}</span></p>
                         <div className="mb-4">
@@ -299,7 +299,7 @@ const OrderHistoryPage: React.FC = () => {
                                 value={refundReason}
                                 onChange={(e) => setRefundReason(e.target.value)}
                                 rows={4}
-                                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+                                className="w-full rounded-xl border border-[#cad8bb] px-3 py-2.5 shadow-sm focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/10"
                                 placeholder="Please describe why you want a refund..."
                                 required
                             />
@@ -310,7 +310,7 @@ const OrderHistoryPage: React.FC = () => {
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => setRefundProofImage(e.target.files?.[0] || null)}
-                                className="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 file:cursor-pointer"
+                                className="w-full text-sm text-gray-500 file:mr-3 file:rounded-lg file:border-0 file:bg-[#eaf2de] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#2d5016] hover:file:bg-[#dce9cc] file:cursor-pointer"
                             />
                             {refundProofImage && (
                                 <div className="mt-2 flex items-center gap-2">
@@ -331,7 +331,7 @@ const OrderHistoryPage: React.FC = () => {
                         <div className="flex gap-3 justify-end">
                             <button
                                 onClick={() => { setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 }); setRefundReason(''); setRefundProofImage(null); }}
-                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 cursor-pointer border-none"
+                                className="rounded-xl bg-[#e5ebda] px-4 py-2 text-[#304823] transition-colors hover:bg-[#d7e3ca]"
                             >
                                 Cancel
                             </button>

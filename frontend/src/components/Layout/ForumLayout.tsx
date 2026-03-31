@@ -1,26 +1,19 @@
 import React from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-    SidebarProvider,
-    Sidebar,
-    SidebarHeader,
-    SidebarContent,
     SidebarGroup,
     SidebarMenu,
-    SidebarMenuItem,
     SidebarMenuButton,
-    SidebarTrigger,
-    useSidebar,
+    SidebarMenuItem,
 } from '../ui/Sidebar';
+import ResponsiveSidebarLayout, { ResponsiveSidebarItem } from './ResponsiveSidebarLayout';
 
-const ForumLayoutContent: React.FC = () => {
-    const location = useLocation();
+const ForumLayout: React.FC = () => {
     const navigate = useNavigate();
     const { user, isAuthenticated } = useAuth();
-    const { open } = useSidebar();
 
-    const menuItems = [
+    const menuItems: ResponsiveSidebarItem[] = [
         {
             title: 'All Posts',
             path: '/community/all',
@@ -69,76 +62,34 @@ const ForumLayoutContent: React.FC = () => {
     ];
 
     return (
-        <>
-            <div className="flex w-full bg-gray-100 min-h-[calc(100vh-200px)] relative">
-                <Sidebar className="h-full border-r border-gray-200">
-                    <SidebarHeader>
-                        <div className="flex items-center gap-3">
-                            <SidebarTrigger />
-                            {open && (
-                                <div className="flex-1 overflow-hidden">
-                                    <h2 className="text-lg font-bold text-[#2d5016] whitespace-nowrap">Community Forum</h2>
-                                    {user && (
-                                        <div className="text-xs text-gray-500 whitespace-nowrap truncate">
-                                            {user.name}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    </SidebarHeader>
-
-                    <SidebarContent>
-                        <SidebarGroup label="Browse">
-                            <SidebarMenu>
-                                {menuItems.map((item) => (
-                                    <SidebarMenuItem
-                                        key={item.path}
-                                        active={location.pathname === item.path}
-                                        onClick={() => navigate(item.path)}
-                                    >
-                                        <SidebarMenuButton icon={item.icon}>
-                                            {item.title}
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                ))}
-                            </SidebarMenu>
-                        </SidebarGroup>
-
-                        {isAuthenticated && (
-                            <SidebarGroup label="Actions">
-                                <SidebarMenu>
-                                    <SidebarMenuItem
-                                        active={location.pathname === '/community/create'}
-                                        onClick={() => navigate('/community/create')}
-                                    >
-                                        <SidebarMenuButton icon={
-                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                            </svg>
-                                        }>
-                                            Create Post
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                </SidebarMenu>
-                            </SidebarGroup>
-                        )}
-                    </SidebarContent>
-                </Sidebar>
-
-                <main className="flex-1 overflow-y-auto bg-gray-50">
-                    <Outlet />
-                </main>
+        <ResponsiveSidebarLayout
+            title="Community Forum"
+            subtitle={user?.name}
+            menuItems={menuItems}
+            groupLabel="Browse"
+            contentClassName="app-content-shell"
+            extraSidebarContent={isAuthenticated ? (
+                <SidebarGroup label="Actions">
+                    <SidebarMenu>
+                        <SidebarMenuItem onClick={() => navigate('/community/create')}>
+                            <SidebarMenuButton
+                                icon={(
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                    </svg>
+                                )}
+                            >
+                                Create Post
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroup>
+            ) : undefined}
+        >
+            <div className="min-w-0 flex-1 bg-gray-50">
+                <Outlet />
             </div>
-        </>
-    );
-};
-
-const ForumLayout: React.FC = () => {
-    return (
-        <SidebarProvider defaultOpen={true}>
-            <ForumLayoutContent />
-        </SidebarProvider>
+        </ResponsiveSidebarLayout>
     );
 };
 

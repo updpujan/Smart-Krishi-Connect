@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -94,39 +94,32 @@ const ActionModal: React.FC<{
     onClose: () => void;
     onConfirm: () => void;
 }> = ({ actionModal, processing, rejectionReason, actionNotes, onRejectionReasonChange, onActionNotesChange, onClose, onConfirm }) => {
-    const dialogRef = useRef<HTMLDialogElement>(null);
-
-    useEffect(() => {
-        const d = dialogRef.current;
-        if (d && !d.open) d.showModal();
-    }, []);
-
     const getButtonLabel = () => {
         if (processing) return 'Processing…';
         return actionModal.action === 'completed' ? 'Confirm Approval' : 'Confirm Rejection';
     };
 
     return (
-        <dialog
-            ref={dialogRef}
-            className="rounded-2xl shadow-2xl max-w-md w-full p-0 backdrop:bg-black/50"
-            onClose={onClose}
-            onCancel={onClose}
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={onClose}>
+        <div className="flex min-h-full items-center justify-center">
+        <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-gray-200 bg-white p-0 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
         >
-            <div className={`px-6 py-4 rounded-t-2xl ${actionModal.action === 'completed' ? 'bg-green-50' : 'bg-red-50'}`}>
+            <div className={`rounded-t-2xl px-4 py-4 sm:px-6 ${actionModal.action === 'completed' ? 'bg-green-50' : 'bg-red-50'}`}>
                 <h3 className={`text-lg font-bold ${actionModal.action === 'completed' ? 'text-green-800' : 'text-red-800'}`}>
                     {actionModal.action === 'completed' ? 'Approve' : 'Reject'} {actionModal.type === 'withdrawal' ? 'Withdrawal' : actionModal.type === 'productRefund' ? 'Product Refund' : 'Refund'}
                 </h3>
-                <p className="text-sm text-gray-600 mt-1">
+                <p className="mt-1 text-sm leading-6 text-gray-600">
                     {actionModal.action === 'completed'
                         ? `Confirm that the payment of NRS ${actionModal.amount.toLocaleString()} has been sent to ${actionModal.name}.`
                         : `Are you sure you want to reject this ${actionModal.type} request?`}
                 </p>
             </div>
 
-            <div className="px-6 py-5 space-y-4">
-                <div className="flex items-center justify-between bg-gray-50 p-3 rounded-lg">
-                    <span className="text-sm text-gray-600">{actionModal.name}</span>
+            <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
+                <div className="flex flex-col gap-2 rounded-lg bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-sm leading-6 text-gray-600">{actionModal.name}</span>
                     <span className="font-bold text-gray-800">NRS {actionModal.amount.toLocaleString()}</span>
                 </div>
 
@@ -138,7 +131,7 @@ const ActionModal: React.FC<{
                             value={rejectionReason}
                             onChange={(e) => onRejectionReasonChange(e.target.value)}
                             placeholder="Enter the reason for rejection..."
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 text-sm resize-none"
+                            className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2.5 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-red-400"
                             rows={3}
                         />
                     </div>
@@ -152,17 +145,18 @@ const ActionModal: React.FC<{
                             value={actionNotes}
                             onChange={(e) => onActionNotesChange(e.target.value)}
                             placeholder="Internal notes..."
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2d5016] text-sm resize-none"
+                            className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2.5 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-[#2d5016]"
                             rows={2}
                         />
                     </div>
                 )}
             </div>
 
-            <div className="px-6 py-4 border-t flex items-center justify-end gap-3">
+            <div className="flex flex-col-reverse gap-3 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                 <button
                     onClick={onClose}
                     disabled={processing}
+                    autoFocus
                     className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium disabled:opacity-50"
                 >
                     Cancel
@@ -184,7 +178,9 @@ const ActionModal: React.FC<{
                     {getButtonLabel()}
                 </button>
             </div>
-        </dialog>
+        </div>
+        </div>
+        </div>
     );
 };
 
@@ -363,22 +359,22 @@ const AdminPaymentRequestsPage: React.FC = () => {
     }
 
     return (
-        <div className="p-6 max-w-[1400px] mx-auto">
+        <div className="page-shell-wide space-y-6">
             {/* Header */}
             <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">Payment Requests</h1>
+                <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">Payment Requests</h1>
                 <p className="text-gray-500 mt-1">Manage withdrawal requests, consultation refund requests, and product refund requests.</p>
             </div>
 
             {/* Alerts */}
             {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-4 flex items-center justify-between">
+                <div className="mb-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700 sm:flex-row sm:items-center sm:justify-between">
                     <span>{error}</span>
                     <button onClick={() => setError('')} className="text-red-500 hover:text-red-700 text-lg font-bold ml-4">&times;</button>
                 </div>
             )}
             {successMsg && (
-                <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-lg mb-4 flex items-center justify-between">
+                <div className="mb-4 flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700 sm:flex-row sm:items-center sm:justify-between">
                     <span>✓ {successMsg}</span>
                     <button onClick={() => setSuccessMsg('')} className="text-green-500 hover:text-green-700 text-lg font-bold ml-4">&times;</button>
                 </div>
@@ -454,11 +450,12 @@ const AdminPaymentRequestsPage: React.FC = () => {
             </div>
 
             {/* Tab Bar + Filter */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                <div className="flex bg-gray-100 rounded-lg p-1">
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="w-full overflow-x-auto">
+                    <div className="flex min-w-max rounded-lg bg-gray-100 p-1">
                     <button
                         onClick={() => setTab('withdrawals')}
-                        className={`px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'withdrawals'
+                        className={`whitespace-nowrap px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'withdrawals'
                             ? 'bg-white text-[#2d5016] shadow-sm'
                             : 'text-gray-500 hover:text-gray-700'
                             }`}
@@ -472,7 +469,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                     </button>
                     <button
                         onClick={() => setTab('refunds')}
-                        className={`px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'refunds'
+                        className={`whitespace-nowrap px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'refunds'
                             ? 'bg-white text-[#2d5016] shadow-sm'
                             : 'text-gray-500 hover:text-gray-700'
                             }`}
@@ -486,7 +483,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                     </button>
                     <button
                         onClick={() => setTab('productRefunds')}
-                        className={`px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'productRefunds'
+                        className={`whitespace-nowrap px-5 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'productRefunds'
                             ? 'bg-white text-[#2d5016] shadow-sm'
                             : 'text-gray-500 hover:text-gray-700'
                             }`}
@@ -498,8 +495,9 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             </span>
                         )}
                     </button>
+                    </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
@@ -521,8 +519,9 @@ const AdminPaymentRequestsPage: React.FC = () => {
 
             {/* ── Withdrawals Tab ─────────────────────────────────────────────── */}
             {tab === 'withdrawals' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="overflow-x-auto">
+                <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                         <table className="w-full min-w-[800px]">
                             <thead>
                                 <tr className="bg-gray-50 border-b">
@@ -645,8 +644,9 @@ const AdminPaymentRequestsPage: React.FC = () => {
 
             {/* ── Refunds Tab ─────────────────────────────────────────────────── */}
             {tab === 'refunds' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="overflow-x-auto">
+                <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                         <table className="w-full min-w-[900px]">
                             <thead>
                                 <tr className="bg-gray-50 border-b">
@@ -770,8 +770,9 @@ const AdminPaymentRequestsPage: React.FC = () => {
 
             {/* ── Product Refunds Tab ───────────────────────────────────────── */}
             {tab === 'productRefunds' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="overflow-x-auto">
+                <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                         <table className="w-full min-w-[900px]">
                             <thead>
                                 <tr className="bg-gray-50 border-b">
@@ -849,10 +850,11 @@ const AdminPaymentRequestsPage: React.FC = () => {
 
             {/* ── Product Refund Detail Modal ──────────────────────────────────── */}
             {selectedProductRefund && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedProductRefund(null)}>
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={() => setSelectedProductRefund(null)}>
+                    <div className="flex min-h-full items-start justify-center sm:items-center">
+                    <div className="max-h-[calc(100vh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)]" onClick={(e) => e.stopPropagation()}>
                         {/* Modal Header */}
-                        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white rounded-t-2xl z-10">
+                        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-100 bg-white px-4 py-4 sm:px-6">
                             <div>
                                 <h3 className="text-lg font-bold text-gray-800">Product Refund Request</h3>
                                 <p className="text-sm text-gray-500 mt-0.5">Submitted {formatDate(selectedProductRefund.createdAt)}</p>
@@ -867,7 +869,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             </button>
                         </div>
 
-                        <div className="px-6 py-5 space-y-5">
+                        <div className="space-y-5 px-4 py-5 sm:px-6">
                             {/* Status Badge */}
                             <div className="flex items-center gap-3">
                                 <span className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${statusBadge(selectedProductRefund.status)}`}>
@@ -883,22 +885,22 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             {/* Product Info */}
                             <div className="bg-gray-50 rounded-lg p-4">
                                 <h4 className="text-xs font-semibold text-gray-500 uppercase mb-3">Product Details</h4>
-                                <div className="flex gap-4">
+                                <div className="flex flex-col gap-4 sm:flex-row">
                                     <img
                                         src={selectedProductRefund.product?.images?.[0] ? `http://localhost:5000/${selectedProductRefund.product.images[0]}` : 'https://via.placeholder.com/80'}
                                         alt={selectedProductRefund.product?.name}
-                                        className="w-20 h-20 rounded-lg object-cover bg-gray-200"
+                                        className="h-20 w-20 rounded-lg bg-gray-200 object-cover"
                                     />
                                     <div>
                                         <p className="font-semibold text-gray-800">{selectedProductRefund.product?.name || 'Unknown Product'}</p>
                                         <div className="mt-2 space-y-1">
-                                            <p className="text-sm text-gray-600">
+                                            <p className="text-sm leading-6 text-gray-600">
                                                 <span className="font-medium">Vendor Price: </span>
                                                 <span>Rs. {selectedProductRefund.product?.price?.toLocaleString()}</span>
                                             </p>
                                             {selectedProductRefund.product?.serviceCharge ? (
                                                 <>
-                                                    <p className="text-sm text-gray-600">
+                                                    <p className="text-sm leading-6 text-gray-600">
                                                         <span className="font-medium">Service Charge: </span>
                                                         <span>Rs. {selectedProductRefund.product.serviceCharge.toLocaleString()}</span>
                                                     </p>
@@ -917,7 +919,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             {/* Order Info */}
                             <div className="bg-gray-50 rounded-lg p-4">
                                 <h4 className="text-xs font-semibold text-gray-500 uppercase mb-3">Order Details</h4>
-                                <div className="grid grid-cols-2 gap-3 text-sm">
+                                <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                                     <div>
                                         <span className="text-gray-500">Order ID:</span>
                                         <span className="ml-2 font-mono font-medium text-gray-800">{selectedProductRefund.order?.orderId || 'N/A'}</span>
@@ -938,7 +940,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             </div>
 
                             {/* Buyer & Seller Info */}
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="bg-gray-50 rounded-lg p-4">
                                     <h4 className="text-xs font-semibold text-gray-500 uppercase mb-2">Buyer</h4>
                                     <p className="font-medium text-gray-800 text-sm">{selectedProductRefund.buyer?.name}</p>
@@ -957,7 +959,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             {/* Refund Reason */}
                             <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                                 <h4 className="text-xs font-semibold text-orange-700 uppercase mb-2">Reason for Refund</h4>
-                                <p className="text-sm text-gray-800 whitespace-pre-wrap">{selectedProductRefund.reason}</p>
+                                <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">{selectedProductRefund.reason}</p>
                             </div>
 
                             {/* Proof Image */}
@@ -967,7 +969,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                                     <img
                                         src={`http://localhost:5000/${selectedProductRefund.proofImage}`}
                                         alt="Refund proof"
-                                        className="max-w-full max-h-80 rounded-lg border border-gray-200 object-contain cursor-pointer"
+                                        className="max-h-72 max-w-full rounded-lg border border-gray-200 object-contain cursor-pointer sm:max-h-80"
                                         onClick={() => window.open(`http://localhost:5000/${selectedProductRefund.proofImage}`, '_blank')}
                                     />
                                     <p className="text-xs text-gray-400 mt-1">Click image to open full size</p>
@@ -978,13 +980,13 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             {selectedProductRefund.adminNote && (
                                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                                     <h4 className="text-xs font-semibold text-blue-700 uppercase mb-2">Admin Note</h4>
-                                    <p className="text-sm text-gray-800">{selectedProductRefund.adminNote}</p>
+                                    <p className="text-sm leading-7 text-gray-800">{selectedProductRefund.adminNote}</p>
                                 </div>
                             )}
                         </div>
 
                         {/* Modal Actions */}
-                        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3 sticky bottom-0 bg-white rounded-b-2xl">
+                        <div className="sticky bottom-0 flex flex-col-reverse gap-3 border-t border-gray-100 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                             <button
                                 onClick={() => setSelectedProductRefund(null)}
                                 className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium"
@@ -1028,7 +1030,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                             )}
                             {selectedProductRefund.status === 'processing' && (
                                 <>
-                                    <span className="text-xs text-blue-600 mr-auto">Product pickup in progress</span>
+                                    <span className="text-xs text-blue-600 sm:mr-auto">Product pickup in progress</span>
                                     <button
                                         onClick={() => {
                                             setActionModal({
@@ -1056,6 +1058,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                                 </>
                             )}
                         </div>
+                    </div>
                     </div>
                 </div>
             )}

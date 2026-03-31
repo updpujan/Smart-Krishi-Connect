@@ -265,13 +265,14 @@ const VendorMessages: React.FC = () => {
         return conversation.participants.find(p => p._id !== user?._id) || conversation.participants[0];
     };
 
-    if (loading) return <div className="p-8 text-center text-gray-500">Loading messages...</div>;
+    if (loading) return <div className="page-shell text-center text-gray-500">Loading messages...</div>;
 
     return (
-        <div className="flex h-full min-h-[500px] bg-gray-100 relative">
+        <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
             {error && <div className="absolute top-0 left-0 w-full z-50"><Message type="error" message={error} onClose={() => setError('')} /></div>}
+            <div className="flex min-h-[70vh] flex-col lg:flex-row">
             {/* Sidebar - Conversations List */}
-            <div className="w-1/3 min-w-[300px] border-r border-gray-200 bg-white flex flex-col">
+            <div className={`${activeConversation ? 'hidden lg:flex' : 'flex'} w-full flex-col border-b border-gray-200 bg-white lg:w-[20rem] lg:min-w-[20rem] lg:border-b-0 lg:border-r`}>
                 <div className="p-4 border-b border-gray-200">
                     <h2 className="text-xl font-bold text-gray-800">Messages</h2>
                     {isConnected && (
@@ -319,7 +320,7 @@ const VendorMessages: React.FC = () => {
                                                                 e.stopPropagation();
                                                                 setOpenConvMenuId(openConvMenuId === conv._id ? null : conv._id);
                                                             }}
-                                                            className="p-1 rounded-full hover:bg-gray-200 text-gray-400 hover:text-gray-600 opacity-0 group-hover/conv:opacity-100 transition-opacity bg-transparent border-none cursor-pointer"
+                                                            className="rounded-full bg-transparent p-1 text-gray-400 transition-opacity hover:bg-gray-200 hover:text-gray-600 lg:opacity-0 lg:group-hover/conv:opacity-100"
                                                         >
                                                             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                                                                 <circle cx="10" cy="4" r="1.5" />
@@ -359,11 +360,21 @@ const VendorMessages: React.FC = () => {
             </div>
 
             {/* Main Chat Area */}
-            <div className="flex-1 flex flex-col bg-gray-50">
+            <div className={`${activeConversation ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col bg-gray-50`}>
                 {activeConversation ? (
                     <>
                         {/* Header */}
-                        <div className="p-4 bg-white border-b border-gray-200 flex items-center gap-3 shadow-sm z-10">
+                        <div className="flex items-center gap-3 border-b border-gray-200 bg-white p-4 shadow-sm z-10">
+                            <button
+                                type="button"
+                                onClick={() => setActiveConversation(null)}
+                                className="rounded-lg border border-gray-200 p-2 text-gray-600 transition-colors hover:bg-gray-50 lg:hidden"
+                                aria-label="Back to conversations"
+                            >
+                                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
                             <img
                                 src={getOtherParticipant(activeConversation)?.avatar
                                     ? `http://localhost:5000/${getOtherParticipant(activeConversation)?.avatar}`
@@ -395,7 +406,7 @@ const VendorMessages: React.FC = () => {
                         </div>
 
                         {/* Messages */}
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4" onClick={() => { setOpenMenuId(null); setOpenConvMenuId(null); }}>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-4 sm:p-4" onClick={() => { setOpenMenuId(null); setOpenConvMenuId(null); }}>
                             {messages.map((msg) => {
                                 const isMe = msg.sender._id === user?._id;
                                 return (
@@ -409,7 +420,7 @@ const VendorMessages: React.FC = () => {
                                         )}
                                         <div className="relative group">
                                             <div
-                                                className={`max-w-[70%] px-4 py-2 rounded-2xl shadow-sm ${isMe
+                                                className={`max-w-[85%] px-4 py-2 rounded-2xl shadow-sm sm:max-w-[70%] ${isMe
                                                     ? 'bg-[#2d5016] text-white rounded-br-none'
                                                     : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
                                                     }`}
@@ -460,7 +471,7 @@ const VendorMessages: React.FC = () => {
 
                         {/* Input */}
                         <div className="p-4 bg-white border-t border-gray-200">
-                            <form onSubmit={handleSendMessage} className="flex gap-2">
+                            <form onSubmit={handleSendMessage} className="flex flex-col gap-2 sm:flex-row">
                                 <input
                                     type="text"
                                     value={newMessage}
@@ -474,7 +485,7 @@ const VendorMessages: React.FC = () => {
                                 <button
                                     type="submit"
                                     disabled={!newMessage.trim()}
-                                    className="bg-[#2d5016] text-white p-2 rounded-full hover:bg-[#1e3a0f] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    className="self-end rounded-full bg-[#2d5016] p-2 text-white transition-colors hover:bg-[#1e3a0f] disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
                                 >
                                     <svg className="w-6 h-6 transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
@@ -492,6 +503,7 @@ const VendorMessages: React.FC = () => {
                         <p className="mt-2 text-sm">Select a conversation from the sidebar to start chatting.</p>
                     </div>
                 )}
+            </div>
             </div>
         </div>
     );

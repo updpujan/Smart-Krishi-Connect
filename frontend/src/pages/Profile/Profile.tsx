@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-import { User, RoleApplication, PaymentMethod, DeliveryAddress } from '../../types';
+import { User, RoleApplication, DeliveryAddress } from '../../types';
 import Message from '../../components/Message';
 
 const Profile: React.FC = () => {
@@ -290,7 +290,8 @@ const Profile: React.FC = () => {
         {/* Tabs */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200">
-            <nav className="flex">
+            <div className="overflow-x-auto">
+            <nav className="flex min-w-max">
               {tabs.map(tab => (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                   className={`px-5 py-4 text-sm font-medium border-b-2 transition-colors bg-transparent cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === tab.key ? 'border-[#2d5016] text-[#2d5016]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
@@ -301,6 +302,7 @@ const Profile: React.FC = () => {
                 </button>
               ))}
             </nav>
+            </div>
           </div>
 
           <div className="p-6 sm:p-8">

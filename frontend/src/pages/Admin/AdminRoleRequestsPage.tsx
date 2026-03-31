@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { RoleApplication } from '../../types';
+import ReviewReasonModal from '../../components/Admin/ReviewReasonModal';
 
 const AdminRoleRequestsPage: React.FC = () => {
   const [applications, setApplications] = useState<RoleApplication[]>([]);
@@ -8,6 +9,10 @@ const AdminRoleRequestsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [showDocumentModal, setShowDocumentModal] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState<{ path: string; type: string } | null>(null);
+  const [selectedApplication, setSelectedApplication] = useState<RoleApplication | null>(null);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   useEffect(() => {
     fetchApplications();
@@ -103,12 +108,45 @@ const AdminRoleRequestsPage: React.FC = () => {
 
   const handleReviewApplication = async (id: string, status: 'approved' | 'rejected', reason?: string) => {
     try {
+      setReviewLoading(true);
       const response = await api.put(`/role-applications/${id}`, { status, rejectionReason: reason });
       if (response.data.success) {
-        fetchApplications();
+        await fetchApplications();
+        return true;
       }
     } catch (error) {
       console.error('Error reviewing application:', error);
+    } finally {
+      setReviewLoading(false);
+    }
+
+    return false;
+  };
+
+  const openRejectModal = (application: RoleApplication) => {
+    setSelectedApplication(application);
+    setRejectionReason('');
+    setShowRejectModal(true);
+  };
+
+  const closeRejectModal = () => {
+    if (reviewLoading) {
+      return;
+    }
+
+    setShowRejectModal(false);
+    setSelectedApplication(null);
+    setRejectionReason('');
+  };
+
+  const confirmReject = async () => {
+    if (!selectedApplication || !rejectionReason.trim()) {
+      return;
+    }
+
+    const success = await handleReviewApplication(selectedApplication._id, 'rejected', rejectionReason.trim());
+    if (success) {
+      closeRejectModal();
     }
   };
 
@@ -121,18 +159,18 @@ const AdminRoleRequestsPage: React.FC = () => {
     : applications.filter(app => app.status === activeTab);
 
   return (
-    <div className="p-8 min-h-full">
+    <div className="page-shell-wide space-y-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 mb-2">Role Applications</h1>
+        <h1 className="mb-2 text-2xl font-bold text-gray-800 sm:text-3xl">Role Request Management</h1>
         <p className="text-gray-600">Review and manage role application requests</p>
       </div>
 
       {/* Tabs */}
-      <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-        <div className="flex gap-2 border-b border-gray-200">
+      <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+        <div className="flex min-w-max gap-2 overflow-x-auto border-b border-gray-200 pb-1">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'all'
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'all'
               ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
               : 'text-gray-600 hover:text-[#2d5016]'
               }`}
@@ -141,7 +179,7 @@ const AdminRoleRequestsPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('pending')}
-            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'pending'
               ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
               : 'text-gray-600 hover:text-[#2d5016]'
               }`}
@@ -150,7 +188,7 @@ const AdminRoleRequestsPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('approved')}
-            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'approved'
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'approved'
               ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
               : 'text-gray-600 hover:text-[#2d5016]'
               }`}
@@ -159,7 +197,7 @@ const AdminRoleRequestsPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('rejected')}
-            className={`px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
+            className={`whitespace-nowrap px-4 py-2 font-medium transition-colors ${activeTab === 'rejected'
               ? 'border-b-2 border-[#2d5016] text-[#2d5016]'
               : 'text-gray-600 hover:text-[#2d5016]'
               }`}
@@ -171,16 +209,16 @@ const AdminRoleRequestsPage: React.FC = () => {
 
       {/* Applications List */}
       {filteredApps.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+        <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm sm:p-8">
           <p className="text-gray-600">No {activeTab === 'all' ? '' : activeTab} applications found</p>
         </div>
       ) : (
         <div className="space-y-4">
           {filteredApps.map((app) => (
-            <div key={app._id} className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex justify-between items-start gap-8 flex-col md:flex-row">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
+            <div key={app._id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+                <div className="flex-1 space-y-4">
+                  <div className="flex flex-wrap items-center gap-3">
                     <h4 className="text-[#2d5016] text-lg font-semibold">{app.user.name}</h4>
                     <span className={`px-3 py-1 rounded text-xs font-medium ${app.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                       app.status === 'approved' ? 'bg-green-100 text-green-800' :
@@ -189,38 +227,42 @@ const AdminRoleRequestsPage: React.FC = () => {
                       {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
                     </span>
                   </div>
-                  <p className="text-gray-600 mb-1">Email: {app.user.email}</p>
-                  {app.user.phone && <p className="text-gray-600 mb-1">Phone: {app.user.phone}</p>}
-                  <p className="text-gray-600 mb-1">Role: <strong className="capitalize">{app.role}</strong></p>
-                  <p className="text-gray-600 mb-1">Applied: {app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}</p>
+                  <div className="space-y-1.5 text-sm leading-6 text-gray-600">
+                    <p><strong className="font-medium text-gray-800">Email:</strong> {app.user.email}</p>
+                    {app.user.phone && <p><strong className="font-medium text-gray-800">Phone:</strong> {app.user.phone}</p>}
+                    <p><strong className="font-medium text-gray-800">Role:</strong> <span className="capitalize">{app.role}</span></p>
+                    <p><strong className="font-medium text-gray-800">Applied:</strong> {app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}</p>
+                  </div>
 
                   {app.status !== 'pending' && (
-                    <div className="mt-3 p-3 bg-gray-50 rounded">
-                      <p className="text-sm text-gray-600">
+                    <div className="rounded-xl bg-gray-50 p-4">
+                      <div className="space-y-2 text-sm leading-6 text-gray-600">
+                      <p>
                         <strong>Reviewed by:</strong> {typeof app.reviewedBy === 'object' && app.reviewedBy ? app.reviewedBy.name : 'N/A'}
                       </p>
                       {app.reviewedAt && (
-                        <p className="text-sm text-gray-600">
+                        <p>
                           <strong>Reviewed on:</strong> {new Date(app.reviewedAt).toLocaleString()}
                         </p>
                       )}
                       {app.status === 'rejected' && app.rejectionReason && (
-                        <p className="text-sm text-red-600 mt-2">
+                        <p className="text-red-600">
                           <strong>Rejection Reason:</strong> {app.rejectionReason}
                         </p>
                       )}
+                      </div>
                     </div>
                   )}
 
                   {app.additionalInfo && Object.keys(app.additionalInfo).length > 0 && (() => {
                     const formattedInfo = formatAdditionalInfo(app.additionalInfo);
                     return (
-                      <div className="mt-4 p-4 bg-gray-50 rounded">
+                      <div className="mt-4 rounded-xl bg-gray-50 p-4">
                         <strong className="block mb-2">Additional Info:</strong>
                         {formattedInfo.length > 0 ? (
                           <div className="mt-2 space-y-2">
                             {formattedInfo.map((item, index) => (
-                              <div key={index} className="text-sm">
+                              <div key={index} className="text-sm leading-6">
                                 <span className="font-medium text-gray-700">{item.label}:</span>{' '}
                                 <span className="text-gray-600">{String(item.value)}</span>
                               </div>
@@ -243,7 +285,7 @@ const AdminRoleRequestsPage: React.FC = () => {
                                 displayValue = String(value);
                               }
                               return (
-                                <div key={key} className="text-sm">
+                                <div key={key} className="text-sm leading-6">
                                   <span className="font-medium text-gray-700">{label}:</span>{' '}
                                   <span className="text-gray-600">{displayValue}</span>
                                 </div>
@@ -269,7 +311,7 @@ const AdminRoleRequestsPage: React.FC = () => {
                             <button
                               key={index}
                               onClick={() => handleViewDocument(docPath, docType)}
-                              className="flex items-center gap-2 text-[#2d5016] no-underline px-3 py-2 bg-green-100 rounded text-sm hover:bg-green-200 border-none cursor-pointer transition-colors"
+                              className="flex items-center gap-2 rounded-lg bg-green-100 px-3 py-2 text-left text-sm text-[#2d5016] transition-colors hover:bg-green-200"
                             >
                               <span className="font-medium">{docType}</span>
                               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -285,21 +327,18 @@ const AdminRoleRequestsPage: React.FC = () => {
                 </div>
 
                 {app.status === 'pending' && (
-                  <div className="flex flex-col gap-2 md:flex-row">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row xl:flex-col">
                     <button
-                      onClick={() => handleReviewApplication(app._id, 'approved')}
-                      className="bg-green-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-green-600"
+                      onClick={() => { void handleReviewApplication(app._id, 'approved'); }}
+                      disabled={reviewLoading}
+                      className="rounded-lg bg-green-500 px-4 py-2 text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Approve
                     </button>
                     <button
-                      onClick={() => {
-                        const reason = prompt('Enter rejection reason:');
-                        if (reason) {
-                          handleReviewApplication(app._id, 'rejected', reason);
-                        }
-                      }}
-                      className="bg-red-500 text-white px-4 py-2 rounded border-none cursor-pointer font-medium transition-colors hover:bg-red-600"
+                      onClick={() => openRejectModal(app)}
+                      disabled={reviewLoading}
+                      className="rounded-lg bg-red-500 px-4 py-2 text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Reject
                     </button>
@@ -313,14 +352,15 @@ const AdminRoleRequestsPage: React.FC = () => {
 
       {/* Document Viewer Modal */}
       {showDocumentModal && selectedDocument && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4">
+          <div className="flex min-h-full items-start justify-center sm:items-center">
+          <div className="flex max-h-[calc(100vh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)]">
             {/* Modal Header */}
-            <div className="flex justify-between items-center p-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-[#2d5016]">
+            <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-lg font-semibold text-[#2d5016] sm:text-xl">
                 {selectedDocument.type}
               </h3>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <a
                   href={`http://localhost:5000/${selectedDocument.path}`}
                   target="_blank"
@@ -345,7 +385,7 @@ const AdminRoleRequestsPage: React.FC = () => {
             </div>
 
             {/* Document Content */}
-            <div className="flex-1 overflow-auto p-4 bg-gray-100">
+            <div className="flex-1 overflow-auto bg-gray-100 p-3 sm:p-4">
               {(() => {
                 const documentUrl = `http://localhost:5000/${selectedDocument.path}`;
                 const isPdf = selectedDocument.path.toLowerCase().endsWith('.pdf');
@@ -356,7 +396,7 @@ const AdminRoleRequestsPage: React.FC = () => {
                   return (
                     <iframe
                       src={documentUrl}
-                      className="w-full h-[70vh] rounded border border-gray-300"
+                      className="h-[60vh] w-full rounded border border-gray-300 sm:h-[70vh]"
                       title="PDF Document Viewer"
                     />
                   );
@@ -408,15 +448,28 @@ const AdminRoleRequestsPage: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-gray-200 text-sm text-gray-500">
+            <div className="break-all border-t border-gray-200 p-4 text-sm text-gray-500">
               File: {selectedDocument.path.split('/').pop()}
             </div>
           </div>
+          </div>
         </div>
       )}
+
+      <ReviewReasonModal
+        open={showRejectModal}
+        title="Reject Role Application"
+        description={selectedApplication ? `Provide a short reason for rejecting ${selectedApplication.user.name}'s request.` : 'Provide a short reason for rejecting this role application.'}
+        value={rejectionReason}
+        confirmLabel="Reject Application"
+        confirmTone="danger"
+        submitting={reviewLoading}
+        onChange={setRejectionReason}
+        onClose={closeRejectModal}
+        onConfirm={() => { void confirmReject(); }}
+      />
     </div>
   );
 };
 
 export default AdminRoleRequestsPage;
-

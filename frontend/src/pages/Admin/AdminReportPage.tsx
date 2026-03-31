@@ -742,8 +742,8 @@ const AdminReportPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-gray-100 p-6">
-      <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+    <div className="page-shell-wide space-y-6">
+      <div className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="overflow-x-auto">
           <div className="flex min-w-max gap-2">
             {moduleTabs.map((module) => (
@@ -762,7 +762,7 @@ const AdminReportPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-4 xl:flex-row xl:items-center">
+        <div className="mt-6 flex flex-col gap-4 xl:flex-row xl:items-end">
           <div className="relative flex-1">
             <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -778,7 +778,7 @@ const AdminReportPage: React.FC = () => {
 
           {!isLookupOnlyModule && (
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="min-w-[180px]">
+              <div className="min-w-[180px] sm:min-w-[180px]">
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Sort</label>
                 <select
                   value={sortBy}
@@ -797,7 +797,7 @@ const AdminReportPage: React.FC = () => {
                 </select>
               </div>
 
-              <div className="min-w-[160px]">
+              <div className="min-w-[160px] sm:min-w-[160px]">
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Filters</label>
                 <button
                   onClick={() => { void openFilterPanel(); }}
@@ -872,8 +872,9 @@ const AdminReportPage: React.FC = () => {
               </div>
             ) : (
               <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
+                <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+                <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                  <table className="w-full min-w-[960px] divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
                         {resultColumns.map((column) => (
@@ -898,7 +899,7 @@ const AdminReportPage: React.FC = () => {
                         >
                           {resultColumns.map((column) => (
                             <td key={column.key} className="px-4 py-3 text-sm text-gray-700">
-                              <div className="max-w-[280px] truncate">
+                              <div className="max-w-[200px] truncate sm:max-w-[280px]">
                                 {column.render(result)}
                               </div>
                             </td>
@@ -945,12 +946,12 @@ const AdminReportPage: React.FC = () => {
       )}
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/45 p-4" onClick={closeDetailModal}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={closeDetailModal}>
           <div
-            className="relative mx-auto my-6 flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+            className="relative mx-auto my-3 flex max-h-[calc(100vh-1.5rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:my-6 sm:max-h-[calc(100vh-2rem)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-5">
+            <div className="flex flex-col gap-4 border-b border-gray-200 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:py-5">
               <div>
                 <div className="flex flex-wrap gap-2">
                   <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-700">
@@ -967,11 +968,11 @@ const AdminReportPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <h2 className="mt-3 text-2xl font-bold text-gray-900">
+                <h2 className="mt-3 text-xl font-bold text-gray-900 sm:text-2xl">
                   {detailLoading ? 'Loading record...' : (detailData?.title || 'Record Details')}
                 </h2>
                 {detailData?.subtitle && (
-                  <p className="mt-1 text-sm text-gray-500">{detailData.subtitle}</p>
+                  <p className="mt-1 text-sm leading-6 text-gray-500">{detailData.subtitle}</p>
                 )}
               </div>
               <button
@@ -983,7 +984,7 @@ const AdminReportPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gray-50 px-6 py-6">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gray-50 px-4 py-4 sm:px-6 sm:py-6">
               {detailLoading ? (
                 <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">
                   Loading full details...
@@ -999,7 +1000,7 @@ const AdminReportPage: React.FC = () => {
                       {detailData.overview.map((field) => (
                         <div key={field.label} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
                           <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{field.label}</p>
-                          <p className="mt-2 text-sm font-medium text-gray-800 break-words">
+                          <p className="mt-2 break-words text-sm font-medium leading-6 text-gray-800">
                             {formatPopupValue(field.value)}
                           </p>
                         </div>
@@ -1012,7 +1013,7 @@ const AdminReportPage: React.FC = () => {
                       <div className="border-b border-gray-200 px-5 py-4">
                         <h3 className="text-lg font-semibold text-gray-900">{section.title}</h3>
                         {section.description && (
-                          <p className="mt-1 text-sm text-gray-500">{section.description}</p>
+                          <p className="mt-1 text-sm leading-6 text-gray-500">{section.description}</p>
                         )}
                       </div>
 
@@ -1021,15 +1022,15 @@ const AdminReportPage: React.FC = () => {
                           {(section.fields || []).map((field) => (
                             <div key={field.label} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
                               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{field.label}</p>
-                              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-700">
+                              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
                                 {formatPopupValue(field.value)}
                               </p>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <div className="overflow-x-auto">
-                          <table className="min-w-full divide-y divide-gray-200">
+                        <div className="-mx-5 overflow-x-auto px-5">
+                          <table className="w-full min-w-[720px] divide-y divide-gray-200">
                             <thead className="bg-gray-50">
                               <tr>
                                 {(section.columns || []).map((column) => (
@@ -1047,7 +1048,7 @@ const AdminReportPage: React.FC = () => {
                                 <tr key={`${section.key}-${rowIndex}`}>
                                   {(section.columns || []).map((column) => (
                                     <td key={column.key} className="px-4 py-3 align-top text-sm text-gray-700">
-                                      <div className="max-w-[280px] whitespace-pre-wrap break-words">
+                                      <div className="max-w-[220px] whitespace-pre-wrap break-words sm:max-w-[280px]">
                                         {formatPopupValue(row[column.key] ?? null)}
                                       </div>
                                     </td>
@@ -1068,15 +1069,15 @@ const AdminReportPage: React.FC = () => {
       )}
 
       {filterPanelOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40" onClick={closeFilterPanel}>
+        <div className="fixed inset-0 z-50 bg-black/70" onClick={closeFilterPanel}>
           <div
-            className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+            className="absolute right-0 top-0 flex h-full w-full flex-col bg-white shadow-2xl sm:max-w-xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">Filters</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm leading-6 text-gray-500">
                   Choose any filters you want for {moduleTabs.find((module) => module.key === selectedModule)?.label}. Only filters with real available values are shown here.
                 </p>
               </div>
@@ -1085,7 +1086,7 @@ const AdminReportPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-5">
+            <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
               {filterPanelLoading ? (
                 <div className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
                   Loading filter options...
@@ -1157,7 +1158,7 @@ const AdminReportPage: React.FC = () => {
               )}
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-gray-200 px-6 py-5 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-4 sm:flex-row sm:justify-end sm:px-6 sm:py-5">
               <button
                 onClick={resetDraftFilters}
                 className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"

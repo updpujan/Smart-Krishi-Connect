@@ -151,14 +151,16 @@ const FarmWeather: React.FC = () => {
         throw new Error('No live weather data returned');
       }
 
+      const current = data.current;
+
       setForm(prev => ({
         ...prev,
         field: fieldId ?? prev.field,
-        date: data.current?.time?.slice(0, 10) || formatDateInputValue(new Date()),
-        temperature: String(data.current.temperature_2m ?? ''),
-        humidity: String(data.current.relative_humidity_2m ?? ''),
-        rainfall: String(data.current.precipitation ?? ''),
-        windSpeed: data.current.wind_speed_10m != null ? String(data.current.wind_speed_10m) : '',
+        date: current.time?.slice(0, 10) || formatDateInputValue(new Date()),
+        temperature: String(current.temperature_2m ?? ''),
+        humidity: String(current.relative_humidity_2m ?? ''),
+        rainfall: String(current.precipitation ?? ''),
+        windSpeed: current.wind_speed_10m != null ? String(current.wind_speed_10m) : '',
       }));
       setAutoSource(sourceLabel);
     } catch (err: any) {

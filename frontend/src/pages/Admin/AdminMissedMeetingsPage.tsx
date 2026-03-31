@@ -201,7 +201,7 @@ const formatDeliveryAddress = (address?: DeliveryAddress) => {
 const DetailItem: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="border-b border-gray-100 py-3 last:border-b-0">
     <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p>
-    <div className="mt-1 text-sm text-gray-700">{value || 'N/A'}</div>
+    <div className="mt-1 text-sm leading-6 text-gray-700">{value || 'N/A'}</div>
   </div>
 );
 
@@ -212,7 +212,7 @@ const SummaryCard: React.FC<{ label: string; value: React.ReactNode; valueClassN
 }) => (
   <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
     <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p>
-    <div className={`mt-2 text-lg font-semibold ${valueClassName}`}>{value}</div>
+    <div className={`mt-2 text-lg font-semibold leading-7 ${valueClassName}`}>{value}</div>
   </div>
 );
 
@@ -375,10 +375,11 @@ const AdminMissedMeetingsPage: React.FC = () => {
   const isCompletedView = selectedMeeting ? isCompletedMissedRecord(selectedMeeting) : false;
 
   return (
-    <div className="p-6">
+    <div className="page-shell-wide space-y-6">
       <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="w-full overflow-x-auto">
+            <div className="flex min-w-max gap-2">
               {([
                 { key: 'all', label: 'All', count: counts.all },
                 { key: 'pending', label: 'Missed', count: counts.pending },
@@ -394,12 +395,13 @@ const AdminMissedMeetingsPage: React.FC = () => {
                       : option.key === 'completed'
                         ? 'bg-green-600 text-white'
                         : 'bg-[#2d5016] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
                 {option.label} ({option.count})
               </button>
             ))}
+            </div>
           </div>
 
           <div className="relative w-full max-w-md">
@@ -424,7 +426,8 @@ const AdminMissedMeetingsPage: React.FC = () => {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
+        <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[1100px]">
             <thead>
               <tr className="border-b bg-gray-50">
@@ -494,12 +497,13 @@ const AdminMissedMeetingsPage: React.FC = () => {
       </div>
 
       {detailsOpen && selectedMeeting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={closeDetails}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-4" onClick={closeDetails}>
+          <div className="flex min-h-full items-start justify-center sm:items-center">
           <div
-            className="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-3xl bg-gray-50 shadow-2xl"
+            className="max-h-[calc(100vh-1.5rem)] w-full max-w-6xl overflow-y-auto rounded-3xl bg-gray-50 shadow-2xl sm:max-h-[calc(100vh-2rem)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
+            <div className="sticky top-0 z-10 flex flex-col gap-4 border-b border-gray-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2 className="text-xl font-bold text-gray-800">Meeting Details</h2>
                 <p className="text-sm text-gray-500">
@@ -511,7 +515,7 @@ const AdminMissedMeetingsPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="space-y-6 p-6">
+            <div className="space-y-6 p-4 sm:p-6">
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <SummaryCard
                   label="Meeting Status"
@@ -552,7 +556,7 @@ const AdminMissedMeetingsPage: React.FC = () => {
                         {selectedMeeting.package.customFields.map((field, index) => (
                           <div key={`${field.topic}-${index}`} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                             <p className="font-medium text-gray-800">{field.topic}</p>
-                            <p className="mt-1 text-sm text-gray-600">{field.description}</p>
+                            <p className="mt-1 text-sm leading-6 text-gray-600">{field.description}</p>
                           </div>
                         ))}
                       </div>
@@ -612,13 +616,13 @@ const AdminMissedMeetingsPage: React.FC = () => {
                               {entry.status}
                             </span>
                           </div>
-                          <p className="mt-2 text-sm text-gray-600">
+                          <p className="mt-2 text-sm leading-6 text-gray-600">
                             Old: {formatDate(entry.oldDate)} | {entry.oldStartTime} - {entry.oldEndTime}
                           </p>
-                          <p className="text-sm text-gray-600">
+                          <p className="text-sm leading-6 text-gray-600">
                             New: {entry.newDate ? formatDate(entry.newDate) : 'N/A'} | {entry.newStartTime || 'N/A'} - {entry.newEndTime || 'N/A'}
                           </p>
-                          <p className="mt-2 text-sm text-gray-700">{entry.reason}</p>
+                          <p className="mt-2 text-sm leading-6 text-gray-700">{entry.reason}</p>
                           <p className="mt-1 text-xs text-gray-500">Requested at {formatDateTime(entry.requestedAt)}</p>
                           {entry.rejectionReason && (
                             <p className="mt-1 text-xs text-red-600">Rejection reason: {entry.rejectionReason}</p>
@@ -637,7 +641,7 @@ const AdminMissedMeetingsPage: React.FC = () => {
                   {action === 'reschedule' && !isCompletedView && (
                     <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-4">
                       <p className="text-sm font-semibold text-yellow-800">Choose the new meeting slot</p>
-                      <div className="mt-4 grid gap-4 md:grid-cols-3">
+                      <div className="mt-4 grid gap-4 sm:grid-cols-3">
                         <div>
                           <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">New Date</label>
                           <input
@@ -742,6 +746,7 @@ const AdminMissedMeetingsPage: React.FC = () => {
                 </div>
               </SectionCard>
             </div>
+          </div>
           </div>
         </div>
       )}

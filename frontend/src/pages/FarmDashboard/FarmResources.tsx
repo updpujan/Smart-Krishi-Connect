@@ -114,43 +114,43 @@ const FarmResources: React.FC = () => {
   ].filter(area => area.total > 0);
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="page-shell space-y-6 2xl:space-y-8">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#2d5016] flex items-center gap-2">📋 Farm Details</h1>
-          <p className="text-gray-500 text-sm mt-1">Manage your fields, land parcels, and farm information.</p>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-[#2d5016] 2xl:text-3xl">📋 Farm Details</h1>
+          <p className="mt-1 text-sm text-gray-500 2xl:text-base">Manage your fields, land parcels, and farm information.</p>
         </div>
         <button onClick={() => { setShowForm(true); setEditId(null); setForm(emptyField); }}
-          className="flex items-center gap-2 bg-[#2d5016] text-white px-4 py-2 rounded-lg hover:bg-[#4a7c2a] transition-colors text-sm font-medium">
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2d5016] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2a] sm:w-auto">
           <span>+</span> Add Field
         </button>
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 shadow-sm">
-          <p className="text-3xl font-bold text-[#2d5016]">{fields.length}</p>
-          <p className="text-xs text-gray-500 mt-1">Total Fields</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:gap-5">
+        <div className="rounded-2xl border border-green-200 bg-green-50 p-4 shadow-sm 2xl:p-5">
+          <p className="text-3xl font-bold text-[#2d5016] 2xl:text-4xl">{fields.length}</p>
+          <p className="mt-1 text-xs text-gray-500 2xl:text-sm">Total Fields</p>
         </div>
-        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 shadow-sm">
-          <p className="text-3xl font-bold text-emerald-700">{activeFields}</p>
-          <p className="text-xs text-gray-500 mt-1">Active Fields</p>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm 2xl:p-5">
+          <p className="text-3xl font-bold text-emerald-700 2xl:text-4xl">{activeFields}</p>
+          <p className="mt-1 text-xs text-gray-500 2xl:text-sm">Active Fields</p>
         </div>
-        <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 shadow-sm">
-          <p className="text-xs text-gray-500">Total Area</p>
+        <div className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 shadow-sm 2xl:p-5">
+          <p className="text-xs text-gray-500 2xl:text-sm">Total Area</p>
           <div className="mt-2 space-y-2">
             {areaBreakdown.length > 0 ? areaBreakdown.map(area => (
               <div key={area.key}>
-                <p className="text-2xl font-bold text-yellow-700">
-                  {area.total.toFixed(2)} <span className="text-sm font-semibold uppercase">{area.short}</span>
+                <p className="text-2xl font-bold text-yellow-700 2xl:text-3xl">
+                  {area.total.toFixed(2)} <span className="text-sm font-semibold uppercase 2xl:text-base">{area.short}</span>
                 </p>
-                <p className="text-xs text-gray-500">{area.label} total</p>
+                <p className="text-xs text-gray-500 2xl:text-sm">{area.label} total</p>
               </div>
             )) : (
               <div>
-                <p className="text-2xl font-bold text-yellow-700">0.00 <span className="text-sm font-semibold uppercase">ha</span></p>
-                <p className="text-xs text-gray-500">No field area added yet</p>
+                <p className="text-2xl font-bold text-yellow-700 2xl:text-3xl">0.00 <span className="text-sm font-semibold uppercase 2xl:text-base">ha</span></p>
+                <p className="text-xs text-gray-500 2xl:text-sm">No field area added yet</p>
               </div>
             )}
           </div>
@@ -276,7 +276,7 @@ const FarmResources: React.FC = () => {
             {fields.map(f => (
               <div key={f._id} className="bg-white border border-gray-200 rounded-2xl shadow-sm">
                 <div
-                  className="p-5 flex items-center justify-between cursor-pointer"
+                  className="flex cursor-pointer flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
                   onClick={() => setExpandedField(expandedField === f._id ? null : f._id)}>
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center text-2xl">🏡</div>
@@ -288,7 +288,7 @@ const FarmResources: React.FC = () => {
                       <p className="text-sm text-gray-500">{f.area} {f.unit}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {f.soilType && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">{f.soilType}</span>}
                     {f.irrigationType && <span className="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full capitalize">{f.irrigationType}</span>}
                     <button onClick={e => { e.stopPropagation(); handleEdit(f); }} className="text-gray-400 hover:text-[#2d5016] p-1">
@@ -307,7 +307,7 @@ const FarmResources: React.FC = () => {
                   </div>
                 </div>
                 {expandedField === f._id && (
-                  <div className="border-t border-gray-100 p-5 grid grid-cols-2 sm:grid-cols-3 gap-4 bg-gray-50 rounded-b-2xl">
+                  <div className="grid grid-cols-1 gap-4 rounded-b-2xl border-t border-gray-100 bg-gray-50 p-5 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                       <p className="text-xs text-gray-400">Soil Type</p>
                       <p className="text-sm font-semibold text-gray-700">{f.soilType || '—'}</p>

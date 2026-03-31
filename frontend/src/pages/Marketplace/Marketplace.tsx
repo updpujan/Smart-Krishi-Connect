@@ -64,14 +64,14 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
   const canCreateProduct = isAuthenticated && user && (user.roles.includes('farmer') || user.roles.includes('organization'));
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-4 flex-col sm:flex-row gap-4">
-          <h1 className="text-[#2d5016] text-3xl font-bold">Marketplace</h1>
+    <div className="page-shell">
+      <div className="mb-8 2xl:mb-10">
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-3xl font-bold text-[#2d5016] 2xl:text-4xl">Marketplace</h1>
           {canCreateProduct && !isVendorView && (
             <Link
               to="/marketplace/create"
-              className="bg-[#2d5016] text-white px-6 py-3 rounded no-underline transition-colors hover:bg-[#4a7c2a] whitespace-nowrap"
+              className="w-full rounded bg-[#2d5016] px-6 py-3 text-center text-white no-underline transition-colors hover:bg-[#4a7c2a] sm:w-auto whitespace-nowrap"
             >
               + Add Product
             </Link>
@@ -81,18 +81,18 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
         {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
         {cartError && <Message type="error" message={cartError} onClose={() => setCartError('')} />}
 
-        <div className="flex gap-4 flex-wrap">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <input
             type="text"
             placeholder="Search products..."
             value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="px-3 py-2 border border-gray-300 rounded text-base flex-1 min-w-[200px]"
+            className="min-w-0 w-full flex-1 rounded border border-gray-300 px-3 py-2 text-base 2xl:px-4 2xl:py-3 2xl:text-lg"
           />
           <select
             value={filters.category}
             onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            className="px-3 py-2 border border-gray-300 rounded text-base min-w-[150px]"
+            className="w-full rounded border border-gray-300 px-3 py-2 text-base sm:w-auto sm:min-w-[11rem] 2xl:px-4 2xl:py-3 2xl:text-lg"
           >
             <option value="">All Categories</option>
             <option value="seeds">Seeds</option>
@@ -110,7 +110,7 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
           <select
             value={filters.type}
             onChange={(e) => setFilters({ ...filters, type: e.target.value })}
-            className="px-3 py-2 border border-gray-300 rounded text-base min-w-[150px]"
+            className="w-full rounded border border-gray-300 px-3 py-2 text-base sm:w-auto sm:min-w-[11rem] 2xl:px-4 2xl:py-3 2xl:text-lg"
           >
             <option value="">All Types</option>
             <option value="B2C">B2C</option>
@@ -124,7 +124,7 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 2xl:gap-5">
         {groupedProducts.length === 0 ? (
           <div className="col-span-full text-center py-16 text-gray-600">No products found</div>
         ) : (
@@ -143,8 +143,8 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
                   </svg>
                 </div>
               )}
-              <div className="p-4">
-                <h3 className="text-[#2d5016] mb-2 text-lg font-semibold">{product.name}</h3>
+              <div className="p-4 2xl:p-5">
+                <h3 className="mb-2 text-lg font-semibold text-[#2d5016] 2xl:text-xl">{product.name}</h3>
 
                 <div className="flex items-center gap-2 mb-3">
                   <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${product.category === 'seeds' ? 'bg-green-100 text-green-800' :
@@ -158,9 +158,9 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
 
                 <div className="mb-3">
                   {product.lowestPrice === product.highestPrice ? (
-                    <span className="text-xl font-bold text-[#2d5016]">Rs. {product.lowestPrice}</span>
+                    <span className="text-xl font-bold text-[#2d5016] 2xl:text-2xl">Rs. {product.lowestPrice}</span>
                   ) : (
-                    <span className="text-xl font-bold text-[#2d5016]">
+                    <span className="text-xl font-bold text-[#2d5016] 2xl:text-2xl">
                       Rs. {product.lowestPrice} - Rs. {product.highestPrice}
                     </span>
                   )}
@@ -171,12 +171,12 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-gray-600 2xl:text-[0.95rem]">
                       {product.count} {product.count === 1 ? 'vendor' : 'vendors'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1 text-[#2d5016]">
-                    <span className="text-sm font-medium">View All</span>
+                    <span className="text-sm font-medium 2xl:text-[0.95rem]">View All</span>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>

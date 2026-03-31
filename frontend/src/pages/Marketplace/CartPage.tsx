@@ -126,7 +126,7 @@ const CartPage: React.FC = () => {
 
     if (!isAuthenticated) {
         return (
-            <div className="p-8 text-center text-gray-600">
+            <div className="page-shell text-center text-gray-600">
                 <p className="mb-4">Please login to view your cart</p>
                 <button
                     onClick={() => navigate('/login')}
@@ -138,14 +138,14 @@ const CartPage: React.FC = () => {
         );
     }
 
-    if (loading) return <div className="p-16 text-center text-gray-500">Loading cart...</div>;
+    if (loading) return <div className="page-shell text-center text-gray-500">Loading cart...</div>;
 
     const totalAmount = calculateTotal();
     const cartWarnings = getCartWarnings();
     const hasIssues = cartWarnings.length > 0;
 
     return (
-        <div className="max-w-7xl mx-auto p-4 md:p-8">
+        <div className="page-shell">
             <h1 className="text-3xl font-bold text-[#2d5016] mb-8">Shopping Cart</h1>
 
             {successMessage && (
@@ -159,7 +159,7 @@ const CartPage: React.FC = () => {
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
                     <h3 className="text-red-700 font-semibold mb-2">⚠ Please fix the following issues before checkout:</h3>
                     <ul className="list-disc list-inside text-red-600 text-sm space-y-1">
-                        {cartWarnings.map((w, i) => (
+                        {cartWarnings.map((w) => (
                             <li key={`warning-${w.substring(0, 20)}`}>{w}</li>
                         ))}
                     </ul>
@@ -170,7 +170,7 @@ const CartPage: React.FC = () => {
                 <div className="flex flex-col lg:flex-row gap-8">
                     {/* Cart Items List */}
                     <div className="flex-1 bg-white rounded-lg shadow-md p-6">
-                        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
+                        <div className="mb-6 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
                             <h2 className="text-xl font-semibold text-gray-800">Items ({cart.items.length})</h2>
                             <button
                                 onClick={clearCart}
@@ -188,7 +188,7 @@ const CartPage: React.FC = () => {
                                 const minQty = item.product.type === 'B2B' && item.product.minQuantityB2B ? item.product.minQuantityB2B : 1;
 
                                 return (
-                                    <div key={item.product._id} className={`flex flex-col sm:flex-row items-center gap-4 py-4 border-b border-gray-100 last:border-0 ${isOverStock || isBelowMinB2B ? 'bg-red-50 rounded-lg p-3' : ''}`}>
+                                    <div key={item.product._id} className={`flex flex-col items-start gap-4 border-b border-gray-100 py-4 last:border-0 sm:flex-row sm:items-center ${isOverStock || isBelowMinB2B ? 'rounded-lg bg-red-50 p-3' : ''}`}>
                                         <img
                                             src={item.product.images?.[0] ? `http://localhost:5000/${item.product.images[0]}` : 'https://via.placeholder.com/100'}
                                             alt={item.product.name}
@@ -225,7 +225,7 @@ const CartPage: React.FC = () => {
                                             </button>
                                         </div>
 
-                                        <div className="w-24 text-right font-medium text-gray-800">
+                                        <div className="text-left font-medium text-gray-800 sm:w-24 sm:text-right">
                                             Rs. {((item.price || item.product.finalPrice || item.product.price) * item.quantity).toFixed(2)}
                                         </div>
 
@@ -245,7 +245,7 @@ const CartPage: React.FC = () => {
 
                     {/* Checkout Summary */}
                     <div className="w-full lg:w-96">
-                        <div className="bg-white rounded-lg shadow-md p-6 sticky top-8">
+                        <div className="rounded-lg bg-white p-6 shadow-md lg:sticky lg:top-8">
                             <h2 className="text-xl font-semibold text-gray-800 mb-6">Order Summary</h2>
 
                             <div className="space-y-3 mb-6 pb-6 border-b border-gray-100">
@@ -282,7 +282,7 @@ const CartPage: React.FC = () => {
                     </div>
                 </div>
             ) : (
-                <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                <div className="rounded-lg bg-white p-8 text-center shadow-md sm:p-12">
                     <svg className="w-24 h-24 mx-auto text-gray-300 mb-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
