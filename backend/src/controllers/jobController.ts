@@ -418,6 +418,7 @@ export const deleteJob = async (req: AuthRequest, res: Response): Promise<void> 
 
     job.status = 'deleted';
     job.deletedBy = req.user!._id;
+    job.deletedAt = new Date();
     await job.save();
 
     res.json({
@@ -464,6 +465,7 @@ export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> 
   try {
     const jobs = await Job.find({
       postedBy: req.user!._id,
+      status: { $ne: 'deleted' },
     }).populate('deletedBy', 'name').sort({ createdAt: -1 });
 
     const now = new Date();

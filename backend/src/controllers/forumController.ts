@@ -309,6 +309,7 @@ export const deleteForumPost = async (req: AuthRequest, res: Response): Promise<
 
     post.isDeleted = true;
     post.deletedBy = req.user._id;
+    post.deletedAt = new Date();
     await post.save();
 
     res.json({ success: true, message: 'Post deleted successfully' });
@@ -475,13 +476,18 @@ export const deleteComment = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    const deletedAt = new Date();
     comment.isDeleted = true;
+    comment.deletedBy = req.user._id;
+    comment.deletedAt = deletedAt;
 
     // Cascade: soft-delete all descendant replies
     const cascadeDelete = (parentId: string) => {
       post.comments.forEach((c: any) => {
         if (c.parentComment?.toString() === parentId && !c.isDeleted) {
           c.isDeleted = true;
+          c.deletedBy = req.user!._id;
+          c.deletedAt = deletedAt;
           cascadeDelete(c._id.toString());
         }
       });

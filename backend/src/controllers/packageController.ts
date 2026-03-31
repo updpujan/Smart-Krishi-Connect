@@ -304,6 +304,8 @@ export const deletePackage = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     pkg.status = 'deleted';
+    pkg.deletedBy = req.user._id;
+    pkg.deletedAt = new Date();
     await pkg.save();
 
     res.json({

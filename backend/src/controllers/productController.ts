@@ -306,6 +306,7 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
     product.isDeleted = true;
     product.isAvailable = false;
     product.deletedBy = req.user!._id;
+    product.deletedAt = new Date();
     await product.save();
 
     res.json({

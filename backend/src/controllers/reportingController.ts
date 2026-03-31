@@ -625,17 +625,70 @@ const getUserAccountStatus = (user: Record<string, unknown>) => {
   return 'Active';
 };
 
+const isDeletedRecord = (record: Record<string, unknown>) => (
+  record.isDeleted === true || String(record.status || '').toLowerCase() === 'deleted'
+);
+
+const getDeletionActorLabel = (value: unknown): string | null => {
+  if (!isMeaningfulValue(value)) return null;
+
+  if (value instanceof mongoose.Types.ObjectId) {
+    return String(value);
+  }
+
+  if (isPlainObject(value)) {
+    return summarizePlainObject(value) || String((value as Record<string, unknown>)._id || '');
+  }
+
+  return String(value);
+};
+
+const getDeletionTimestamp = (record: Record<string, unknown>) => {
+  if (isMeaningfulValue(record.deletedAt)) {
+    return record.deletedAt;
+  }
+
+  if (isDeletedRecord(record) && isMeaningfulValue(record.updatedAt)) {
+    return record.updatedAt;
+  }
+
+  return null;
+};
+
+const getDeletionAuditEntries = (record: Record<string, unknown>): Array<[string, unknown]> => {
+  if (!isDeletedRecord(record)) {
+    return [];
+  }
+
+  return [
+    ['Deleted By', getDeletionActorLabel(record.deletedBy)],
+    ['Deleted At', getDeletionTimestamp(record)],
+  ];
+};
+
+const buildDeletionAuditSection = (key: string, record: Record<string, unknown>, title = 'Deletion Audit') => (
+  buildFieldsSection(key, title, getDeletionAuditEntries(record))
+);
+
 const getPrimaryRecordStatus = (collectionName: string, record: Record<string, unknown>) => {
   if (collectionName === 'users') {
     return getUserAccountStatus(record);
   }
 
-  const directStatus = ['status', 'meetingStatus', 'paymentStatus', 'orderStatus', 'type']
+  if (isDeletedRecord(record)) {
+    return 'Deleted';
+  }
+
+  const directStatus = ['status', 'meetingStatus', 'paymentStatus', 'orderStatus']
     .map((key) => record[key])
     .find((value) => isMeaningfulValue(value));
 
   if (directStatus !== undefined) {
     return String(directStatus);
+  }
+
+  if (record.isDeleted === false) {
+    return 'Active';
   }
 
   return 'Record';
@@ -1802,10 +1855,15 @@ const buildGenericReportDetail = async (
     overview: buildDetailFields([
       ['Record Type', toCollectionLabel(collectionName)],
       ['Status', getPrimaryRecordStatus(collectionName, record)],
+      ['Deleted By', getDeletionActorLabel(record.deletedBy)],
+      ['Deleted At', getDeletionTimestamp(record)],
       ['Created At', record.createdAt],
       ['Updated At', record.updatedAt],
     ]),
-    sections: compactSections([baseSection]),
+    sections: compactSections([
+      buildDeletionAuditSection('deletion-audit', record),
+      baseSection,
+    ]),
   };
 };
 
@@ -1903,7 +1961,7 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
       type: product.type,
       category: product.category,
       stockLeft: product.quantity,
-      status: product.status,
+      status: getPrimaryRecordStatus('products', product),
       unitsSold: stats?.units || 0,
       orders: stats?.orders.size || 0,
       delivered: stats?.delivered || 0,
@@ -2112,7 +2170,10 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
   }
 
   const [product, orders, refundRequests, reviews, payments] = await Promise.all([
-    Product.findById(documentId).populate('seller', 'name email phone organizationName roles').lean<Record<string, unknown>>(),
+    Product.findById(documentId)
+      .populate('seller', 'name email phone organizationName roles')
+      .populate('deletedBy', 'name email')
+      .lean<Record<string, unknown>>(),
     Order.find({ 'items.product': documentId })
       .select('orderId buyer items totalAmount paymentStatus orderStatus createdAt')
       .populate('buyer', 'name email')
@@ -2192,7 +2253,10 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
       ['Product Type', product.type],
       ['Category', product.category],
       ['Stock Left', product.quantity],
-      ['Product Status', product.status],
+      ['Record Status', getPrimaryRecordStatus('products', product)],
+      ['Verification Status', product.status],
+      ['Deleted By', getDeletionActorLabel(product.deletedBy)],
+      ['Deleted At', getDeletionTimestamp(product)],
       ['Orders', totalOrders],
       ['Completed Orders', completedOrders],
       ['Units Sold', totalUnitsSold],
@@ -2207,10 +2271,12 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
         ['Final Price', product.finalPrice],
         ['Service Charge', product.serviceCharge],
         ['Stock Left', product.quantity],
-        ['Status', product.status],
+        ['Record Status', getPrimaryRecordStatus('products', product)],
+        ['Verification Status', product.status],
         ['Refundable', product.isRefundable],
         ['Created At', product.createdAt],
       ]),
+      buildDeletionAuditSection('product-deletion-audit', product),
       buildFieldsSection('seller', 'Seller', [
         ['Name', (product.seller as Record<string, unknown> | undefined)?.name],
         ['Email', (product.seller as Record<string, unknown> | undefined)?.email],
@@ -2364,7 +2430,10 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
   }
 
   const [job, applications] = await Promise.all([
-    Job.findById(documentId).populate('postedBy', 'name email phone organizationName').lean<Record<string, unknown>>(),
+    Job.findById(documentId)
+      .populate('postedBy', 'name email phone organizationName')
+      .populate('deletedBy', 'name email')
+      .lean<Record<string, unknown>>(),
     JobApplication.find({ job: documentId })
       .populate('applicant', 'name email phone')
       .populate('reviewedBy', 'name email')
@@ -2397,6 +2466,8 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
       ['Job Status', job.status],
       ['Posted By Type', job.postedByType],
       ['Categories', Array.isArray(job.category) ? job.category.join(', ') : null],
+      ['Deleted By', getDeletionActorLabel(job.deletedBy)],
+      ['Deleted At', getDeletionTimestamp(job)],
       ['Applications', applications.length],
       ['Deadline', job.deadline],
     ]),
@@ -2414,6 +2485,7 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
         ['Deadline', job.deadline],
         ['Created At', job.createdAt],
       ]),
+      buildDeletionAuditSection('job-deletion-audit', job),
       buildFieldsSection('poster', 'Posted By', [
         ['Name', (job.postedBy as Record<string, unknown> | undefined)?.name],
         ['Email', (job.postedBy as Record<string, unknown> | undefined)?.email],
@@ -2440,6 +2512,8 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
   const post = await ForumPost.findById(documentId)
     .populate('author', 'name email')
     .populate('comments.user', 'name email')
+    .populate('comments.deletedBy', 'name email')
+    .populate('deletedBy', 'name email')
     .lean<Record<string, unknown>>();
 
   if (!post) {
@@ -2452,6 +2526,8 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
     text: comment?.text,
     solution: comment?.isSolution ? 'Yes' : 'No',
     status: comment?.isDeleted ? 'Deleted' : 'Visible',
+    deletedBy: getDeletionActorLabel(comment?.deletedBy),
+    deletedAt: comment?.deletedAt || null,
     createdAt: comment?.createdAt,
   }));
 
@@ -2470,6 +2546,8 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
       ['Upvotes', Array.isArray(post.upvotes) ? post.upvotes.length : 0],
       ['Downvotes', Array.isArray(post.downvotes) ? post.downvotes.length : 0],
       ['Views', Array.isArray(post.viewedBy) ? post.viewedBy.length : 0],
+      ['Deleted By', getDeletionActorLabel(post.deletedBy)],
+      ['Deleted At', getDeletionTimestamp(post)],
     ]),
     sections: compactSections([
       buildFieldsSection('post', 'Post Details', [
@@ -2480,6 +2558,7 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
         ['Status', post.isDeleted ? 'Deleted' : 'Active'],
         ['Created At', post.createdAt],
       ]),
+      buildDeletionAuditSection('forum-post-deletion-audit', post),
       buildFieldsSection('author', 'Author', [
         ['Name', (post.author as Record<string, unknown> | undefined)?.name],
         ['Email', (post.author as Record<string, unknown> | undefined)?.email],
@@ -2489,6 +2568,8 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
         { key: 'text', label: 'Comment' },
         { key: 'solution', label: 'Solution' },
         { key: 'status', label: 'Status' },
+        { key: 'deletedBy', label: 'Deleted By' },
+        { key: 'deletedAt', label: 'Deleted At' },
         { key: 'createdAt', label: 'Created At' },
       ], commentRows),
     ]),
@@ -2501,7 +2582,10 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
   }
 
   const [pkg, bookings, subscriptions, ratings] = await Promise.all([
-    ExpertPackage.findById(documentId).populate('expert', 'name email phone organizationName').lean<Record<string, unknown>>(),
+    ExpertPackage.findById(documentId)
+      .populate('expert', 'name email phone organizationName')
+      .populate('deletedBy', 'name email')
+      .lean<Record<string, unknown>>(),
     Booking.find({ package: documentId }).populate('user', 'name email').lean<Array<Record<string, unknown>>>(),
     Subscription.find({ package: documentId }).populate('user', 'name email').lean<Array<Record<string, unknown>>>(),
     PackageRating.find({ package: documentId }).populate('user', 'name email').lean<Array<Record<string, unknown>>>(),
@@ -2545,6 +2629,8 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
       ['Package Status', pkg.status],
       ['Price', pkg.price],
       ['Duration', pkg.duration],
+      ['Deleted By', getDeletionActorLabel(pkg.deletedBy)],
+      ['Deleted At', getDeletionTimestamp(pkg)],
       ['Bookings', bookings.length],
       ['Subscriptions', subscriptions.length],
       ['Ratings', ratings.length],
@@ -2560,6 +2646,7 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
         ['Expertise', Array.isArray(pkg.expertise) ? pkg.expertise.join(', ') : null],
         ['Created At', pkg.createdAt],
       ]),
+      buildDeletionAuditSection('package-deletion-audit', pkg),
       buildFieldsSection('expert', 'Expert', [
         ['Name', (pkg.expert as Record<string, unknown> | undefined)?.name],
         ['Email', (pkg.expert as Record<string, unknown> | undefined)?.email],

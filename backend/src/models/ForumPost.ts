@@ -8,6 +8,8 @@ export interface IForumComment extends Document {
   upvotes: mongoose.Types.ObjectId[];
   downvotes: mongoose.Types.ObjectId[];
   isDeleted: boolean;
+  deletedBy?: mongoose.Types.ObjectId | null;
+  deletedAt?: Date | null;
   isSolution: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -25,6 +27,7 @@ export interface IForumPost extends Document {
   viewedBy: mongoose.Types.ObjectId[];
   isDeleted: boolean;
   deletedBy: mongoose.Types.ObjectId | null;
+  deletedAt: Date | null;
   comments: IForumComment[];
   createdAt: Date;
   updatedAt: Date;
@@ -62,6 +65,15 @@ const forumCommentSchema = new Schema<IForumComment>({
   isDeleted: {
     type: Boolean,
     default: false,
+  },
+  deletedBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  deletedAt: {
+    type: Date,
+    default: null,
   },
   isSolution: {
     type: Boolean,
@@ -120,6 +132,10 @@ const forumPostSchema = new Schema<IForumPost>({
   deletedBy: {
     type: Schema.Types.ObjectId,
     ref: 'User',
+    default: null,
+  },
+  deletedAt: {
+    type: Date,
     default: null,
   },
   comments: [forumCommentSchema],

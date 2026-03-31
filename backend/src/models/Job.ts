@@ -27,6 +27,7 @@ export interface IJob extends Document {
   applicants: mongoose.Types.ObjectId[];
   status: 'open' | 'closed' | 'filled' | 'deleted';
   deletedBy?: mongoose.Types.ObjectId;
+  deletedAt?: Date;
   deadline?: Date;
 }
 
@@ -95,6 +96,9 @@ const jobSchema = new Schema<IJob>(
     deletedBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
+    },
+    deletedAt: {
+      type: Date,
     },
     deadline: {
       type: Date,

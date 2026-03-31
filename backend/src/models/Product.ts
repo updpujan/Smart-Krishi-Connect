@@ -27,6 +27,7 @@ export interface IProduct extends Document {
   serviceCharge: number;
   finalPrice: number;
   deletedBy?: mongoose.Types.ObjectId;
+  deletedAt?: Date;
   pendingReason?: 'new' | 'edit' | 'restock';
   previousValues?: object;
 }
@@ -128,6 +129,9 @@ const productSchema = new Schema<IProduct>({
     type: Schema.Types.ObjectId,
     ref: 'User',
   },
+  deletedAt: {
+    type: Date,
+  },
   pendingReason: {
     type: String,
     enum: ['new', 'edit', 'restock'],
@@ -155,4 +159,3 @@ productSchema.pre('save', function (next) {
 const Product = mongoose.model<IProduct>('Product', productSchema);
 
 export default Product;
-

@@ -21,6 +21,8 @@ export interface IExpertPackage extends Document {
   finalPrice: number; // price + serviceCharge
   averageRating?: number;
   totalRatings?: number;
+  deletedBy?: mongoose.Types.ObjectId;
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -90,6 +92,13 @@ const expertPackageSchema = new Schema<IExpertPackage>({
   totalRatings: {
     type: Number,
     default: 0,
+  },
+  deletedBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  deletedAt: {
+    type: Date,
   },
 }, {
   timestamps: true,
