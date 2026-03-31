@@ -98,6 +98,14 @@ interface ReportMetaResponse {
   sortOptions: Array<{ value: ReportSortOption; label: string }>;
 }
 
+type ModerationActionKey = 'warn' | 'suspend' | 'ban' | 'disable' | 'enable' | 'delete' | 'delete-comment';
+
+interface ModerationActionOption {
+  key: ModerationActionKey;
+  label: string;
+  tone: 'neutral' | 'warning' | 'danger';
+}
+
 const moduleTabs: Array<{ key: ModuleKey; label: string }> = [
   { key: 'users', label: 'Users' },
   { key: 'consultant', label: 'Consultant' },
@@ -161,6 +169,10 @@ const getResultStatus = (result: ReportResult) => {
     return getUserStatusFromData(result.data);
   }
 
+  const normalizedStatus = String(result.data.status || '').trim().toLowerCase();
+  if (result.data.isDeleted === true || normalizedStatus === 'deleted') return 'Deleted';
+  if (result.data.isDisabled === true || normalizedStatus === 'disabled') return 'Disabled';
+
   const directStatus = [
     result.data.meetingStatus,
     result.data.status,
@@ -171,9 +183,6 @@ const getResultStatus = (result: ReportResult) => {
   if (directStatus !== undefined) {
     return humanize(String(directStatus));
   }
-
-  if (result.data.isDeleted === true) return 'Deleted';
-  if (result.data.isDeleted === false) return 'Active';
 
   return 'Record';
 };
@@ -188,6 +197,52 @@ const formatPopupValue = (value: string | number | boolean | null) => {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' && looksLikeIsoDate(value)) return formatDate(value);
   return String(value);
+};
+
+const getOverviewValue = (detail: ReportDetailResponse | null, label: string) => (
+  detail?.overview.find((entry) => entry.label === label)?.value ?? null
+);
+
+const getAvailableModerationActions = (
+  result: ReportResult | null,
+  detail: ReportDetailResponse | null,
+): ModerationActionOption[] => {
+  if (!result || !detail) return [];
+
+  const status = String(detail.status || '').trim().toLowerCase();
+
+  if (result.type === 'users') {
+    const warningCount = Number(getOverviewValue(detail, 'Warnings') || 0);
+    if (status === 'banned') {
+      return [];
+    }
+
+    return [
+      ...(warningCount < 5 ? [{ key: 'warn' as const, label: 'Add Warning', tone: 'warning' as const }] : []),
+      ...(status !== 'suspended' ? [{ key: 'suspend' as const, label: 'Suspend 3 Days', tone: 'warning' as const }] : []),
+      { key: 'ban' as const, label: 'Permanent Ban', tone: 'danger' as const },
+    ];
+  }
+
+  if (result.type === 'expertpackages' || result.type === 'products' || result.type === 'jobs' || result.type === 'forumposts') {
+    if (status === 'deleted') {
+      return [];
+    }
+
+    if (status === 'disabled') {
+      return [
+        { key: 'enable' as const, label: 'Enable', tone: 'neutral' as const },
+        { key: 'delete' as const, label: 'Delete', tone: 'danger' as const },
+      ];
+    }
+
+    return [
+      { key: 'disable' as const, label: 'Disable', tone: 'warning' as const },
+      { key: 'delete' as const, label: 'Delete', tone: 'danger' as const },
+    ];
+  }
+
+  return [];
 };
 
 const getResultTableColumns = (moduleKey: ModuleKey): ResultTableColumn[] => {
@@ -389,9 +444,16 @@ const AdminReportPage: React.FC = () => {
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [filterPanelLoading, setFilterPanelLoading] = useState(false);
   const [loadedFilterOptions, setLoadedFilterOptions] = useState<Record<string, ReportFilterOption[]>>({});
+  const [selectedResult, setSelectedResult] = useState<ReportResult | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState<ReportDetailResponse | null>(null);
+  const [actionModalOpen, setActionModalOpen] = useState(false);
+  const [selectedAction, setSelectedAction] = useState<ModerationActionOption | null>(null);
+  const [actionTargetId, setActionTargetId] = useState('');
+  const [actionReason, setActionReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
   const isLookupOnlyModule = selectedModule === 'others';
 
@@ -447,6 +509,11 @@ const AdminReportPage: React.FC = () => {
     [selectedModule],
   );
 
+  const availableModerationActions = useMemo(
+    () => getAvailableModerationActions(selectedResult, detailData),
+    [selectedResult, detailData],
+  );
+
   const hasActiveQuery = Boolean(debouncedSearch || appliedFilters.length);
 
   useEffect(() => {
@@ -489,6 +556,10 @@ const AdminReportPage: React.FC = () => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (actionModalOpen) {
+          closeActionModal();
+          return;
+        }
         closeDetailModal();
       }
     };
@@ -499,7 +570,7 @@ const AdminReportPage: React.FC = () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [detailOpen]);
+  }, [actionModalOpen, detailOpen]);
 
   const fetchMeta = async () => {
     try {
@@ -550,12 +621,15 @@ const AdminReportPage: React.FC = () => {
         setResults(payload.results);
         setTotal(payload.total);
         setTotalPages(payload.totalPages);
+        return payload.results;
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to fetch report results');
     } finally {
       setLoading(false);
     }
+
+    return [] as ReportResult[];
   };
 
   const loadVisibleFilterOptions = async () => {
@@ -601,15 +675,47 @@ const AdminReportPage: React.FC = () => {
     await loadVisibleFilterOptions();
   };
 
+  const loadResultDetail = async (result: ReportResult) => {
+    const documentId = getResultDocumentId(result);
+    if (!documentId) {
+      return false;
+    }
+
+    const response = await api.get('/admin/reporting/detail', {
+      params: {
+        type: result.type,
+        documentId,
+      },
+    });
+
+    if (response.data.success) {
+      setDetailData(response.data.data as ReportDetailResponse);
+      return true;
+    }
+
+    return false;
+  };
+
   const closeFilterPanel = () => {
     setDraftFilters(appliedFilters);
     setFilterPanelOpen(false);
   };
 
+  const closeActionModal = () => {
+    setActionModalOpen(false);
+    setSelectedAction(null);
+    setActionTargetId('');
+    setActionReason('');
+    setActionError('');
+    setActionLoading(false);
+  };
+
   const closeDetailModal = () => {
+    closeActionModal();
     setDetailOpen(false);
     setDetailData(null);
     setDetailLoading(false);
+    setSelectedResult(null);
   };
 
   const handleModuleSelect = (moduleKey: ModuleKey) => {
@@ -714,30 +820,62 @@ const AdminReportPage: React.FC = () => {
   };
 
   const openResultDetail = async (result: ReportResult) => {
-    const documentId = getResultDocumentId(result);
-    if (!documentId) {
+    try {
+      setSelectedResult(result);
+      setDetailOpen(true);
+      setDetailLoading(true);
+      setDetailData(null);
+      await loadResultDetail(result);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load record details');
+      setDetailOpen(false);
+      setSelectedResult(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const openActionModal = (action: ModerationActionOption, targetId = '') => {
+    setSelectedAction(action);
+    setActionTargetId(targetId);
+    setActionReason('');
+    setActionError('');
+    setActionModalOpen(true);
+  };
+
+  const submitAction = async () => {
+    if (!selectedResult || !selectedAction) {
+      return;
+    }
+
+    if (!actionReason.trim()) {
+      setActionError('Reason is required');
       return;
     }
 
     try {
-      setDetailOpen(true);
-      setDetailLoading(true);
-      setDetailData(null);
+      setActionLoading(true);
+      setActionError('');
 
-      const response = await api.get('/admin/reporting/detail', {
-        params: {
-          type: result.type,
-          documentId,
-        },
+      await api.post('/admin/reporting/action', {
+        type: selectedResult.type,
+        documentId: getResultDocumentId(selectedResult),
+        action: selectedAction.key,
+        targetId: actionTargetId || undefined,
+        reason: actionReason.trim(),
       });
 
-      if (response.data.success) {
-        setDetailData(response.data.data as ReportDetailResponse);
-      }
+      closeActionModal();
+
+      const refreshedResults = hasActiveQuery ? await fetchResults() : [];
+      const updatedResult = refreshedResults.find((entry) => entry.id === selectedResult.id) || selectedResult;
+      setSelectedResult(updatedResult);
+      setDetailLoading(true);
+      await loadResultDetail(updatedResult);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load record details');
-      setDetailOpen(false);
+      setActionError(err.response?.data?.message || 'Failed to apply action');
     } finally {
+      setActionLoading(false);
       setDetailLoading(false);
     }
   };
@@ -976,13 +1114,35 @@ const AdminReportPage: React.FC = () => {
                   <p className="mt-1 text-sm leading-6 text-gray-500">{detailData.subtitle}</p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={closeDetailModal}
-                className="text-2xl font-bold text-gray-400 transition-colors hover:text-gray-700"
-              >
-                ×
-              </button>
+              <div className="flex flex-col items-start gap-3 sm:items-end">
+                {availableModerationActions.length > 0 && !detailLoading && (
+                  <div className="flex flex-wrap gap-2 sm:justify-end">
+                    {availableModerationActions.map((action) => (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={() => openActionModal(action)}
+                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                          action.tone === 'danger'
+                            ? 'bg-red-600 text-white hover:bg-red-700'
+                            : action.tone === 'warning'
+                              ? 'bg-amber-500 text-white hover:bg-amber-600'
+                              : 'bg-[#2d5016] text-white hover:bg-[#1e3a0f]'
+                        }`}
+                      >
+                        {action.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={closeDetailModal}
+                  className="text-2xl font-bold text-gray-400 transition-colors hover:text-gray-700"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gray-50 px-4 py-4 sm:px-6 sm:py-6">
@@ -1042,6 +1202,11 @@ const AdminReportPage: React.FC = () => {
                                     {column.label}
                                   </th>
                                 ))}
+                                {section.key === 'comments' && selectedResult?.type === 'forumposts' && (
+                                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                    Actions
+                                  </th>
+                                )}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200 bg-white">
@@ -1054,6 +1219,23 @@ const AdminReportPage: React.FC = () => {
                                       </div>
                                     </td>
                                   ))}
+                                  {section.key === 'comments' && selectedResult?.type === 'forumposts' && (
+                                    <td className="px-4 py-3 align-top text-sm text-gray-700">
+                                      {String(row.status || '').toLowerCase() === 'deleted' ? (
+                                        <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-500">
+                                          Deleted
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => openActionModal({ key: 'delete-comment', label: 'Delete Comment', tone: 'danger' }, String(row.commentId || ''))}
+                                          className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700"
+                                        >
+                                          Delete Comment
+                                        </button>
+                                      )}
+                                    </td>
+                                  )}
                                 </tr>
                               ))}
                             </tbody>
@@ -1064,6 +1246,63 @@ const AdminReportPage: React.FC = () => {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {typeof document !== 'undefined' && actionModalOpen && selectedAction && createPortal(
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-4" onClick={closeActionModal}>
+          <div
+            className="w-full max-w-lg rounded-3xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-gray-200 px-5 py-4">
+              <h3 className="text-lg font-bold text-gray-900">{selectedAction.label}</h3>
+              <p className="mt-1 text-sm leading-6 text-gray-500">
+                Add the reason for this admin action. It will be stored in the moderation record.
+              </p>
+            </div>
+
+            <div className="space-y-4 px-5 py-5">
+              <textarea
+                value={actionReason}
+                onChange={(event) => setActionReason(event.target.value)}
+                rows={5}
+                placeholder="Write the reason here..."
+                className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm text-gray-700 focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
+              />
+
+              {actionError && (
+                <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {actionError}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={closeActionModal}
+                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={submitAction}
+                disabled={actionLoading}
+                className={`rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  selectedAction.tone === 'danger'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : selectedAction.tone === 'warning'
+                      ? 'bg-amber-500 hover:bg-amber-600'
+                      : 'bg-[#2d5016] hover:bg-[#1e3a0f]'
+                }`}
+              >
+                {actionLoading ? 'Submitting...' : 'Submit Action'}
+              </button>
             </div>
           </div>
         </div>,

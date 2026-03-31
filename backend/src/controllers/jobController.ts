@@ -13,6 +13,7 @@ export const getJobs = async (req: AuthRequest, res: Response): Promise<void> =>
 
     const query: any = {
       status: { $ne: 'deleted' },
+      isDisabled: { $ne: true },
     };
 
     // Filter out expired open jobs (past deadline)
@@ -74,7 +75,7 @@ export const getJob = async (req: AuthRequest, res: Response): Promise<void> => 
     }
 
     // Don't return deleted jobs to non-admin users
-    if (job.status === 'deleted') {
+    if (job.status === 'deleted' || job.isDisabled) {
       const isAdmin = req.user?.role === 'admin';
       if (!isAdmin) {
         res.status(404).json({ success: false, message: 'Job not found' });
@@ -155,6 +156,11 @@ export const applyForJob = async (req: AuthRequest, res: Response): Promise<void
   try {
     const job = await Job.findById(req.params.id);
     if (!job) {
+      res.status(404).json({ success: false, message: 'Job not found' });
+      return;
+    }
+
+    if (job.status === 'deleted' || job.isDisabled) {
       res.status(404).json({ success: false, message: 'Job not found' });
       return;
     }
@@ -419,6 +425,7 @@ export const deleteJob = async (req: AuthRequest, res: Response): Promise<void> 
     job.status = 'deleted';
     job.deletedBy = req.user!._id;
     job.deletedAt = new Date();
+    job.deletionReason = job.deletionReason || 'Deleted by owner';
     await job.save();
 
     res.json({
@@ -441,14 +448,18 @@ export const getMyJobApplications = async (req: AuthRequest, res: Response): Pro
     const applications = await JobApplication.find({ applicant: req.user!._id })
       .populate({
         path: 'job',
-        select: 'title description category status deadline postedBy salary location',
+        select: 'title description category status isDisabled deadline postedBy salary location',
         populate: { path: 'postedBy', select: 'name email' },
       })
       .sort({ createdAt: -1 });
 
+    const visibleApplications = applications.filter((application: any) => (
+      application.job && application.job.status !== 'deleted' && application.job.isDisabled !== true
+    ));
+
     res.json({
       success: true,
-      data: applications,
+      data: visibleApplications,
     });
   } catch (error) {
     res.status(500).json({
@@ -466,6 +477,7 @@ export const getMyJobs = async (req: AuthRequest, res: Response): Promise<void> 
     const jobs = await Job.find({
       postedBy: req.user!._id,
       status: { $ne: 'deleted' },
+      isDisabled: { $ne: true },
     }).populate('deletedBy', 'name').sort({ createdAt: -1 });
 
     const now = new Date();
@@ -503,7 +515,7 @@ export const getJobStats = async (req: AuthRequest, res: Response): Promise<void
     const now = new Date();
 
     // Only count non-deleted jobs
-    const myJobs = await Job.find({ postedBy: userId, status: { $ne: 'deleted' } });
+    const myJobs = await Job.find({ postedBy: userId, status: { $ne: 'deleted' }, isDisabled: { $ne: true } });
 
     const totalJobs = myJobs.length;
     const openJobs = myJobs.filter((j) => j.status === 'open').length;

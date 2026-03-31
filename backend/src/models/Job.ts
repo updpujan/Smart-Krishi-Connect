@@ -26,8 +26,13 @@ export interface IJob extends Document {
   postedByType: 'farmer' | 'organization';
   applicants: mongoose.Types.ObjectId[];
   status: 'open' | 'closed' | 'filled' | 'deleted';
+  isDisabled: boolean;
+  disabledBy?: mongoose.Types.ObjectId;
+  disabledAt?: Date;
+  disabledReason?: string;
   deletedBy?: mongoose.Types.ObjectId;
   deletedAt?: Date;
+  deletionReason?: string;
   deadline?: Date;
 }
 
@@ -93,12 +98,31 @@ const jobSchema = new Schema<IJob>(
       enum: ['open', 'closed', 'filled', 'deleted'],
       default: 'open',
     },
+    isDisabled: {
+      type: Boolean,
+      default: false,
+    },
+    disabledBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    disabledAt: {
+      type: Date,
+    },
+    disabledReason: {
+      type: String,
+      trim: true,
+    },
     deletedBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
     },
     deletedAt: {
       type: Date,
+    },
+    deletionReason: {
+      type: String,
+      trim: true,
     },
     deadline: {
       type: Date,

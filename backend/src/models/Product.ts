@@ -26,8 +26,12 @@ export interface IProduct extends Document {
   reviewedAt?: Date;
   serviceCharge: number;
   finalPrice: number;
+  disabledBy?: mongoose.Types.ObjectId;
+  disabledAt?: Date;
+  disabledReason?: string;
   deletedBy?: mongoose.Types.ObjectId;
   deletedAt?: Date;
+  deletionReason?: string;
   pendingReason?: 'new' | 'edit' | 'restock';
   previousValues?: object;
 }
@@ -125,12 +129,27 @@ const productSchema = new Schema<IProduct>({
     type: Number,
     default: 0,
   },
+  disabledBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  disabledAt: {
+    type: Date,
+  },
+  disabledReason: {
+    type: String,
+    trim: true,
+  },
   deletedBy: {
     type: Schema.Types.ObjectId,
     ref: 'User',
   },
   deletedAt: {
     type: Date,
+  },
+  deletionReason: {
+    type: String,
+    trim: true,
   },
   pendingReason: {
     type: String,

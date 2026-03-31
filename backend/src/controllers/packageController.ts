@@ -71,7 +71,7 @@ export const getPackage = async (req: AuthRequest, res: Response): Promise<void>
     const pkg = await ExpertPackage.findById(req.params.id)
       .populate('expert', 'name email avatar organizationName expertise');
 
-    if (!pkg || pkg.status === 'deleted') {
+    if (!pkg || pkg.status !== 'active') {
       res.status(404).json({
         success: false,
         message: 'Package not found',
@@ -306,6 +306,7 @@ export const deletePackage = async (req: AuthRequest, res: Response): Promise<vo
     pkg.status = 'deleted';
     pkg.deletedBy = req.user._id;
     pkg.deletedAt = new Date();
+    pkg.deletionReason = pkg.deletionReason || 'Deleted by owner';
     await pkg.save();
 
     res.json({
@@ -347,6 +348,17 @@ export const togglePackageStatus = async (req: AuthRequest, res: Response): Prom
     }
 
     pkg.status = pkg.status === 'active' ? 'disabled' : 'active';
+    if (pkg.status === 'disabled') {
+      pkg.disabledBy = req.user._id;
+      pkg.disabledAt = new Date();
+      pkg.disabledReason = typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : 'Disabled by owner';
+    } else {
+      pkg.disabledBy = undefined;
+      pkg.disabledAt = undefined;
+      pkg.disabledReason = undefined;
+    }
     await pkg.save();
 
     res.json({

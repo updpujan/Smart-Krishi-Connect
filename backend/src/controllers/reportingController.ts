@@ -597,8 +597,8 @@ const buildTableSection = (
 ): ReportDetailSection | null => {
   if (!rows.length) return null;
 
-  const normalizedRows = rows.map((row) => columns.reduce<Record<string, string | number | boolean | null>>((accumulator, column) => {
-    accumulator[column.key] = formatDetailValue(row[column.key]);
+  const normalizedRows = rows.map((row) => Object.entries(row).reduce<Record<string, string | number | boolean | null>>((accumulator, [key, value]) => {
+    accumulator[key] = formatDetailValue(value);
     return accumulator;
   }, {}));
 
@@ -627,6 +627,10 @@ const getUserAccountStatus = (user: Record<string, unknown>) => {
 
 const isDeletedRecord = (record: Record<string, unknown>) => (
   record.isDeleted === true || String(record.status || '').toLowerCase() === 'deleted'
+);
+
+const isDisabledRecord = (record: Record<string, unknown>) => (
+  record.isDisabled === true || String(record.status || '').toLowerCase() === 'disabled'
 );
 
 const getDeletionActorLabel = (value: unknown): string | null => {
@@ -663,11 +667,40 @@ const getDeletionAuditEntries = (record: Record<string, unknown>): Array<[string
   return [
     ['Deleted By', getDeletionActorLabel(record.deletedBy)],
     ['Deleted At', getDeletionTimestamp(record)],
+    ['Deletion Reason', record.deletionReason],
   ];
 };
 
 const buildDeletionAuditSection = (key: string, record: Record<string, unknown>, title = 'Deletion Audit') => (
   buildFieldsSection(key, title, getDeletionAuditEntries(record))
+);
+
+const getDisableTimestamp = (record: Record<string, unknown>) => {
+  if (isMeaningfulValue(record.disabledAt)) {
+    return record.disabledAt;
+  }
+
+  if (isDisabledRecord(record) && isMeaningfulValue(record.updatedAt)) {
+    return record.updatedAt;
+  }
+
+  return null;
+};
+
+const getDisableAuditEntries = (record: Record<string, unknown>): Array<[string, unknown]> => {
+  if (!isDisabledRecord(record)) {
+    return [];
+  }
+
+  return [
+    ['Disabled By', getDeletionActorLabel(record.disabledBy)],
+    ['Disabled At', getDisableTimestamp(record)],
+    ['Disable Reason', record.disabledReason],
+  ];
+};
+
+const buildDisableAuditSection = (key: string, record: Record<string, unknown>, title = 'Disable Audit') => (
+  buildFieldsSection(key, title, getDisableAuditEntries(record))
 );
 
 const getPrimaryRecordStatus = (collectionName: string, record: Record<string, unknown>) => {
@@ -677,6 +710,10 @@ const getPrimaryRecordStatus = (collectionName: string, record: Record<string, u
 
   if (isDeletedRecord(record)) {
     return 'Deleted';
+  }
+
+  if (isDisabledRecord(record)) {
+    return 'Disabled';
   }
 
   const directStatus = ['status', 'meetingStatus', 'paymentStatus', 'orderStatus']
@@ -1855,12 +1892,17 @@ const buildGenericReportDetail = async (
     overview: buildDetailFields([
       ['Record Type', toCollectionLabel(collectionName)],
       ['Status', getPrimaryRecordStatus(collectionName, record)],
+      ['Disabled By', getDeletionActorLabel(record.disabledBy)],
+      ['Disabled At', getDisableTimestamp(record)],
+      ['Disable Reason', record.disabledReason],
       ['Deleted By', getDeletionActorLabel(record.deletedBy)],
       ['Deleted At', getDeletionTimestamp(record)],
+      ['Deletion Reason', record.deletionReason],
       ['Created At', record.createdAt],
       ['Updated At', record.updatedAt],
     ]),
     sections: compactSections([
+      buildDisableAuditSection('disable-audit', record),
       buildDeletionAuditSection('deletion-audit', record),
       baseSection,
     ]),
@@ -1885,7 +1927,9 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
     expertBookings,
     roleApplications,
   ] = await Promise.all([
-    User.findById(documentId).lean<Record<string, unknown>>(),
+    User.findById(documentId)
+      .populate('moderationHistory.performedBy', 'name email')
+      .lean<Record<string, unknown>>(),
     Product.find({ seller: documentId })
       .select('name type category quantity status finalPrice createdAt isDisabled isDeleted isRefundable')
       .lean<Array<Record<string, unknown>>>(),
@@ -1900,14 +1944,14 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
       .populate('items.product', 'name type category')
       .lean<Array<Record<string, unknown>>>(),
     Job.find({ postedBy: documentId })
-      .select('title category status postedByType deadline createdAt applicants')
+      .select('title category status isDisabled postedByType deadline createdAt applicants')
       .lean<Array<Record<string, unknown>>>(),
     JobApplication.find({ applicant: documentId })
       .select('status appointmentDate createdAt notes job')
       .populate('job', 'title category status')
       .lean<Array<Record<string, unknown>>>(),
     ForumPost.find({ author: documentId })
-      .select('title type tags isDeleted createdAt comments upvotes downvotes')
+      .select('title type tags isDeleted isDisabled createdAt comments upvotes downvotes')
       .lean<Array<Record<string, unknown>>>(),
     ExpertPackage.find({ expert: documentId })
       .select('title status price duration expertise totalRatings averageRating createdAt')
@@ -1988,7 +2032,7 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
   const createdJobRows = createdJobs.map((job) => ({
     title: job.title,
     category: Array.isArray(job.category) ? job.category.join(', ') : job.category,
-    status: job.status,
+    status: getPrimaryRecordStatus('jobs', job),
     postedByType: job.postedByType,
     applicants: Array.isArray(job.applicants) ? job.applicants.length : 0,
     deadline: job.deadline,
@@ -2009,13 +2053,13 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
     tags: Array.isArray(post.tags) ? post.tags.join(', ') : null,
     comments: Array.isArray(post.comments) ? post.comments.length : 0,
     votes: (Array.isArray(post.upvotes) ? post.upvotes.length : 0) - (Array.isArray(post.downvotes) ? post.downvotes.length : 0),
-    status: post.isDeleted ? 'Deleted' : 'Active',
+    status: getPrimaryRecordStatus('forumposts', post),
     createdAt: post.createdAt,
   }));
 
   const packageRows = expertPackages.map((pkg) => ({
     title: pkg.title,
-    status: pkg.status,
+    status: getPrimaryRecordStatus('expertpackages', pkg),
     price: pkg.price,
     duration: pkg.duration,
     expertise: Array.isArray(pkg.expertise) ? pkg.expertise.join(', ') : null,
@@ -2048,6 +2092,14 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
     reviewedAt: application.reviewedAt,
   }));
 
+  const moderationRows = (Array.isArray(user.moderationHistory) ? user.moderationHistory : []).map((entry: any) => ({
+    action: entry?.action,
+    reason: entry?.reason,
+    details: entry?.details,
+    performedBy: entry?.performedBy?.name || entry?.performedBy?.email || entry?.performedBy || 'Admin',
+    date: entry?.date,
+  }));
+
   return {
     documentId,
     type: 'users',
@@ -2059,6 +2111,7 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
     overview: buildDetailFields([
       ['Account Status', getUserAccountStatus(user)],
       ['Roles', Array.isArray(user.roles) ? user.roles.join(', ') : null],
+      ['Warnings', user.warningCount],
       ['Products Listed', soldProducts.length],
       ['Products Bought', purchaseRows.length],
       ['Jobs Created', createdJobs.length],
@@ -2079,8 +2132,16 @@ const buildUserReportDetail = async (documentId: string, spec: CollectionSpec): 
         ['Location District', (user.location as Record<string, unknown> | undefined)?.district],
         ['Warning Count', user.warningCount],
         ['Blocked Features', Array.isArray(user.blockedFeatures) ? user.blockedFeatures.join(', ') : null],
+        ['Suspended Until', user.suspendedUntil],
         ['Account Created', user.createdAt],
       ]),
+      buildTableSection('moderation-history', 'Moderation History', [
+        { key: 'action', label: 'Action' },
+        { key: 'reason', label: 'Reason' },
+        { key: 'details', label: 'Details' },
+        { key: 'performedBy', label: 'Performed By' },
+        { key: 'date', label: 'Date' },
+      ], moderationRows),
       buildTableSection('products-sold', 'Products Listed / Sold', [
         { key: 'product', label: 'Product' },
         { key: 'type', label: 'Type' },
@@ -2172,6 +2233,7 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
   const [product, orders, refundRequests, reviews, payments] = await Promise.all([
     Product.findById(documentId)
       .populate('seller', 'name email phone organizationName roles')
+      .populate('disabledBy', 'name email')
       .populate('deletedBy', 'name email')
       .lean<Record<string, unknown>>(),
     Order.find({ 'items.product': documentId })
@@ -2255,8 +2317,12 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
       ['Stock Left', product.quantity],
       ['Record Status', getPrimaryRecordStatus('products', product)],
       ['Verification Status', product.status],
+      ['Disabled By', getDeletionActorLabel(product.disabledBy)],
+      ['Disabled At', getDisableTimestamp(product)],
+      ['Disable Reason', product.disabledReason],
       ['Deleted By', getDeletionActorLabel(product.deletedBy)],
       ['Deleted At', getDeletionTimestamp(product)],
+      ['Deletion Reason', product.deletionReason],
       ['Orders', totalOrders],
       ['Completed Orders', completedOrders],
       ['Units Sold', totalUnitsSold],
@@ -2276,6 +2342,7 @@ const buildProductReportDetail = async (documentId: string, spec: CollectionSpec
         ['Refundable', product.isRefundable],
         ['Created At', product.createdAt],
       ]),
+      buildDisableAuditSection('product-disable-audit', product),
       buildDeletionAuditSection('product-deletion-audit', product),
       buildFieldsSection('seller', 'Seller', [
         ['Name', (product.seller as Record<string, unknown> | undefined)?.name],
@@ -2432,6 +2499,7 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
   const [job, applications] = await Promise.all([
     Job.findById(documentId)
       .populate('postedBy', 'name email phone organizationName')
+      .populate('disabledBy', 'name email')
       .populate('deletedBy', 'name email')
       .lean<Record<string, unknown>>(),
     JobApplication.find({ job: documentId })
@@ -2464,10 +2532,15 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
     primaryDate: getPrimaryDateValue(job, spec.dateFields),
     overview: buildDetailFields([
       ['Job Status', job.status],
+      ['Record Status', getPrimaryRecordStatus('jobs', job)],
+      ['Disabled By', getDeletionActorLabel(job.disabledBy)],
+      ['Disabled At', getDisableTimestamp(job)],
+      ['Disable Reason', job.disabledReason],
       ['Posted By Type', job.postedByType],
       ['Categories', Array.isArray(job.category) ? job.category.join(', ') : null],
       ['Deleted By', getDeletionActorLabel(job.deletedBy)],
       ['Deleted At', getDeletionTimestamp(job)],
+      ['Deletion Reason', job.deletionReason],
       ['Applications', applications.length],
       ['Deadline', job.deadline],
     ]),
@@ -2477,7 +2550,7 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
         ['Description', job.description],
         ['Categories', Array.isArray(job.category) ? job.category.join(', ') : null],
         ['Posted By Type', job.postedByType],
-        ['Status', job.status],
+        ['Status', getPrimaryRecordStatus('jobs', job)],
         ['City', (job.location as Record<string, unknown> | undefined)?.city],
         ['District', (job.location as Record<string, unknown> | undefined)?.district],
         ['Salary Type', (job.salary as Record<string, unknown> | undefined)?.type],
@@ -2485,6 +2558,7 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
         ['Deadline', job.deadline],
         ['Created At', job.createdAt],
       ]),
+      buildDisableAuditSection('job-disable-audit', job),
       buildDeletionAuditSection('job-deletion-audit', job),
       buildFieldsSection('poster', 'Posted By', [
         ['Name', (job.postedBy as Record<string, unknown> | undefined)?.name],
@@ -2513,6 +2587,7 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
     .populate('author', 'name email')
     .populate('comments.user', 'name email')
     .populate('comments.deletedBy', 'name email')
+    .populate('disabledBy', 'name email')
     .populate('deletedBy', 'name email')
     .lean<Record<string, unknown>>();
 
@@ -2522,12 +2597,14 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
 
   const preview = buildPreview(post, spec);
   const commentRows = (Array.isArray(post.comments) ? post.comments : []).map((comment: any) => ({
+    commentId: String(comment?._id || ''),
     user: comment?.user?.name || comment?.user?.email || 'User',
     text: comment?.text,
     solution: comment?.isSolution ? 'Yes' : 'No',
     status: comment?.isDeleted ? 'Deleted' : 'Visible',
     deletedBy: getDeletionActorLabel(comment?.deletedBy),
     deletedAt: comment?.deletedAt || null,
+    deletedReason: comment?.deletedReason || null,
     createdAt: comment?.createdAt,
   }));
 
@@ -2541,13 +2618,18 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
     primaryDate: getPrimaryDateValue(post, spec.dateFields),
     overview: buildDetailFields([
       ['Post Type', post.type],
+      ['Record Status', getPrimaryRecordStatus('forumposts', post)],
       ['Tags', Array.isArray(post.tags) ? post.tags.join(', ') : null],
       ['Comments', Array.isArray(post.comments) ? post.comments.length : 0],
       ['Upvotes', Array.isArray(post.upvotes) ? post.upvotes.length : 0],
       ['Downvotes', Array.isArray(post.downvotes) ? post.downvotes.length : 0],
       ['Views', Array.isArray(post.viewedBy) ? post.viewedBy.length : 0],
+      ['Disabled By', getDeletionActorLabel(post.disabledBy)],
+      ['Disabled At', getDisableTimestamp(post)],
+      ['Disable Reason', post.disabledReason],
       ['Deleted By', getDeletionActorLabel(post.deletedBy)],
       ['Deleted At', getDeletionTimestamp(post)],
+      ['Deletion Reason', post.deletionReason],
     ]),
     sections: compactSections([
       buildFieldsSection('post', 'Post Details', [
@@ -2555,9 +2637,10 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
         ['Type', post.type],
         ['Description', post.description],
         ['Tags', Array.isArray(post.tags) ? post.tags.join(', ') : null],
-        ['Status', post.isDeleted ? 'Deleted' : 'Active'],
+        ['Status', getPrimaryRecordStatus('forumposts', post)],
         ['Created At', post.createdAt],
       ]),
+      buildDisableAuditSection('forum-post-disable-audit', post),
       buildDeletionAuditSection('forum-post-deletion-audit', post),
       buildFieldsSection('author', 'Author', [
         ['Name', (post.author as Record<string, unknown> | undefined)?.name],
@@ -2570,6 +2653,7 @@ const buildForumPostReportDetail = async (documentId: string, spec: CollectionSp
         { key: 'status', label: 'Status' },
         { key: 'deletedBy', label: 'Deleted By' },
         { key: 'deletedAt', label: 'Deleted At' },
+        { key: 'deletedReason', label: 'Delete Reason' },
         { key: 'createdAt', label: 'Created At' },
       ], commentRows),
     ]),
@@ -2584,6 +2668,7 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
   const [pkg, bookings, subscriptions, ratings] = await Promise.all([
     ExpertPackage.findById(documentId)
       .populate('expert', 'name email phone organizationName')
+      .populate('disabledBy', 'name email')
       .populate('deletedBy', 'name email')
       .lean<Record<string, unknown>>(),
     Booking.find({ package: documentId }).populate('user', 'name email').lean<Array<Record<string, unknown>>>(),
@@ -2627,10 +2712,15 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
     primaryDate: getPrimaryDateValue(pkg, spec.dateFields),
     overview: buildDetailFields([
       ['Package Status', pkg.status],
+      ['Record Status', getPrimaryRecordStatus('expertpackages', pkg)],
+      ['Disabled By', getDeletionActorLabel(pkg.disabledBy)],
+      ['Disabled At', getDisableTimestamp(pkg)],
+      ['Disable Reason', pkg.disabledReason],
       ['Price', pkg.price],
       ['Duration', pkg.duration],
       ['Deleted By', getDeletionActorLabel(pkg.deletedBy)],
       ['Deleted At', getDeletionTimestamp(pkg)],
+      ['Deletion Reason', pkg.deletionReason],
       ['Bookings', bookings.length],
       ['Subscriptions', subscriptions.length],
       ['Ratings', ratings.length],
@@ -2646,6 +2736,7 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
         ['Expertise', Array.isArray(pkg.expertise) ? pkg.expertise.join(', ') : null],
         ['Created At', pkg.createdAt],
       ]),
+      buildDisableAuditSection('package-disable-audit', pkg),
       buildDeletionAuditSection('package-deletion-audit', pkg),
       buildFieldsSection('expert', 'Expert', [
         ['Name', (pkg.expert as Record<string, unknown> | undefined)?.name],
@@ -3027,6 +3118,300 @@ export const getReportingDetail = async (req: AuthRequest, res: Response): Promi
     res.json({
       success: true,
       data: detail,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+export const applyReportingAction = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const type = typeof req.body.type === 'string' ? req.body.type : '';
+    const documentId = typeof req.body.documentId === 'string' ? req.body.documentId : '';
+    const action = typeof req.body.action === 'string' ? req.body.action : '';
+    const targetId = typeof req.body.targetId === 'string' ? req.body.targetId : '';
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+
+    if (!type || !documentId || !action) {
+      res.status(400).json({
+        success: false,
+        message: 'type, documentId, and action are required',
+      });
+      return;
+    }
+
+    if (!reason) {
+      res.status(400).json({
+        success: false,
+        message: 'A reason is required for this action',
+      });
+      return;
+    }
+
+    const adminUserId = req.user._id;
+    const now = new Date();
+    let message = 'Action applied successfully';
+
+    if (type === 'users') {
+      const user = await User.findById(documentId);
+      if (!user) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+      }
+
+      if (action === 'warn') {
+        if (user.warningCount >= 5) {
+          res.status(400).json({ success: false, message: 'This user already has 5 warnings' });
+          return;
+        }
+
+        user.warningCount += 1;
+        user.moderationHistory.push({
+          action: 'warning',
+          reason,
+          performedBy: adminUserId,
+          date: now,
+        } as any);
+        message = 'Warning added successfully';
+      } else if (action === 'suspend') {
+        user.suspendedUntil = new Date(now.getTime() + (3 * 24 * 60 * 60 * 1000));
+        user.moderationHistory.push({
+          action: 'suspend',
+          reason,
+          performedBy: adminUserId,
+          date: now,
+          details: 'Suspended for 3 days',
+        } as any);
+        message = 'User suspended for 3 days';
+      } else if (action === 'ban') {
+        user.isActive = false;
+        user.suspendedUntil = undefined;
+        user.moderationHistory.push({
+          action: 'ban',
+          reason,
+          performedBy: adminUserId,
+          date: now,
+          details: 'Permanent ban',
+        } as any);
+        message = 'User permanently banned';
+      } else {
+        res.status(400).json({ success: false, message: 'Unsupported user action' });
+        return;
+      }
+
+      await user.save();
+    } else if (type === 'expertpackages') {
+      const pkg = await ExpertPackage.findById(documentId);
+      if (!pkg) {
+        res.status(404).json({ success: false, message: 'Package not found' });
+        return;
+      }
+
+      if (action === 'disable') {
+        if (pkg.status === 'deleted') {
+          res.status(400).json({ success: false, message: 'Deleted packages cannot be disabled' });
+          return;
+        }
+        pkg.status = 'disabled';
+        pkg.disabledBy = adminUserId;
+        pkg.disabledAt = now;
+        pkg.disabledReason = reason;
+        message = 'Package disabled successfully';
+      } else if (action === 'enable') {
+        if (pkg.status === 'deleted') {
+          res.status(400).json({ success: false, message: 'Deleted packages cannot be enabled' });
+          return;
+        }
+        pkg.status = 'active';
+        pkg.disabledBy = undefined;
+        pkg.disabledAt = undefined;
+        pkg.disabledReason = undefined;
+        message = 'Package enabled successfully';
+      } else if (action === 'delete') {
+        pkg.status = 'deleted';
+        pkg.deletedBy = adminUserId;
+        pkg.deletedAt = now;
+        pkg.deletionReason = reason;
+        message = 'Package deleted successfully';
+      } else {
+        res.status(400).json({ success: false, message: 'Unsupported consultant action' });
+        return;
+      }
+
+      await pkg.save();
+    } else if (type === 'products') {
+      const product = await Product.findById(documentId);
+      if (!product) {
+        res.status(404).json({ success: false, message: 'Product not found' });
+        return;
+      }
+
+      if (action === 'disable') {
+        if (product.isDeleted) {
+          res.status(400).json({ success: false, message: 'Deleted products cannot be disabled' });
+          return;
+        }
+        product.isDisabled = true;
+        product.isAvailable = false;
+        product.disabledBy = adminUserId;
+        product.disabledAt = now;
+        product.disabledReason = reason;
+        message = 'Product disabled successfully';
+      } else if (action === 'enable') {
+        if (product.isDeleted) {
+          res.status(400).json({ success: false, message: 'Deleted products cannot be enabled' });
+          return;
+        }
+        product.isDisabled = false;
+        product.isAvailable = true;
+        product.disabledBy = undefined;
+        product.disabledAt = undefined;
+        product.disabledReason = undefined;
+        message = 'Product enabled successfully';
+      } else if (action === 'delete') {
+        product.isDeleted = true;
+        product.isAvailable = false;
+        product.deletedBy = adminUserId;
+        product.deletedAt = now;
+        product.deletionReason = reason;
+        message = 'Product deleted successfully';
+      } else {
+        res.status(400).json({ success: false, message: 'Unsupported marketplace action' });
+        return;
+      }
+
+      await product.save();
+    } else if (type === 'jobs') {
+      const job = await Job.findById(documentId);
+      if (!job) {
+        res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
+
+      if (action === 'disable') {
+        if (job.status === 'deleted') {
+          res.status(400).json({ success: false, message: 'Deleted jobs cannot be disabled' });
+          return;
+        }
+        job.isDisabled = true;
+        job.disabledBy = adminUserId;
+        job.disabledAt = now;
+        job.disabledReason = reason;
+        message = 'Job disabled successfully';
+      } else if (action === 'enable') {
+        if (job.status === 'deleted') {
+          res.status(400).json({ success: false, message: 'Deleted jobs cannot be enabled' });
+          return;
+        }
+        job.isDisabled = false;
+        job.disabledBy = undefined;
+        job.disabledAt = undefined;
+        job.disabledReason = undefined;
+        message = 'Job enabled successfully';
+      } else if (action === 'delete') {
+        job.status = 'deleted';
+        job.deletedBy = adminUserId;
+        job.deletedAt = now;
+        job.deletionReason = reason;
+        message = 'Job deleted successfully';
+      } else {
+        res.status(400).json({ success: false, message: 'Unsupported job action' });
+        return;
+      }
+
+      await job.save();
+    } else if (type === 'forumposts') {
+      const post = await ForumPost.findById(documentId);
+      if (!post) {
+        res.status(404).json({ success: false, message: 'Forum post not found' });
+        return;
+      }
+
+      if (action === 'disable') {
+        if (post.isDeleted) {
+          res.status(400).json({ success: false, message: 'Deleted posts cannot be disabled' });
+          return;
+        }
+        post.isDisabled = true;
+        post.disabledBy = adminUserId;
+        post.disabledAt = now;
+        post.disabledReason = reason;
+        message = 'Forum post disabled successfully';
+      } else if (action === 'enable') {
+        if (post.isDeleted) {
+          res.status(400).json({ success: false, message: 'Deleted posts cannot be enabled' });
+          return;
+        }
+        post.isDisabled = false;
+        post.disabledBy = null;
+        post.disabledAt = null;
+        post.disabledReason = null;
+        message = 'Forum post enabled successfully';
+      } else if (action === 'delete') {
+        post.isDeleted = true;
+        post.deletedBy = adminUserId;
+        post.deletedAt = now;
+        post.deletionReason = reason;
+        message = 'Forum post deleted successfully';
+      } else if (action === 'delete-comment') {
+        if (!targetId) {
+          res.status(400).json({ success: false, message: 'targetId is required for comment deletion' });
+          return;
+        }
+
+        const comment = (post.comments as mongoose.Types.DocumentArray<any>).id(targetId);
+        if (!comment) {
+          res.status(404).json({ success: false, message: 'Comment not found' });
+          return;
+        }
+
+        comment.isDeleted = true;
+        comment.deletedBy = adminUserId;
+        comment.deletedAt = now;
+        comment.deletedReason = reason;
+
+        const cascadeDelete = (parentId: string) => {
+          post.comments.forEach((entry: any) => {
+            if (entry.parentComment?.toString() === parentId && !entry.isDeleted) {
+              entry.isDeleted = true;
+              entry.deletedBy = adminUserId;
+              entry.deletedAt = now;
+              entry.deletedReason = reason;
+              cascadeDelete(entry._id.toString());
+            }
+          });
+        };
+
+        cascadeDelete(targetId);
+        message = 'Forum comment deleted successfully';
+      } else {
+        res.status(400).json({ success: false, message: 'Unsupported forum action' });
+        return;
+      }
+
+      await post.save();
+    } else {
+      res.status(400).json({
+        success: false,
+        message: 'This record type does not support moderation actions here',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message,
     });
   } catch (error) {
     res.status(500).json({

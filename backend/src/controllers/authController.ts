@@ -26,6 +26,7 @@ interface RegisterPayload {
 }
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+const normalizePhone = (phone?: string): string => (typeof phone === 'string' ? phone.trim() : '');
 
 const hashToken = (token: string): string => {
   return createHash('sha256').update(token).digest('hex');
@@ -128,6 +129,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     }
 
     const normalizedEmail = normalizeEmail(email);
+    const normalizedPhone = normalizePhone(phone);
     const userExists = await User.findOne({ email: normalizedEmail });
 
     if (userExists) {
@@ -138,11 +140,26 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    if (normalizedPhone) {
+      const bannedPhoneUser = await User.findOne({
+        phone: normalizedPhone,
+        isActive: false,
+      });
+
+      if (bannedPhoneUser) {
+        res.status(403).json({
+          success: false,
+          message: 'This phone number is blocked from creating a new account',
+        });
+        return;
+      }
+    }
+
     const user = await createUserAndSendVerification({
       name,
       email: normalizedEmail,
       password,
-      phone,
+      phone: normalizedPhone || undefined,
       address,
       location,
       role: 'user',
@@ -184,6 +201,7 @@ export const registerAdmin = async (req: Request, res: Response): Promise<void> 
     }
 
     const normalizedEmail = normalizeEmail(email);
+    const normalizedPhone = normalizePhone(phone);
     const userExists = await User.findOne({ email: normalizedEmail });
 
     if (userExists) {
@@ -194,11 +212,26 @@ export const registerAdmin = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
+    if (normalizedPhone) {
+      const bannedPhoneUser = await User.findOne({
+        phone: normalizedPhone,
+        isActive: false,
+      });
+
+      if (bannedPhoneUser) {
+        res.status(403).json({
+          success: false,
+          message: 'This phone number is blocked from creating a new account',
+        });
+        return;
+      }
+    }
+
     const user = await createUserAndSendVerification({
       name,
       email: normalizedEmail,
       password,
-      phone,
+      phone: normalizedPhone || undefined,
       address,
       role: 'admin',
     });
@@ -238,6 +271,28 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       res.status(401).json({
         success: false,
         message: 'Invalid credentials',
+      });
+      return;
+    }
+
+    if (!user.isActive) {
+      res.status(403).json({
+        success: false,
+        message: 'This account has been permanently banned',
+      });
+      return;
+    }
+
+    if (user.suspendedUntil && new Date(user.suspendedUntil) > new Date()) {
+      res.status(403).json({
+        success: false,
+        message: `This account is suspended until ${new Date(user.suspendedUntil).toLocaleString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`,
       });
       return;
     }

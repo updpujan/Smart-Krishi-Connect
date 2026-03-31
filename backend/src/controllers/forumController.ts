@@ -14,7 +14,7 @@ export const getForumPosts = async (req: AuthRequest, res: Response): Promise<vo
     const searchBy = (req.query.searchBy as string) || 'all'; // title, tag, all
     const typeFilter = (req.query.type as string) || '';
 
-    const query: any = { isDeleted: false };
+    const query: any = { isDeleted: false, isDisabled: false };
 
     // Search
     if (search) {
@@ -147,7 +147,7 @@ export const getMyPosts = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    const posts = await ForumPost.find({ author: req.user._id, isDeleted: false })
+    const posts = await ForumPost.find({ author: req.user._id, isDeleted: false, isDisabled: false })
       .populate('author', 'name email avatar organizationName')
       .sort({ createdAt: -1 });
 
@@ -192,7 +192,7 @@ export const getForumPost = async (req: AuthRequest, res: Response): Promise<voi
     }
 
     // If post is deleted, only admin can see it
-    if (post.isDeleted && (!req.user || req.user.role !== 'admin')) {
+    if ((post.isDeleted || post.isDisabled) && (!req.user || req.user.role !== 'admin')) {
       res.status(404).json({ success: false, message: 'Post not found' });
       return;
     }
@@ -310,6 +310,7 @@ export const deleteForumPost = async (req: AuthRequest, res: Response): Promise<
     post.isDeleted = true;
     post.deletedBy = req.user._id;
     post.deletedAt = new Date();
+    post.deletionReason = post.deletionReason || 'Deleted by owner';
     await post.save();
 
     res.json({ success: true, message: 'Post deleted successfully' });
@@ -480,6 +481,7 @@ export const deleteComment = async (req: AuthRequest, res: Response): Promise<vo
     comment.isDeleted = true;
     comment.deletedBy = req.user._id;
     comment.deletedAt = deletedAt;
+    comment.deletedReason = comment.deletedReason || 'Deleted by owner';
 
     // Cascade: soft-delete all descendant replies
     const cascadeDelete = (parentId: string) => {
@@ -488,6 +490,7 @@ export const deleteComment = async (req: AuthRequest, res: Response): Promise<vo
           c.isDeleted = true;
           c.deletedBy = req.user!._id;
           c.deletedAt = deletedAt;
+          c.deletedReason = c.deletedReason || 'Deleted by owner';
           cascadeDelete(c._id.toString());
         }
       });

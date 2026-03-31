@@ -8,7 +8,7 @@ import {
     getAllPaymentRequests,
     updateRefundStatus,
 } from '../controllers/adminController.js';
-import { getReportingDetail, getReportingFilterOptions, getReportingMeta, getReportingResults } from '../controllers/reportingController.js';
+import { applyReportingAction, getReportingDetail, getReportingFilterOptions, getReportingMeta, getReportingResults } from '../controllers/reportingController.js';
 import { protect, admin } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -21,6 +21,7 @@ router.get('/reporting/meta', protect, admin, getReportingMeta);
 router.get('/reporting/filter-options', protect, admin, getReportingFilterOptions);
 router.get('/reporting', protect, admin, getReportingResults);
 router.get('/reporting/detail', protect, admin, getReportingDetail);
+router.post('/reporting/action', protect, admin, applyReportingAction);
 
 // Missed Meetings Management
 router.get('/missed-meetings', protect, admin, getAllMissedMeetings);

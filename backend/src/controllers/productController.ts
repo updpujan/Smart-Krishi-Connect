@@ -50,7 +50,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
   try {
     const product = await Product.findById(req.params.id)
       .populate('seller', 'name email phone organizationName');
-    if (!product) {
+    if (!product || product.isDeleted || product.isDisabled || !product.isAvailable || product.status !== 'verified') {
       res.status(404).json({
         success: false,
         message: 'Product not found',
@@ -307,6 +307,7 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
     product.isAvailable = false;
     product.deletedBy = req.user!._id;
     product.deletedAt = new Date();
+    product.deletionReason = product.deletionReason || 'Deleted by owner';
     await product.save();
 
     res.json({
@@ -713,7 +714,25 @@ export const toggleDisableProduct = async (req: AuthRequest, res: Response): Pro
       return;
     }
 
+    if (product.isDeleted) {
+      res.status(400).json({ success: false, message: 'Cannot change a deleted product' });
+      return;
+    }
+
     product.isDisabled = !product.isDisabled;
+    if (product.isDisabled) {
+      product.isAvailable = false;
+      product.disabledBy = req.user._id;
+      product.disabledAt = new Date();
+      product.disabledReason = typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : 'Disabled by owner';
+    } else {
+      product.isAvailable = true;
+      product.disabledBy = undefined;
+      product.disabledAt = undefined;
+      product.disabledReason = undefined;
+    }
     await product.save();
 
     res.json({

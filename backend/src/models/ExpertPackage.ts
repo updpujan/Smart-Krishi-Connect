@@ -21,8 +21,12 @@ export interface IExpertPackage extends Document {
   finalPrice: number; // price + serviceCharge
   averageRating?: number;
   totalRatings?: number;
+  disabledBy?: mongoose.Types.ObjectId;
+  disabledAt?: Date;
+  disabledReason?: string;
   deletedBy?: mongoose.Types.ObjectId;
   deletedAt?: Date;
+  deletionReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,12 +97,27 @@ const expertPackageSchema = new Schema<IExpertPackage>({
     type: Number,
     default: 0,
   },
+  disabledBy: {
+    type: Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  disabledAt: {
+    type: Date,
+  },
+  disabledReason: {
+    type: String,
+    trim: true,
+  },
   deletedBy: {
     type: Schema.Types.ObjectId,
     ref: 'User',
   },
   deletedAt: {
     type: Date,
+  },
+  deletionReason: {
+    type: String,
+    trim: true,
   },
 }, {
   timestamps: true,
