@@ -7,27 +7,27 @@ import connectDB from './config/database.js';
 import { initializeSocket } from './socket/socketServer.js';
 
 // Routes
-import authRoutes from './routes/authRoutes.js';
-import roleApplicationRoutes from './routes/roleApplicationRoutes.js';
-import productRoutes from './routes/productRoutes.js';
-import jobRoutes from './routes/jobRoutes.js';
-import consultationRoutes from './routes/consultationRoutes.js';
-import adminRoutes from './routes/adminRoutes.js';
-import forumRoutes from './routes/forumRoutes.js';
-import packageRoutes from './routes/packageRoutes.js';
-import subscriptionRoutes from './routes/subscriptionRoutes.js';
-import ratingRoutes from './routes/ratingRoutes.js';
-import chatRoutes from './routes/chatRoutes.js';
-import expertRoutes from './routes/expertRoutes.js';
-import farmRoutes from './routes/farmRoutes.js';
-import reportRoutes from './routes/reportRoutes.js';
-import cartRoutes from './routes/cartRoutes.js';
-import orderRoutes from './routes/orderRoutes.js';
-import vendorRoutes from './routes/vendorRoutes.js';
-import paymentRoutes from './routes/paymentRoutes.js';
-import availabilityRoutes from './routes/availabilityRoutes.js';
-import bookingRoutes from './routes/bookingRoutes.js';
-import withdrawalRoutes from './routes/withdrawalRoutes.js';
+import authRoutes from './routes/core-system/authRoutes.js';
+import roleApplicationRoutes from './routes/core-system/roleApplicationRoutes.js';
+import productRoutes from './routes/marketplace/productRoutes.js';
+import jobRoutes from './routes/jobs/jobRoutes.js';
+import consultationRoutes from './routes/consultant/consultationRoutes.js';
+import adminRoutes from './routes/core-system/adminRoutes.js';
+import forumRoutes from './routes/forum/forumRoutes.js';
+import packageRoutes from './routes/consultant/packageRoutes.js';
+import subscriptionRoutes from './routes/consultant/subscriptionRoutes.js';
+import ratingRoutes from './routes/consultant/ratingRoutes.js';
+import chatRoutes from './routes/core-system/chatRoutes.js';
+import expertRoutes from './routes/consultant/expertRoutes.js';
+import farmRoutes from './routes/personal-farm-dashboard/farmRoutes.js';
+import reportRoutes from './routes/core-system/reportRoutes.js';
+import cartRoutes from './routes/marketplace/cartRoutes.js';
+import orderRoutes from './routes/marketplace/orderRoutes.js';
+import vendorRoutes from './routes/marketplace/vendorRoutes.js';
+import paymentRoutes from './routes/core-system/paymentRoutes.js';
+import availabilityRoutes from './routes/consultant/availabilityRoutes.js';
+import bookingRoutes from './routes/consultant/bookingRoutes.js';
+import withdrawalRoutes from './routes/core-system/withdrawalRoutes.js';
 
 // Load env vars
 dotenv.config();

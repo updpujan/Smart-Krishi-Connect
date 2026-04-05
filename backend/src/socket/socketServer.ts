@@ -1,10 +1,10 @@
 import { Server as HTTPServer } from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
-import ChatMessage from '../models/ChatMessage.js';
-import Subscription from '../models/Subscription.js';
-import Booking from '../models/Booking.js';
+import User from '../models/core-system/User.js';
+import ChatMessage from '../models/core-system/ChatMessage.js';
+import Subscription from '../models/consultant/Subscription.js';
+import Booking from '../models/consultant/Booking.js';
 
 interface AuthenticatedSocket extends Socket {
   userId?: string;
@@ -269,7 +269,7 @@ export const initializeSocket = (httpServer: HTTPServer) => {
     // Join conversation room
     socket.on('join_conversation', async (conversationId: string) => {
       try {
-        const Conversation = (await import('../models/Conversation.js')).default;
+        const Conversation = (await import('../models/core-system/Conversation.js')).default;
         const conversation = await Conversation.findById(conversationId);
 
         if (!conversation) {
@@ -309,7 +309,7 @@ export const initializeSocket = (httpServer: HTTPServer) => {
     }) => {
       try {
         const { conversationId, message } = data;
-        const Conversation = (await import('../models/Conversation.js')).default;
+        const Conversation = (await import('../models/core-system/Conversation.js')).default;
         const conversation = await Conversation.findById(conversationId);
 
         if (!conversation) {
@@ -395,4 +395,3 @@ export const initializeSocket = (httpServer: HTTPServer) => {
 
   return io;
 };
-
