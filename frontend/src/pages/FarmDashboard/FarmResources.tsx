@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { Field } from '../../types';
+import FarmFormModal from '../../components/Farm/FarmFormModal';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const soilTypes = ['Clay', 'Sandy', 'Loam', 'Clay Loam', 'Sandy Loam', 'Silt', 'Silty Clay', 'Peaty', 'Chalky'];
 const irrigationTypes = [
@@ -29,7 +32,6 @@ const FarmResources: React.FC = () => {
   const [form, setForm] = useState(emptyField);
   const [editId, setEditId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const [expandedField, setExpandedField] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,7 +50,6 @@ const FarmResources: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
     try {
       const payload = {
         name: form.name,
@@ -65,15 +66,17 @@ const FarmResources: React.FC = () => {
       };
       if (editId) {
         await api.put(`/farm/fields/${editId}`, payload);
+        showSuccessToast('Field updated successfully.');
       } else {
         await api.post('/farm/fields', payload);
+        showSuccessToast('Field added successfully.');
       }
       setShowForm(false);
       setForm(emptyField);
       setEditId(null);
       fetchFields();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to save field.');
+      showErrorToast(err?.response?.data?.message || 'Failed to save field.');
     } finally {
       setSaving(false);
     }
@@ -96,8 +99,17 @@ const FarmResources: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this field? This cannot be undone.')) return;
-    try { await api.delete(`/farm/fields/${id}`); fetchFields(); } catch {}
+    if (!(await confirmDialog({
+      title: 'Delete this field?',
+      description: 'This cannot be undone and the field details will be removed.',
+      confirmLabel: 'Delete field',
+      variant: 'destructive',
+    }))) return;
+    try {
+      await api.delete(`/farm/fields/${id}`);
+      showSuccessToast('Field deleted successfully.');
+      fetchFields();
+    } catch {}
   };
 
   const areaTotals = fields.reduce((totals, field) => {
@@ -157,12 +169,12 @@ const FarmResources: React.FC = () => {
         </div>
       </div>
 
-      {/* Add/Edit Form */}
-      {showForm && (
-        <div className="bg-white border border-green-200 rounded-2xl shadow-sm p-6">
-          <h2 className="text-lg font-bold text-[#2d5016] mb-4">{editId ? 'Edit Field' : 'Add New Field'}</h2>
-          {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm mb-4">{error}</div>}
-          <form onSubmit={handleSubmit} className="space-y-5">
+      <FarmFormModal
+        open={showForm}
+        onClose={() => { setShowForm(false); setEditId(null); }}
+        title={editId ? 'Edit Field' : 'Add New Field'}
+      >
+        <form onSubmit={handleSubmit} className="space-y-5">
             {/* Basic Info */}
             <div>
               <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Basic Information</h3>
@@ -256,9 +268,8 @@ const FarmResources: React.FC = () => {
                 {saving ? 'Saving...' : editId ? 'Update Field' : 'Add Field'}
               </button>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </FarmFormModal>
 
       {/* Fields List */}
       <div>

@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { WeatherRecord, Field } from '../../types';
+import FarmFormModal from '../../components/Farm/FarmFormModal';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 type WeatherLogMode = 'auto' | 'manual';
 
@@ -59,7 +62,6 @@ const FarmWeather: React.FC = () => {
   const [mode, setMode] = useState<WeatherLogMode>('auto');
   const [form, setForm] = useState(createEmptyForm());
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const [autoLoading, setAutoLoading] = useState(false);
   const [autoError, setAutoError] = useState('');
   const [autoSource, setAutoSource] = useState('');
@@ -175,7 +177,6 @@ const FarmWeather: React.FC = () => {
     setShowForm(true);
     setMode('auto');
     setForm(createEmptyForm());
-    setError('');
     setAutoError('');
     setAutoSource('');
     void populateAutoWeather();
@@ -203,7 +204,6 @@ const FarmWeather: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
     try {
       await api.post('/farm/weather', {
         ...form,
@@ -216,18 +216,25 @@ const FarmWeather: React.FC = () => {
       setForm(createEmptyForm());
       setAutoError('');
       setAutoSource('');
+      showSuccessToast('Weather record saved successfully.');
       await fetchData();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to save weather record.');
+      showErrorToast(err?.response?.data?.message || 'Failed to save weather record.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this weather record?')) return;
+    if (!(await confirmDialog({
+      title: 'Delete this weather record?',
+      description: 'The weather log entry will be removed.',
+      confirmLabel: 'Delete record',
+      variant: 'destructive',
+    }))) return;
     try {
       await api.delete(`/farm/weather/${id}`);
+      showSuccessToast('Weather record deleted successfully.');
       await fetchData();
     } catch {}
   };
@@ -261,12 +268,16 @@ const FarmWeather: React.FC = () => {
         </button>
       </div>
 
-      {/* Log Form */}
-      {showForm && (
-        <div className="bg-white border border-blue-200 rounded-2xl shadow-sm p-6">
-          <h2 className="text-lg font-bold text-[#2d5016] mb-4">Log Weather Record</h2>
-          {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm mb-4">{error}</div>}
-          <div className="grid grid-cols-2 gap-3 mb-5">
+      <FarmFormModal
+        open={showForm}
+        onClose={() => {
+          setShowForm(false);
+          setAutoError('');
+          setAutoSource('');
+        }}
+        title="Log Weather Record"
+      >
+        <div className="grid grid-cols-2 gap-3 mb-5">
             {[
               { value: 'auto', label: 'Current Automatic', sub: 'Fill from live weather data' },
               { value: 'manual', label: 'Manual', sub: 'Enter values yourself' },
@@ -361,7 +372,6 @@ const FarmWeather: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowForm(false);
-                  setError('');
                   setAutoError('');
                   setAutoSource('');
                 }}
@@ -372,8 +382,7 @@ const FarmWeather: React.FC = () => {
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </FarmFormModal>
 
       {/* Records List */}
       <div>

@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { Field } from '../../types';
+import FarmFormModal from '../../components/Farm/FarmFormModal';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface SoilTest {
   _id: string;
@@ -57,7 +60,6 @@ const FarmSoil: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -79,13 +81,12 @@ const FarmSoil: React.FC = () => {
 
       if (fieldsResult.status === 'fulfilled' && fieldsResult.value.data.success) {
         setFields(fieldsResult.value.data.data || []);
-        setError('');
       } else {
         setFields([]);
-        setError('Could not load your farm fields. Please refresh the page.');
+        showErrorToast('Could not load your farm fields. Please refresh the page.');
       }
     } catch {
-      setError('Could not load soil data right now.');
+      showErrorToast('Could not load soil data right now.');
     } finally {
       setLoading(false);
     }
@@ -94,7 +95,6 @@ const FarmSoil: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
     try {
       await api.post('/farm/soil', {
         ...form,
@@ -107,18 +107,25 @@ const FarmSoil: React.FC = () => {
       });
       setShowForm(false);
       setForm(emptyForm);
+      showSuccessToast('Soil test saved successfully.');
       fetchData();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to save soil test.');
+      showErrorToast(err?.response?.data?.message || 'Failed to save soil test.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this soil test record?')) return;
+    if (!(await confirmDialog({
+      title: 'Delete this soil test record?',
+      description: 'The saved soil test entry will be removed.',
+      confirmLabel: 'Delete record',
+      variant: 'destructive',
+    }))) return;
     try {
       await api.delete(`/farm/soil/${id}`);
+      showSuccessToast('Soil test deleted successfully.');
       fetchData();
     } catch {
       // silently handle
@@ -141,7 +148,10 @@ const FarmSoil: React.FC = () => {
           <p className="text-gray-500 text-sm mt-1">Monitor soil health, NPK levels, and pH for optimal crop growth.</p>
         </div>
         <button
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setForm(emptyForm);
+            setShowForm(true);
+          }}
           className="flex items-center gap-2 bg-[#2d5016] text-white px-4 py-2 rounded-lg hover:bg-[#4a7c2a] transition-colors text-sm font-medium"
         >
           <span className="text-base">+</span> Log Soil Test
@@ -210,12 +220,12 @@ const FarmSoil: React.FC = () => {
         </div>
       )}
 
-      {/* Add Form */}
-      {showForm && (
-        <div className="bg-white border border-green-200 rounded-2xl shadow-sm p-6">
-          <h2 className="text-lg font-bold text-[#2d5016] mb-4">Log Soil Test</h2>
-          {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm mb-4">{error}</div>}
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FarmFormModal
+        open={showForm}
+        onClose={() => { setShowForm(false); setForm(emptyForm); }}
+        title="Log Soil Test"
+      >
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1">Field</label>
               <select value={form.field} onChange={e => setForm({ ...form, field: e.target.value })}
@@ -261,16 +271,15 @@ const FarmSoil: React.FC = () => {
                 placeholder="Additional notes" />
             </div>
             <div className="sm:col-span-2 flex gap-3 justify-end pt-2">
-              <button type="button" onClick={() => setShowForm(false)}
+              <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }}
                 className="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
               <button type="submit" disabled={saving}
                 className="px-5 py-2 bg-[#2d5016] text-white rounded-lg text-sm font-medium hover:bg-[#4a7c2a] disabled:opacity-50">
                 {saving ? 'Saving...' : 'Save Test'}
               </button>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </FarmFormModal>
 
       {/* Test History */}
       <div>

@@ -6,6 +6,41 @@ import SoilTest from '../../models/personal-farm-dashboard/SoilTest.js';
 import WeatherRecord from '../../models/weather/WeatherRecord.js';
 import { AuthRequest } from '../../middleware/core-system/auth.js';
 
+const allowedCropStatuses = ['planted', 'growing', 'harvesting', 'harvested', 'failed'] as const;
+
+const toOptionalTrimmedString = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+const toOptionalNumber = (value: unknown): number | undefined => {
+  if (value === '' || value === null || value === undefined) return undefined;
+
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+};
+
+const buildFieldPayload = (body: Record<string, any>) => {
+  const location = {
+    latitude: toOptionalNumber(body.location?.latitude),
+    longitude: toOptionalNumber(body.location?.longitude),
+    address: toOptionalTrimmedString(body.location?.address),
+  };
+
+  const hasLocation = Object.values(location).some((value) => value !== undefined);
+
+  return {
+    name: body.name?.trim(),
+    area: Number(body.area),
+    unit: body.unit,
+    soilType: toOptionalTrimmedString(body.soilType),
+    irrigationType: body.irrigationType || undefined,
+    location: hasLocation ? location : undefined,
+    notes: toOptionalTrimmedString(body.notes),
+  };
+};
+
 const buildCropPayload = (body: Record<string, any>) => {
   const actualHarvestDate = body.status === 'harvested'
     ? body.actualHarvestDate || new Date().toISOString().slice(0, 10)
@@ -25,6 +60,28 @@ const buildCropPayload = (body: Record<string, any>) => {
     yieldUnit: body.yieldUnit || undefined,
     notes: body.notes?.trim() || undefined,
   };
+};
+
+const buildCropStatusPayload = (currentStatus: string, nextStatus: unknown) => {
+  if (typeof nextStatus !== 'string' || !allowedCropStatuses.includes(nextStatus as typeof allowedCropStatuses[number])) {
+    throw new Error('A valid crop status is required');
+  }
+
+  const updatePayload: Record<string, unknown> = {
+    status: nextStatus,
+  };
+
+  if (nextStatus === 'harvested' && currentStatus !== 'harvested') {
+    updatePayload.actualHarvestDate = new Date();
+  }
+
+  if (nextStatus !== 'harvested') {
+    updatePayload.actualHarvestDate = undefined;
+    updatePayload.yield = undefined;
+    updatePayload.yieldUnit = undefined;
+  }
+
+  return updatePayload;
 };
 
 // @desc    Get dashboard analytics
@@ -148,7 +205,7 @@ export const createField = async (req: AuthRequest, res: Response): Promise<void
     }
 
     const field = await Field.create({
-      ...req.body,
+      ...buildFieldPayload(req.body),
       farmer: req.user._id,
     });
 
@@ -156,6 +213,98 @@ export const createField = async (req: AuthRequest, res: Response): Promise<void
       success: true,
       message: 'Field created successfully',
       data: field,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Update field
+// @route   PUT /api/farm/fields/:id
+// @access  Private (Farmer)
+export const updateField = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const updatedField = await Field.findOneAndUpdate(
+      { _id: req.params.id, farmer: req.user._id, isActive: true },
+      buildFieldPayload(req.body),
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedField) {
+      res.status(404).json({
+        success: false,
+        message: 'Field not found',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: 'Field updated successfully',
+      data: updatedField,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Delete field
+// @route   DELETE /api/farm/fields/:id
+// @access  Private (Farmer)
+export const deleteField = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const linkedCropCount = await Crop.countDocuments({
+      farmer: req.user._id,
+      field: req.params.id,
+    });
+
+    if (linkedCropCount > 0) {
+      res.status(400).json({
+        success: false,
+        message: 'This field is linked to one or more crops and cannot be deleted.',
+      });
+      return;
+    }
+
+    const deletedField = await Field.findOneAndUpdate(
+      { _id: req.params.id, farmer: req.user._id, isActive: true },
+      { isActive: false },
+      { new: true }
+    );
+
+    if (!deletedField) {
+      res.status(404).json({
+        success: false,
+        message: 'Field not found',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: 'Field deleted successfully',
     });
   } catch (error) {
     res.status(500).json({
@@ -262,9 +411,21 @@ export const updateCrop = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
+    let statusUpdatePayload: Record<string, unknown>;
+
+    try {
+      statusUpdatePayload = buildCropStatusPayload(existingCrop.status, req.body.status);
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: (error as Error).message,
+      });
+      return;
+    }
+
     const updatedCrop = await Crop.findOneAndUpdate(
       { _id: req.params.id, farmer: req.user._id },
-      buildCropPayload(req.body),
+      statusUpdatePayload,
       { new: true, runValidators: true }
     ).populate('field', 'name area');
 
@@ -272,6 +433,72 @@ export const updateCrop = async (req: AuthRequest, res: Response): Promise<void>
       success: true,
       message: 'Crop updated successfully',
       data: updatedCrop,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
+// @desc    Add crop log entry
+// @route   POST /api/farm/crops/:id/logs
+// @access  Private (Farmer)
+export const addCropLog = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Not authenticated',
+      });
+      return;
+    }
+
+    const entry = typeof req.body.entry === 'string' ? req.body.entry.trim() : '';
+    const loggedAt = req.body.loggedAt ? new Date(req.body.loggedAt) : new Date();
+
+    if (!entry) {
+      res.status(400).json({
+        success: false,
+        message: 'Log details are required',
+      });
+      return;
+    }
+
+    if (Number.isNaN(loggedAt.getTime())) {
+      res.status(400).json({
+        success: false,
+        message: 'A valid log date is required',
+      });
+      return;
+    }
+
+    const crop = await Crop.findOne({
+      _id: req.params.id,
+      farmer: req.user._id,
+    }).populate('field', 'name area');
+
+    if (!crop) {
+      res.status(404).json({
+        success: false,
+        message: 'Crop not found',
+      });
+      return;
+    }
+
+    crop.logs.push({
+      entry,
+      loggedAt,
+      createdAt: new Date(),
+    });
+
+    await crop.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Crop log added successfully',
+      data: crop,
     });
   } catch (error) {
     res.status(500).json({

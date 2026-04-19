@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface FarmEvent {
   _id?: string;
@@ -56,7 +58,6 @@ const FarmCalendar: React.FC = () => {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     void fetchEvents();
@@ -67,38 +68,41 @@ const FarmCalendar: React.FC = () => {
       const res = await api.get('/farm/calendar');
       if (res.data.success) {
         setEvents(res.data.data || []);
-        setError('');
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not load calendar events.');
+      showErrorToast(err.response?.data?.message || 'Could not load calendar events.');
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
     try {
       await api.post('/farm/calendar', form);
-      setError('');
       setShowForm(false);
       setForm(emptyForm);
+      showSuccessToast('Event saved successfully.');
       await fetchEvents();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not save event. Please try again.');
+      showErrorToast(err.response?.data?.message || 'Could not save event. Please try again.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string | undefined) => {
-    if (!id || !window.confirm('Delete this event?')) return;
+    if (!id || !(await confirmDialog({
+      title: 'Delete this event?',
+      description: 'The calendar event will be removed from your farm schedule.',
+      confirmLabel: 'Delete event',
+      variant: 'destructive',
+    }))) return;
     try {
       await api.delete(`/farm/calendar/${id}`);
-      setError('');
       setEvents(prev => prev.filter(e => e._id !== id));
+      showSuccessToast('Event deleted successfully.');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not delete event. Please try again.');
+      showErrorToast(err.response?.data?.message || 'Could not delete event. Please try again.');
     }
   };
 
@@ -133,17 +137,11 @@ const FarmCalendar: React.FC = () => {
           <h1 className="text-2xl font-bold text-[#2d5016] flex items-center gap-2">📅 Farm Calendar</h1>
           <p className="text-gray-500 text-sm mt-1">Schedule and track farming activities.</p>
         </div>
-        <button onClick={() => { setError(''); setShowForm(true); setForm({ ...emptyForm, date: selectedDate || formatDateKey(new Date()) }); }}
+        <button onClick={() => { setShowForm(true); setForm({ ...emptyForm, date: selectedDate || formatDateKey(new Date()) }); }}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2d5016] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2a] sm:w-auto">
           <span>+</span> Add Event
         </button>
       </div>
-
-      {error && !showForm && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
-          {error}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Calendar Grid */}
@@ -275,7 +273,6 @@ const FarmCalendar: React.FC = () => {
         <div className="app-overlay z-50 flex items-center justify-center p-4">
           <div className="app-modal-panel w-full max-w-md p-6">
             <h2 className="text-lg font-bold text-[#2d5016] mb-4">Add Farming Activity</h2>
-            {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm mb-4">{error}</div>}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Activity Title *</label>
@@ -304,7 +301,7 @@ const FarmCalendar: React.FC = () => {
                   placeholder="Optional details" />
               </div>
               <div className="flex gap-3 justify-end">
-                <button type="button" onClick={() => { setShowForm(false); setError(''); }}
+                <button type="button" onClick={() => { setShowForm(false); }}
                   className="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
                 <button type="submit" disabled={saving}
                   className="px-5 py-2 bg-[#2d5016] text-white rounded-lg text-sm font-medium hover:bg-[#4a7c2a] disabled:opacity-50">
