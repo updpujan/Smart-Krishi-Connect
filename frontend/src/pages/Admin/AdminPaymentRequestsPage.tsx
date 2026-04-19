@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface WithdrawalRequest {
@@ -82,6 +84,28 @@ interface ActionModalData {
     amount: number;
     name: string;
 }
+
+const PAYMENT_METHOD_ICONS: Record<string, string> = {
+    bank: '🏦',
+    khalti: '💜',
+    other: '💳',
+};
+
+const ESEWA_LOGO_URL = 'https://cdn.esewa.com.np/ui/images/esewa_og.png?111';
+
+const renderPaymentMethodIcon = (type: string) => {
+    if (type === 'esewa') {
+        return (
+            <img
+                src={ESEWA_LOGO_URL}
+                alt="eSewa"
+                className="h-4 w-auto object-contain"
+            />
+        );
+    }
+
+    return <span>{PAYMENT_METHOD_ICONS[type] || '💳'}</span>;
+};
 
 // ── ActionModal sub-component (native <dialog>) ───────────────────────────────
 const ActionModal: React.FC<{
@@ -193,8 +217,6 @@ const AdminPaymentRequestsPage: React.FC = () => {
     const [productRefunds, setProductRefunds] = useState<ProductRefundRequest[]>([]);
     const [counts, setCounts] = useState({ pendingWithdrawals: 0, pendingRefunds: 0, pendingProductRefunds: 0 });
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [successMsg, setSuccessMsg] = useState('');
 
     // Action modal state
     const [actionModal, setActionModal] = useState<ActionModalData | null>(null);
@@ -208,7 +230,6 @@ const AdminPaymentRequestsPage: React.FC = () => {
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            setError('');
             const params: any = {};
             if (statusFilter !== 'all') params.status = statusFilter;
             const res = await api.get('/admin/payment-requests', { params });
@@ -228,7 +249,7 @@ const AdminPaymentRequestsPage: React.FC = () => {
                 console.error('Failed to fetch product refund requests');
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to fetch payment requests');
+            showErrorToast(err.response?.data?.message || 'Failed to fetch payment requests');
         } finally {
             setLoading(false);
         }
@@ -238,23 +259,19 @@ const AdminPaymentRequestsPage: React.FC = () => {
         fetchData();
     }, [fetchData]);
 
-    // Auto-clear success message
-    useEffect(() => {
-        if (successMsg) {
-            const t = setTimeout(() => setSuccessMsg(''), 4000);
-            return () => clearTimeout(t);
-        }
-    }, [successMsg]);
-
     const handleProcessWithdrawal = async (id: string) => {
-        if (!window.confirm('Are you sure you want to mark this withdrawal as paid?')) return;
+        if (!(await confirmDialog({
+            title: 'Mark this withdrawal as paid?',
+            description: 'Only continue after the payment has actually been sent.',
+            confirmLabel: 'Mark as paid',
+        }))) return;
         setProcessing(true);
         try {
             await api.put(`/withdrawals/${id}`, { status: 'completed' });
-            setSuccessMsg('Withdrawal request paid successfully');
+            showSuccessToast('Withdrawal request paid successfully');
             fetchData();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to process withdrawal');
+            showErrorToast(err.response?.data?.message || 'Failed to process withdrawal');
         } finally {
             setProcessing(false);
         }
@@ -270,13 +287,13 @@ const AdminPaymentRequestsPage: React.FC = () => {
             }
             if (actionNotes) body.notes = actionNotes;
             await api.put(`/admin/payment-requests/refunds/${actionModal.id}`, body);
-            setSuccessMsg(`Refund request ${actionModal.action} successfully`);
+            showSuccessToast(`Refund request ${actionModal.action} successfully`);
             setActionModal(null);
             setRejectionReason('');
             setActionNotes('');
             fetchData();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to process refund');
+            showErrorToast(err.response?.data?.message || 'Failed to process refund');
         } finally {
             setProcessing(false);
         }
@@ -292,14 +309,14 @@ const AdminPaymentRequestsPage: React.FC = () => {
             }
             if (actionNotes) body.adminNote = actionNotes;
             await api.put(`/products/admin/refund-requests/${actionModal.id}`, body);
-            setSuccessMsg(`Product refund request ${actionModal.action === 'completed' ? 'approved' : 'rejected'} successfully`);
+            showSuccessToast(`Product refund request ${actionModal.action === 'completed' ? 'approved' : 'rejected'} successfully`);
             setActionModal(null);
             setRejectionReason('');
             setActionNotes('');
             setSelectedProductRefund(null);
             fetchData();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to process product refund');
+            showErrorToast(err.response?.data?.message || 'Failed to process product refund');
         } finally {
             setProcessing(false);
         }
@@ -309,11 +326,11 @@ const AdminPaymentRequestsPage: React.FC = () => {
         setProcessing(true);
         try {
             await api.put(`/products/admin/refund-requests/${id}`, { status: 'processing' });
-            setSuccessMsg('Refund request marked as processing – product pickup initiated');
+            showSuccessToast('Refund request marked as processing – product pickup initiated');
             setSelectedProductRefund(null);
             fetchData();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to update status');
+            showErrorToast(err.response?.data?.message || 'Failed to update status');
         } finally {
             setProcessing(false);
         }
@@ -365,20 +382,6 @@ const AdminPaymentRequestsPage: React.FC = () => {
                 <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">Payment Requests</h1>
                 <p className="text-gray-500 mt-1">Manage withdrawal requests, consultation refund requests, and product refund requests.</p>
             </div>
-
-            {/* Alerts */}
-            {error && (
-                <div className="mb-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700 sm:flex-row sm:items-center sm:justify-between">
-                    <span>{error}</span>
-                    <button onClick={() => setError('')} className="text-red-500 hover:text-red-700 text-lg font-bold ml-4">&times;</button>
-                </div>
-            )}
-            {successMsg && (
-                <div className="mb-4 flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700 sm:flex-row sm:items-center sm:justify-between">
-                    <span>✓ {successMsg}</span>
-                    <button onClick={() => setSuccessMsg('')} className="text-green-500 hover:text-green-700 text-lg font-bold ml-4">&times;</button>
-                </div>
-            )}
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
@@ -578,9 +581,9 @@ const AdminPaymentRequestsPage: React.FC = () => {
                                             <td className="px-4 py-4 text-sm">
                                                 {w.paymentMethod ? (
                                                     <div className="text-xs">
-                                                        <p className="font-semibold text-gray-800 capitalize">
-                                                            {w.paymentMethod.type === 'bank' ? '🏦' : w.paymentMethod.type === 'esewa' ? '💚' : w.paymentMethod.type === 'khalti' ? '💜' : '💳'}{' '}
-                                                            {w.paymentMethod.label}
+                                                        <p className="font-semibold text-gray-800 capitalize flex items-center gap-2">
+                                                            {renderPaymentMethodIcon(w.paymentMethod.type)}
+                                                            <span>{w.paymentMethod.label}</span>
                                                         </p>
                                                         <p className="text-gray-500">{w.paymentMethod.holderName}</p>
                                                         {w.paymentMethod.accountNumber && (

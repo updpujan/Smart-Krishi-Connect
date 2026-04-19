@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { RoleApplication } from '../../types';
 import ReviewReasonModal from '../../components/Admin/ReviewReasonModal';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const AdminRoleRequestsPage: React.FC = () => {
   const [applications, setApplications] = useState<RoleApplication[]>([]);
@@ -112,10 +113,12 @@ const AdminRoleRequestsPage: React.FC = () => {
       const response = await api.put(`/role-applications/${id}`, { status, rejectionReason: reason });
       if (response.data.success) {
         await fetchApplications();
+        showSuccessToast(`Application ${status} successfully.`);
         return true;
       }
     } catch (error) {
       console.error('Error reviewing application:', error);
+      showErrorToast('Failed to review application.');
     } finally {
       setReviewLoading(false);
     }

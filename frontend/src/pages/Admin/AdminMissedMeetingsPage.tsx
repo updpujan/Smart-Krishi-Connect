@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/api';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface DeliveryAddress {
   fullName?: string;
@@ -237,7 +238,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
   const [rescheduleStart, setRescheduleStart] = useState('');
   const [rescheduleEnd, setRescheduleEnd] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
-  const [actionMessage, setActionMessage] = useState('');
 
   useEffect(() => {
     fetchMeetings();
@@ -264,7 +264,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
 
   const resetActionState = () => {
     setAction(null);
-    setActionMessage('');
     setRescheduleDate('');
     setRescheduleStart('');
     setRescheduleEnd('');
@@ -285,7 +284,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
   const startReschedule = () => {
     if (!selectedMeeting) return;
     setAction('reschedule');
-    setActionMessage('');
     setRescheduleDate(selectedMeeting.selectedDate ? selectedMeeting.selectedDate.split('T')[0] : '');
     setRescheduleStart(selectedMeeting.startTime || '');
     setRescheduleEnd(selectedMeeting.endTime || '');
@@ -296,13 +294,12 @@ const AdminMissedMeetingsPage: React.FC = () => {
 
     try {
       setActionLoading(true);
-      setActionMessage('');
       let updatedMeeting: MissedMeetingRecord | null = null;
       let nextFilter: 'pending' | 'completed' | 'all' = statusFilter;
 
       if (action === 'reschedule') {
         if (!rescheduleDate || !rescheduleStart || !rescheduleEnd) {
-          setActionMessage('Please fill in the new date and both time fields.');
+          showErrorToast('Please fill in the new date and both time fields.');
           return;
         }
 
@@ -313,21 +310,21 @@ const AdminMissedMeetingsPage: React.FC = () => {
         });
         updatedMeeting = (response.data.data || null) as MissedMeetingRecord | null;
         nextFilter = 'all';
-        setActionMessage('Meeting rescheduled successfully.');
+        showSuccessToast('Meeting rescheduled successfully.');
       }
 
       if (action === 'cancel') {
         const response = await api.put(`/admin/missed-meetings/${selectedMeeting._id}/cancel`);
         updatedMeeting = (response.data.data?.booking || null) as MissedMeetingRecord | null;
         nextFilter = 'all';
-        setActionMessage('Meeting cancelled and refund request created.');
+        showSuccessToast('Meeting cancelled. Refund request created.');
       }
 
       if (action === 'complete') {
         const response = await api.put(`/admin/missed-meetings/${selectedMeeting._id}/complete`);
         updatedMeeting = (response.data.data || null) as MissedMeetingRecord | null;
         nextFilter = 'completed';
-        setActionMessage('Meeting marked as completed.');
+        showSuccessToast('Meeting marked as completed.');
       }
 
       if (updatedMeeting) {
@@ -343,7 +340,7 @@ const AdminMissedMeetingsPage: React.FC = () => {
         closeDetails();
       }, 1200);
     } catch (err: any) {
-      setActionMessage(err.response?.data?.message || 'Failed to process this meeting action.');
+      showErrorToast(err.response?.data?.message || 'Failed to process this meeting action.');
     } finally {
       setActionLoading(false);
     }
@@ -692,12 +689,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
                     </div>
                   )}
 
-                  {actionMessage && (
-                    <div className={`rounded-xl border p-4 text-sm ${actionMessage.toLowerCase().includes('failed') || actionMessage.toLowerCase().includes('please') ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700'}`}>
-                      {actionMessage}
-                    </div>
-                  )}
-
                   {!action && !isCompletedView ? (
                     <div className="flex flex-col gap-3 md:flex-row">
                       <button
@@ -709,7 +700,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
                       <button
                         onClick={() => {
                           setAction('cancel');
-                          setActionMessage('');
                         }}
                         className="flex-1 rounded-lg bg-red-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-red-700"
                       >
@@ -718,7 +708,6 @@ const AdminMissedMeetingsPage: React.FC = () => {
                       <button
                         onClick={() => {
                           setAction('complete');
-                          setActionMessage('');
                         }}
                         className="flex-1 rounded-lg bg-[#2d5016] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1e3a0f]"
                       >

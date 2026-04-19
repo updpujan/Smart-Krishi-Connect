@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 type ReportFilterType = 'string' | 'boolean' | 'dateRange';
 type ModuleKey = 'users' | 'consultant' | 'marketplace' | 'jobs' | 'forum' | 'others';
@@ -115,6 +116,17 @@ const moduleTabs: Array<{ key: ModuleKey; label: string }> = [
   { key: 'others', label: 'Others' },
 ];
 
+const scopedModuleCollections: Record<ModuleKey, string[]> = {
+  users: ['users'],
+  consultant: ['expertpackages'],
+  marketplace: ['products'],
+  jobs: ['jobs'],
+  forum: ['forumposts'],
+  others: [],
+};
+
+const hiddenReportingCollections = new Set(['chatmessages', 'conversations']);
+
 const formatDate = (value: string | null) => {
   if (!value) return 'N/A';
   const date = new Date(value);
@@ -199,6 +211,21 @@ const formatPopupValue = (value: string | number | boolean | null) => {
   return String(value);
 };
 
+const formatCurrencyValue = (value: unknown) => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return `Rs. ${value}`;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return `Rs. ${parsed}`;
+    }
+  }
+
+  return 'N/A';
+};
+
 const getOverviewValue = (detail: ReportDetailResponse | null, label: string) => (
   detail?.overview.find((entry) => entry.label === label)?.value ?? null
 );
@@ -259,9 +286,9 @@ const getResultTableColumns = (moduleKey: ModuleKey): ResultTableColumn[] => {
 
   if (moduleKey === 'consultant') {
     return [
-      { key: 'record', label: 'Record', render: (result) => result.title },
-      { key: 'recordType', label: 'Type', render: (result) => humanize(result.type) },
-      { key: 'owner', label: 'Expert / User', render: (result) => result.subtitle || String(result.data.expertName || result.data.buyerEmail || 'N/A') },
+      { key: 'package', label: 'Package', render: (result) => result.title },
+      { key: 'expertise', label: 'Expertise', render: (result) => joinValues(result.data.expertise) || 'N/A' },
+      { key: 'price', label: 'Price', render: (result) => formatCurrencyValue(result.data.finalPrice ?? result.data.price) },
       { key: 'status', label: 'Status', render: (result) => getResultStatus(result) },
       { key: 'date', label: 'Date', render: (result) => formatDate(result.primaryDate) },
     ];
@@ -269,9 +296,9 @@ const getResultTableColumns = (moduleKey: ModuleKey): ResultTableColumn[] => {
 
   if (moduleKey === 'marketplace') {
     return [
-      { key: 'record', label: 'Record', render: (result) => result.title },
-      { key: 'recordType', label: 'Type', render: (result) => result.type === 'products' ? String(result.data.type || 'Product') : humanize(result.type) },
-      { key: 'meta', label: 'Category / Ref', render: (result) => String(result.data.category || result.data.orderId || result.data.transactionId || result.data.paymentMethod || 'N/A') },
+      { key: 'product', label: 'Product', render: (result) => result.title },
+      { key: 'type', label: 'Type', render: (result) => String(result.data.type || 'N/A') },
+      { key: 'category', label: 'Category', render: (result) => String(result.data.category || 'N/A') },
       { key: 'status', label: 'Status', render: (result) => getResultStatus(result) },
       { key: 'date', label: 'Date', render: (result) => formatDate(result.primaryDate) },
     ];
@@ -281,7 +308,17 @@ const getResultTableColumns = (moduleKey: ModuleKey): ResultTableColumn[] => {
     return [
       { key: 'title', label: 'Title', render: (result) => result.title },
       { key: 'category', label: 'Category', render: (result) => joinValues(result.data.category) || 'N/A' },
-      { key: 'recordType', label: 'Type', render: (result) => humanize(result.type) },
+      { key: 'postedByType', label: 'Posted By', render: (result) => String(result.data.postedByType || 'N/A') },
+      { key: 'status', label: 'Status', render: (result) => getResultStatus(result) },
+      { key: 'date', label: 'Date', render: (result) => formatDate(result.primaryDate) },
+    ];
+  }
+
+  if (moduleKey === 'forum') {
+    return [
+      { key: 'title', label: 'Title', render: (result) => result.title },
+      { key: 'type', label: 'Type', render: (result) => String(result.data.type || 'N/A') },
+      { key: 'tags', label: 'Tags', render: (result) => joinValues(result.data.tags) || 'N/A' },
       { key: 'status', label: 'Status', render: (result) => getResultStatus(result) },
       { key: 'date', label: 'Date', render: (result) => formatDate(result.primaryDate) },
     ];
@@ -343,30 +380,21 @@ const getDisplayFilterLabel = (filter: ReportFilterDefinition, moduleKey: Module
 };
 
 const resolveModuleCollections = (moduleKey: ModuleKey, collections: ReportCollectionInfo[]) => {
-  if (moduleKey === 'users') {
-    return collections.filter((collection) => collection.value === 'users');
+  if (moduleKey === 'others') {
+    const claimedCollections = new Set(
+      Object.entries(scopedModuleCollections)
+        .filter(([key]) => key !== 'others')
+        .flatMap(([, values]) => values),
+    );
+
+    return collections.filter((collection) => (
+      !claimedCollections.has(collection.value) &&
+      !hiddenReportingCollections.has(collection.value)
+    ));
   }
 
-  if (moduleKey === 'consultant') {
-    return collections.filter((collection) => collection.module === 'Consultation');
-  }
-
-  if (moduleKey === 'marketplace') {
-    return collections.filter((collection) => collection.module === 'Marketplace');
-  }
-
-  if (moduleKey === 'jobs') {
-    return collections.filter((collection) => collection.module === 'Jobs');
-  }
-
-  if (moduleKey === 'forum') {
-    const forumCollections = collections.filter((collection) => collection.value.toLowerCase().includes('forum'));
-    return forumCollections.length > 0
-      ? forumCollections
-      : collections.filter((collection) => collection.module === 'Community');
-  }
-
-  return collections;
+  const scopedCollections = scopedModuleCollections[moduleKey];
+  return collections.filter((collection) => scopedCollections.includes(collection.value));
 };
 
 const getSearchPlaceholder = (moduleKey: ModuleKey) => {
@@ -375,22 +403,22 @@ const getSearchPlaceholder = (moduleKey: ModuleKey) => {
   }
 
   if (moduleKey === 'consultant') {
-    return 'Search consultant records by expert, buyer, email, package title, booking ID, or document ID';
+    return 'Search consultant packages by title, expertise, status, price, or package ID';
   }
 
   if (moduleKey === 'marketplace') {
-    return 'Search marketplace by product, order ID, payment ID, seller, buyer, city, or document ID';
+    return 'Search products by name, category, seller, B2B/B2C type, or product ID';
   }
 
   if (moduleKey === 'jobs') {
-    return 'Search jobs by title, category, poster, city, district, or document ID';
+    return 'Search jobs by title, category, city, district, poster type, or job ID';
   }
 
   if (moduleKey === 'forum') {
-    return 'Search forum by title, tag, author, type, issue type, or document ID';
+    return 'Search forum posts by title, tag, type, description, or post ID';
   }
 
-  return 'Search any record by document ID, title, name, email, order ID, report ID, or transaction ID';
+  return 'Search remaining records like bills, payments, orders, bookings, subscriptions, refunds, and reports';
 };
 
 const getSearchHelperText = (moduleKey: ModuleKey) => {
@@ -399,22 +427,22 @@ const getSearchHelperText = (moduleKey: ModuleKey) => {
   }
 
   if (moduleKey === 'consultant') {
-    return 'Search works across expert records, packages, bookings, subscriptions, refund requests, and related document IDs.';
+    return 'This tab shows only consultant packages. Search works across package title, expertise, price, status, and package IDs.';
   }
 
   if (moduleKey === 'marketplace') {
-    return 'Search works across products, orders, payments, refunds, seller or buyer details, and related document IDs.';
+    return 'This tab shows only marketplace products, including B2B and B2C items.';
   }
 
   if (moduleKey === 'jobs') {
-    return 'Search works across jobs, applications, city, district, category, poster details, and related document IDs.';
+    return 'This tab shows only jobs. Open a row to review applicants, approvals, rejections, and decision notes.';
   }
 
   if (moduleKey === 'others') {
-    return 'Use this tab for generic record lookup. Paste any document ID to search across the database and open the full stored record.';
+    return 'This tab contains the remaining records such as bills, payments, orders, bookings, subscriptions, refunds, and support reports. Chat records are excluded.';
   }
 
-  return 'Search works across forum posts, tags, support reports, issue types, authors, and related document IDs.';
+  return 'This tab shows only forum posts and their related post details.';
 };
 
 const normalizeFilters = (filters: AppliedReportFilter[]) => (
@@ -428,6 +456,7 @@ const normalizeFilters = (filters: AppliedReportFilter[]) => (
 );
 
 const AdminReportPage: React.FC = () => {
+  const pageSize = 15;
   const [meta, setMeta] = useState<ReportMetaResponse | null>(null);
   const [selectedModule, setSelectedModule] = useState<ModuleKey>('users');
   const [results, setResults] = useState<ReportResult[]>([]);
@@ -455,7 +484,6 @@ const AdminReportPage: React.FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
-  const isLookupOnlyModule = selectedModule === 'others';
 
   const moduleCollections = useMemo(
     () => resolveModuleCollections(selectedModule, meta?.collections || []),
@@ -486,10 +514,6 @@ const AdminReportPage: React.FC = () => {
 
   const visibleFilters = useMemo(
     () => moduleFilters.filter((filter) => {
-      if (selectedModule === 'others') {
-        return false;
-      }
-
       if (filter.type === 'dateRange' || filter.type === 'boolean') {
         return true;
       }
@@ -501,7 +525,7 @@ const AdminReportPage: React.FC = () => {
 
       return !filter.dynamic;
     }),
-    [moduleFilters, selectedModule],
+    [moduleFilters],
   );
 
   const resultColumns = useMemo(
@@ -514,7 +538,7 @@ const AdminReportPage: React.FC = () => {
     [selectedResult, detailData],
   );
 
-  const hasActiveQuery = Boolean(debouncedSearch || appliedFilters.length);
+  const hasSearchCriteria = Boolean(debouncedSearch || appliedFilters.length);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -535,7 +559,7 @@ const AdminReportPage: React.FC = () => {
   }, [selectedModule, debouncedSearch, JSON.stringify(appliedFilters), sortBy]);
 
   useEffect(() => {
-    if (!hasActiveQuery || moduleCollectionNames.length === 0) {
+    if (moduleCollectionNames.length === 0) {
       setResults([]);
       setTotal(0);
       setTotalPages(1);
@@ -544,7 +568,7 @@ const AdminReportPage: React.FC = () => {
     }
 
     void fetchResults();
-  }, [hasActiveQuery, moduleCollectionNames.join('|'), debouncedSearch, page, JSON.stringify(appliedFilters), sortBy]);
+  }, [moduleCollectionNames.join('|'), debouncedSearch, page, JSON.stringify(appliedFilters), sortBy]);
 
   useEffect(() => {
     if (!detailOpen) {
@@ -607,7 +631,7 @@ const AdminReportPage: React.FC = () => {
           filters: JSON.stringify(buildRequestFilters()),
           sort: sortBy,
           page,
-          limit: 20,
+          limit: pageSize,
         },
       });
 
@@ -850,6 +874,7 @@ const AdminReportPage: React.FC = () => {
 
     if (!actionReason.trim()) {
       setActionError('Reason is required');
+      showErrorToast('Reason is required');
       return;
     }
 
@@ -866,14 +891,26 @@ const AdminReportPage: React.FC = () => {
       });
 
       closeActionModal();
+      const actionMessageMap: Record<string, string> = {
+        warn: 'Warning sent.',
+        suspend: 'User suspended.',
+        ban: 'User banned.',
+        disable: 'User disabled.',
+        enable: 'User enabled.',
+        delete: 'Content deleted.',
+        'delete-comment': 'Comment deleted.',
+      };
+      showSuccessToast(actionMessageMap[selectedAction.key] || `${selectedAction.label} completed.`);
 
-      const refreshedResults = hasActiveQuery ? await fetchResults() : [];
+      const refreshedResults = await fetchResults();
       const updatedResult = refreshedResults.find((entry) => entry.id === selectedResult.id) || selectedResult;
       setSelectedResult(updatedResult);
       setDetailLoading(true);
       await loadResultDetail(updatedResult);
     } catch (err: any) {
-      setActionError(err.response?.data?.message || 'Failed to apply action');
+      const msg = err.response?.data?.message || 'Failed to apply action';
+      setActionError(msg);
+      showErrorToast(msg);
     } finally {
       setActionLoading(false);
       setDetailLoading(false);
@@ -915,47 +952,43 @@ const AdminReportPage: React.FC = () => {
             />
           </div>
 
-          {!isLookupOnlyModule && (
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="min-w-[180px] sm:min-w-[180px]">
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Sort</label>
-                <select
-                  value={sortBy}
-                  onChange={(event) => setSortBy(event.target.value as ReportSortOption)}
-                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
-                >
-                  {(meta?.sortOptions || [
-                    { value: 'latest', label: 'Latest' },
-                    { value: 'oldest', label: 'Oldest' },
-                    { value: 'alphabetical', label: 'Alphabetical' },
-                  ]).map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="min-w-[160px] sm:min-w-[160px]">
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Filters</label>
-                <button
-                  onClick={() => { void openFilterPanel(); }}
-                  className="inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-                >
-                  Filter Options{appliedFilters.length > 0 ? ` (${appliedFilters.length})` : ''}
-                </button>
-              </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="min-w-[180px] sm:min-w-[180px]">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Sort</label>
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as ReportSortOption)}
+                className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
+              >
+                {(meta?.sortOptions || [
+                  { value: 'latest', label: 'Latest' },
+                  { value: 'oldest', label: 'Oldest' },
+                  { value: 'alphabetical', label: 'Alphabetical' },
+                ]).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+
+            <div className="min-w-[160px] sm:min-w-[160px]">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">Filters</label>
+              <button
+                onClick={() => { void openFilterPanel(); }}
+                className="inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                Filter Options{appliedFilters.length > 0 ? ` (${appliedFilters.length})` : ''}
+              </button>
+            </div>
+          </div>
         </div>
 
-        {!isLookupOnlyModule && (
-          <p className="mt-3 text-sm text-gray-500">
-            {getSearchHelperText(selectedModule)}
-          </p>
-        )}
+        <p className="mt-3 text-sm text-gray-500">
+          {getSearchHelperText(selectedModule)}
+        </p>
 
-        {!isLookupOnlyModule && appliedFilters.length > 0 && (
+        {appliedFilters.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {appliedFilters.map((filter) => (
               <span key={filter.key} className="inline-flex items-center gap-2 rounded-full border border-[#2d5016]/20 bg-[#2d5016]/10 px-3 py-1.5 text-xs font-medium text-[#2d5016]">
@@ -982,106 +1015,88 @@ const AdminReportPage: React.FC = () => {
         </div>
       )}
 
-      {hasActiveQuery && (
-        <>
-          {!metaLoading && !loading && (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-              <div>
-                <p className="text-sm font-semibold text-gray-900">
-                  {moduleTabs.find((module) => module.key === selectedModule)?.label} results
-                </p>
-                <p className="text-xs text-gray-500">
-                  {total.toLocaleString()} matches with {sortBy === 'alphabetical' ? 'alphabetical' : humanize(sortBy)} sorting
-                </p>
-              </div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-                Search scope: {moduleCollections.map((collection) => collection.label).join(', ') || 'None'}
-              </p>
-            </div>
-          )}
-
-          <div className="mt-6 space-y-4">
-            {metaLoading || loading ? (
-              <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">
-                Loading search results...
-              </div>
-            ) : results.length === 0 ? (
-              <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">
-                No records matched the current search and filters.
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-                <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
-                <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-                  <table className="w-full min-w-[960px] divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        {resultColumns.map((column) => (
-                          <th
-                            key={column.key}
-                            className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500"
-                          >
-                            {column.label}
-                          </th>
-                        ))}
-                        <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                          Matched
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200 bg-white">
-                      {results.map((result) => (
-                        <tr
-                          key={`${result.type}-${result.id}`}
-                          onClick={() => { void openResultDetail(result); }}
-                          className="cursor-pointer transition-colors hover:bg-gray-50"
-                        >
-                          {resultColumns.map((column) => (
-                            <td key={column.key} className="px-4 py-3 text-sm text-gray-700">
-                              <div className="max-w-[200px] truncate sm:max-w-[280px]">
-                                {column.render(result)}
-                              </div>
-                            </td>
-                          ))}
-                          <td className="px-4 py-3 text-sm text-gray-500">
-                            <span className="inline-flex rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
-                              {humanize(result.matchedField)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+      <div className="mt-6 space-y-4">
+        {metaLoading || loading ? (
+          <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">
+            Loading records...
           </div>
-
-          {total > 0 && (
-            <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-gray-600">
-                Showing page {page} of {totalPages} with {total.toLocaleString()} total results.
-              </p>
-
-              <div className="flex gap-2">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <button
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((currentPage) => currentPage + 1)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
+        ) : results.length === 0 ? (
+          <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">
+            {hasSearchCriteria
+              ? 'No records matched the current search and filters.'
+              : 'No records are available in this section yet.'}
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+            <p className="px-4 pt-3 text-xs text-gray-500 sm:hidden">Swipe sideways to see all columns.</p>
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[960px] divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    {resultColumns.map((column) => (
+                      <th
+                        key={column.key}
+                        className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500"
+                      >
+                        {column.label}
+                      </th>
+                    ))}
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Matched
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200 bg-white">
+                  {results.map((result) => (
+                    <tr
+                      key={`${result.type}-${result.id}`}
+                      onClick={() => { void openResultDetail(result); }}
+                      className="cursor-pointer transition-colors hover:bg-gray-50"
+                    >
+                      {resultColumns.map((column) => (
+                        <td key={column.key} className="px-4 py-3 text-sm text-gray-700">
+                          <div className="max-w-[200px] truncate sm:max-w-[280px]">
+                            {column.render(result)}
+                          </div>
+                        </td>
+                      ))}
+                      <td className="px-4 py-3 text-sm text-gray-500">
+                        <span className="inline-flex rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+                          {humanize(result.matchedField)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </>
+          </div>
+        )}
+      </div>
+
+      {total > 0 && (
+        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-gray-600">
+            Showing {((page - 1) * pageSize) + 1} to {Math.min(page * pageSize, total)} of {total.toLocaleString()} records.
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              disabled={page <= 1}
+              onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              disabled={page >= totalPages}
+              onClick={() => setPage((currentPage) => currentPage + 1)}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       )}
 
       {typeof document !== 'undefined' && detailOpen && createPortal(

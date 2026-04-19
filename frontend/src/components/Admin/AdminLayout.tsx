@@ -1,6 +1,7 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { showSuccessToast } from '@/lib/feedback';
 import {
   SidebarMenuButton,
   SidebarMenuItem,
@@ -9,6 +10,7 @@ import ResponsiveSidebarLayout, { ResponsiveSidebarItem } from '../Layout/Respon
 
 const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   const menuItems: ResponsiveSidebarItem[] = [
     {
@@ -87,7 +89,8 @@ const AdminLayout: React.FC = () => {
 
   const handleLogout = () => {
     logout();
-    window.location.href = '/login';
+    showSuccessToast('Logged out successfully');
+    navigate('/login');
   };
 
   return (
@@ -95,8 +98,9 @@ const AdminLayout: React.FC = () => {
       title="Admin Panel"
       subtitle={user?.name}
       menuItems={menuItems}
-      contentClassName="mx-auto flex min-h-full w-full max-w-screen-2xl flex-1"
-      viewportClassName="min-h-screen"
+      contentClassName="mx-auto flex min-h-0 w-full max-w-screen-2xl flex-1 flex-col"
+      viewportClassName="h-screen overflow-hidden"
+      mainClassName="overflow-y-auto"
       footerContent={
         <SidebarMenuItem onClick={handleLogout}>
           <SidebarMenuButton

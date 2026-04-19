@@ -66,13 +66,13 @@ export const createWithdrawalRequest = async (req: AuthRequest, res: Response): 
 
             const withdrawnResult = await WithdrawalRequest.aggregate([
                 { $match: { consultant: req.user._id, type: 'vendor', status: 'completed' } },
-                { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+                { $group: { _id: null, total: { $sum: '$amount' } } },
             ]);
             const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
 
             const pendingResult = await WithdrawalRequest.aggregate([
                 { $match: { consultant: req.user._id, type: 'vendor', status: 'pending' } },
-                { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+                { $group: { _id: null, total: { $sum: '$amount' } } },
             ]);
             const totalPending = pendingResult.length > 0 ? pendingResult[0].total : 0;
 
@@ -89,27 +89,23 @@ export const createWithdrawalRequest = async (req: AuthRequest, res: Response): 
 
             const withdrawnResult = await WithdrawalRequest.aggregate([
                 { $match: { consultant: req.user._id, type: 'expert', status: 'completed' } },
-                { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+                { $group: { _id: null, total: { $sum: '$amount' } } },
             ]);
             const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
 
             const pendingResult = await WithdrawalRequest.aggregate([
                 { $match: { consultant: req.user._id, type: 'expert', status: 'pending' } },
-                { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+                { $group: { _id: null, total: { $sum: '$amount' } } },
             ]);
             const totalPending = pendingResult.length > 0 ? pendingResult[0].total : 0;
 
             availableBalance = completedEarnings - totalWithdrawn - totalPending;
         }
 
-        // Commission = 0.5% of withdrawal amount (kept by platform)
-        const commission = +(amount * 0.005).toFixed(2);
-        const totalDeduction = +(amount + commission).toFixed(2);
-
-        if (totalDeduction > availableBalance) {
+        if (amount > availableBalance) {
             res.status(400).json({
                 success: false,
-                message: `Requested amount (+ 0.5% commission = NRS ${commission}) exceeds available balance of NRS ${availableBalance}`,
+                message: `Requested amount exceeds available balance of NRS ${availableBalance}`,
             });
             return;
         }
@@ -140,7 +136,7 @@ export const createWithdrawalRequest = async (req: AuthRequest, res: Response): 
         const request = await WithdrawalRequest.create({
             consultant: req.user._id,
             amount,
-            commission,
+            commission: 0,
             type: withdrawalType,
             status: 'pending',
             requestedAt: new Date(),

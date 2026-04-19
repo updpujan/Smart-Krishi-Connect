@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Report } from '../../types';
 import SupportAttachmentList from './SupportAttachmentList';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 type SupportActionStatus = 'on_work' | 'solved' | 'rejected';
 
@@ -61,8 +62,11 @@ const SupportDetailsModal: React.FC<SupportDetailsModalProps> = ({
     try {
       setActionError('');
       await onTransition(report._id, 'on_work');
+      showSuccessToast('Support status updated to on work.');
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Failed to update the support request.');
+      const message = error instanceof Error ? error.message : 'Failed to update the support request.';
+      setActionError(message);
+      showErrorToast(message);
     }
   };
 
@@ -80,8 +84,11 @@ const SupportDetailsModal: React.FC<SupportDetailsModalProps> = ({
     try {
       setActionError('');
       await onTransition(report._id, finalAction, reason.trim());
+      showSuccessToast(`Support request ${finalAction === 'solved' ? 'resolved' : 'rejected'}.`);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Failed to update the support request.');
+      const message = error instanceof Error ? error.message : 'Failed to update the support request.';
+      setActionError(message);
+      showErrorToast(message);
     }
   };
 

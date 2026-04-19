@@ -12,6 +12,7 @@ import { AuthRequest } from '../../middleware/core-system/auth.js';
 import { createZoomMeeting } from '../../utils/zoomService.js';
 import PendingProductOrder from '../../models/marketplace/PendingProductOrder.js';
 import mongoose from 'mongoose';
+import { allocateDeliveryCharges } from '../../utils/orderBilling.js';
 
 // Khalti API configuration
 const KHALTI_SECRET_KEY = process.env.KHALTI_SECRET_KEY;
@@ -926,12 +927,19 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 return;
             }
 
-            const { shippingAddress, ordersBySeller } = pendingOrder;
+            const { shippingAddress, ordersBySeller, shippingFee } = pendingOrder;
             const sellerInfo = pendingOrder.sellerInfo as { [key: string]: { name: string; email: string; amount: number } };
             const orderId = pendingOrder.orderId;
             const createdOrders: any[] = [];
             const paymentItems: any[] = [];
             const paymentSellers: any[] = [];
+            const deliveryChargeBySeller = allocateDeliveryCharges(
+                Object.entries(ordersBySeller as { [key: string]: any[] }).map(([sellerId, items]) => ({
+                    key: sellerId,
+                    subtotal: (items as any[]).reduce((sum, item) => sum + (item.price * item.quantity), 0),
+                })),
+                Number(shippingFee || 0),
+            );
 
             // Create orders for each seller
             for (const [sellerId, items] of Object.entries(ordersBySeller as { [key: string]: any[] })) {
@@ -939,9 +947,11 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                 const sellerBaseAmount = sellerInfo[sellerId].amount;
 
                 // Calculate total amount based on finalPrice (what customer paid for this seller)
-                const sellerTotalAmount = sellerItems.reduce((sum, item) => {
+                const sellerItemsAmount = sellerItems.reduce((sum, item) => {
                     return sum + (item.price * item.quantity);
                 }, 0);
+                const deliveryCharge = roundCurrency(deliveryChargeBySeller[sellerId] || 0);
+                const sellerTotalAmount = roundCurrency(sellerItemsAmount + deliveryCharge);
 
                 const order = await Order.create({
                     orderId: `${orderId}-${sellerId.slice(-4)}`,
@@ -953,6 +963,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
                         price: item.price,
                     })),
                     totalAmount: sellerTotalAmount, // Total what customer paid (includes service charge)
+                    deliveryCharge,
                     shippingAddress,
                     paymentMethod: 'khalti',
                     paymentStatus: 'completed',

@@ -17,6 +17,7 @@ import ForumPost from '../../models/forum/ForumPost.js';
 import Report from '../../models/core-system/Report.js';
 import PackageRating from '../../models/consultant/PackageRating.js';
 import RoleApplication from '../../models/core-system/RoleApplication.js';
+import { BILLING_SITE_INFO, buildOrderBillSummary, getOrderBillingPatch } from '../../utils/orderBilling.js';
 
 type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'objectId' | 'stringArray' | 'objectIdArray';
 type ReportFilterType = 'string' | 'boolean' | 'dateRange';
@@ -176,11 +177,11 @@ const FILTER_EXCLUDED_FIELDS = new Set([
   'url',
 ]);
 const FILTERABLE_NAME_PATTERN = /(role|roles|status|type|category|gender|method|mode|currency|source|city|district|state|country|issue|reportType|orderStatus|paymentStatus|is[A-Z]|is_|active|verified|deleted|premium|available|refundable|disabled)/i;
-const IDENTITY_NAME_PATTERN = /(^_id$|email$|username$|reportId$|referenceId$|orderId$|transactionId$|pidx$|trackingNumber$|phone$)/i;
-const SEARCH_PRIORITY_PATTERN = /(name|title|subject|email|username|reportId|orderId|transactionId|pidx|issueType|organizationName|type|status|description|content|message|text|city|district|phone)/i;
+const IDENTITY_NAME_PATTERN = /(^_id$|email$|username$|reportId$|referenceId$|billNumber$|orderId$|transactionId$|pidx$|trackingNumber$|phone$)/i;
+const SEARCH_PRIORITY_PATTERN = /(name|title|subject|email|username|reportId|billNumber|orderId|transactionId|pidx|issueType|organizationName|type|status|description|content|message|text|city|district|phone)/i;
 const DATE_PRIORITY_FIELDS = ['selectedDate', 'scheduledAt', 'paymentDate', 'createdAt', 'updatedAt', 'startDate', 'endDate', 'deadline', 'deliveredAt'];
-const TITLE_PRIORITY_FIELDS = ['reportId', 'orderId', 'transactionId', 'pidx', 'title', 'name', 'subject', 'label', 'organizationName', 'email'];
-const SUBTITLE_PRIORITY_FIELDS = ['email', 'organizationName', 'status', 'reportType', 'issueType', 'paymentType', 'orderStatus', 'paymentStatus', 'type', 'phone'];
+const TITLE_PRIORITY_FIELDS = ['billNumber', 'reportId', 'orderId', 'transactionId', 'pidx', 'title', 'name', 'subject', 'label', 'organizationName', 'email'];
+const SUBTITLE_PRIORITY_FIELDS = ['orderId', 'email', 'organizationName', 'status', 'reportType', 'issueType', 'paymentType', 'orderStatus', 'paymentStatus', 'type', 'phone'];
 const DESCRIPTION_PRIORITY_FIELDS = ['description', 'content', 'message', 'text', 'reason', 'adminNotes', 'issueType'];
 const AMOUNT_NAME_PATTERN = /(amount|price|earning|fee|total|salary)/i;
 const ACTIVITY_NAME_PATTERN = /(count|ratings|views|votes|comments|items|applicants|messages|postpone|sellers|roles|tags|paymentMethods)/i;
@@ -195,6 +196,85 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => (
   !(value instanceof Date) &&
   !(value instanceof mongoose.Types.ObjectId)
 );
+
+const joinTextParts = (...values: unknown[]) => values
+  .map((value) => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value.trim();
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    return '';
+  })
+  .filter(Boolean)
+  .join(', ');
+
+const getOrderPartyDisplayName = (party: Record<string, unknown> | undefined, fallback = 'Party') => (
+  String(party?.organizationName || party?.name || fallback)
+);
+
+const getOrderPartyAddress = (party: Record<string, unknown> | undefined) => {
+  const deliveryAddress = isPlainObject(party?.deliveryAddress)
+    ? party?.deliveryAddress as Record<string, unknown>
+    : undefined;
+  const location = isPlainObject(party?.location)
+    ? party?.location as Record<string, unknown>
+    : undefined;
+
+  return joinTextParts(
+    deliveryAddress?.addressLine1,
+    party?.address,
+    deliveryAddress?.city,
+    deliveryAddress?.state,
+    deliveryAddress?.zipCode,
+    deliveryAddress?.country,
+    location?.city,
+    location?.district,
+  ) || 'N/A';
+};
+
+const getOrderPartyContact = (party: Record<string, unknown> | undefined) => (
+  joinTextParts(party?.phone, party?.email) || 'N/A'
+);
+
+const getShippingAddressText = (shippingAddress: Record<string, unknown> | undefined) => (
+  joinTextParts(
+    shippingAddress?.fullName,
+    shippingAddress?.phone,
+    shippingAddress?.addressLine1,
+    shippingAddress?.city,
+    shippingAddress?.state,
+    shippingAddress?.zipCode,
+    shippingAddress?.country,
+  ) || 'N/A'
+);
+
+const ensureOrderBillingRecords = async () => {
+  const orders = await Order.find({
+    $or: [
+      { billNumber: { $exists: false } },
+      { billNumber: null },
+      { deliveryCharge: { $exists: false } },
+      { deliveryCharge: null },
+    ],
+  }).select('billNumber deliveryCharge items totalAmount');
+
+  if (!orders.length) {
+    return;
+  }
+
+  for (const order of orders) {
+    const patch = getOrderBillingPatch(order);
+    const patchEntries = Object.entries(patch);
+    if (!patchEntries.length) {
+      continue;
+    }
+
+    patchEntries.forEach(([key, value]) => {
+      order.set(key, value);
+    });
+
+    await order.save();
+  }
+};
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -1721,13 +1801,6 @@ const sortResults = (results: ReportResult[], sort: ReportSortOption) => {
   return clone;
 };
 
-const getFetchSize = (page: number, limit: number, hasQuery: boolean) => {
-  if (!hasQuery) {
-    return Math.min(Math.max(page * 8, 10), 18);
-  }
-  return Math.min(Math.max(page * limit * 2, 30), 80);
-};
-
 const buildResults = async ({
   specs,
   search,
@@ -1761,7 +1834,6 @@ const buildResults = async ({
     };
   }
 
-  const fetchSize = getFetchSize(page, limit, hasQuery);
   const resultsMap = new Map<string, ReportResult>();
 
   const directResults = await Promise.all(
@@ -1772,7 +1844,7 @@ const buildResults = async ({
 
       const searchQuery = buildCollectionSearchQuery(spec, search);
       const query = combineQueries(filterQuery, searchQuery);
-      const documents = await collection.find(query).sort(getCollectionSort(spec, sort)).limit(fetchSize).toArray();
+      const documents = await collection.find(query).sort(getCollectionSort(spec, sort)).toArray();
 
       return documents.map((document) => {
         const { matchedField, score } = getDirectMatchMeta(document as Record<string, unknown>, spec, search);
@@ -1818,7 +1890,7 @@ const buildResults = async ({
           if (!relationConditions.length) return [];
 
           const query = combineQueries(filterQuery, { $or: relationConditions });
-          const documents = await collection.find(query).sort(getCollectionSort(spec, 'latest')).limit(Math.min(fetchSize, 60)).toArray();
+          const documents = await collection.find(query).sort(getCollectionSort(spec, 'latest')).toArray();
 
           return documents.map((document) => {
             const { matchedField, score } = getRelationMatchMeta(document as Record<string, unknown>, spec, relationTokens.objectIds, relationTokens.stringTokens);
@@ -2395,7 +2467,7 @@ const buildOrderReportDetail = async (documentId: string, spec: CollectionSpec):
 
   const order = await Order.findById(documentId)
     .populate('buyer', 'name email phone')
-    .populate('seller', 'name email phone organizationName')
+    .populate('seller', 'name email phone organizationName address deliveryAddress location')
     .populate('items.product', 'name type category')
     .lean<Record<string, unknown>>();
 
@@ -2412,13 +2484,30 @@ const buildOrderReportDetail = async (documentId: string, spec: CollectionSpec):
   ]);
 
   const preview = buildPreview(order, spec);
-  const itemRows = (Array.isArray(order.items) ? order.items : []).map((item: any) => ({
-    product: item?.product?.name || item?.product,
-    type: item?.product?.type || null,
-    category: item?.product?.category || null,
-    quantity: item?.quantity,
-    unitPrice: item?.price,
-    lineTotal: Number(item?.quantity || 0) * Number(item?.price || 0),
+  const buyerRecord = isPlainObject(order.buyer) ? order.buyer as Record<string, unknown> : undefined;
+  const sellerRecord = isPlainObject(order.seller) ? order.seller as Record<string, unknown> : undefined;
+  const shippingAddress = isPlainObject(order.shippingAddress) ? order.shippingAddress as Record<string, unknown> : undefined;
+  const vendorName = getOrderPartyDisplayName(sellerRecord, 'Seller');
+  const vendorAddress = getOrderPartyAddress(sellerRecord);
+  const vendorContact = getOrderPartyContact(sellerRecord);
+  const paymentMethodLabel = order.paymentMethod ? humanizeText(String(order.paymentMethod)) : null;
+  const paidVia = String(order.paymentMethod || '').toLowerCase() === 'cash_on_delivery'
+    ? 'Cash On Delivery'
+    : `Online via ${paymentMethodLabel || 'Online'}`;
+  const billSummary = buildOrderBillSummary(order);
+  const itemRows = billSummary.rows.map((row: {
+    productName: string;
+    quantity: number;
+    taxableUnitAmount: number;
+    lineTotal: number;
+  }) => ({
+    vendor: vendorName,
+    vendorAddress,
+    vendorContact,
+    product: row.productName,
+    quantity: row.quantity,
+    amount: row.taxableUnitAmount,
+    total: row.lineTotal,
   }));
 
   const refundRows = refunds.map((request: any) => ({
@@ -2438,6 +2527,7 @@ const buildOrderReportDetail = async (documentId: string, spec: CollectionSpec):
     status: getPrimaryRecordStatus('orders', order),
     primaryDate: getPrimaryDateValue(order, spec.dateFields),
     overview: buildDetailFields([
+      ['Bill Number', order.billNumber],
       ['Order ID', order.orderId],
       ['Payment Status', order.paymentStatus],
       ['Order Status', order.orderStatus],
@@ -2445,9 +2535,14 @@ const buildOrderReportDetail = async (documentId: string, spec: CollectionSpec):
       ['Total Amount', order.totalAmount],
     ]),
     sections: compactSections([
-      buildFieldsSection('order', 'Order Details', [
+      buildFieldsSection('invoice', 'Invoice Details', [
+        ['Bill Number', order.billNumber],
+        ['Website', BILLING_SITE_INFO.name],
+        ['Support Email', BILLING_SITE_INFO.email],
+        ['Support Number', BILLING_SITE_INFO.phone],
         ['Order ID', order.orderId],
-        ['Payment Method', order.paymentMethod],
+        ['Payment Method', paymentMethodLabel],
+        ['Paid Via', paidVia],
         ['Payment Status', order.paymentStatus],
         ['Order Status', order.orderStatus],
         ['Tracking Number', order.trackingNumber],
@@ -2455,24 +2550,40 @@ const buildOrderReportDetail = async (documentId: string, spec: CollectionSpec):
         ['Created At', order.createdAt],
       ]),
       buildFieldsSection('buyer', 'Buyer', [
-        ['Name', (order.buyer as Record<string, unknown> | undefined)?.name],
-        ['Email', (order.buyer as Record<string, unknown> | undefined)?.email],
-        ['Phone', (order.buyer as Record<string, unknown> | undefined)?.phone],
+        ['Name', buyerRecord?.name || shippingAddress?.fullName],
+        ['Email', buyerRecord?.email],
+        ['Phone', buyerRecord?.phone || shippingAddress?.phone],
       ]),
       buildFieldsSection('seller', 'Seller', [
-        ['Name', (order.seller as Record<string, unknown> | undefined)?.name],
-        ['Email', (order.seller as Record<string, unknown> | undefined)?.email],
-        ['Phone', (order.seller as Record<string, unknown> | undefined)?.phone],
-        ['Organization', (order.seller as Record<string, unknown> | undefined)?.organizationName],
+        ['Name', sellerRecord?.name],
+        ['Email', sellerRecord?.email],
+        ['Phone', sellerRecord?.phone],
+        ['Organization', sellerRecord?.organizationName],
+        ['Address', vendorAddress],
       ]),
-      buildTableSection('items', 'Order Items', [
-        { key: 'product', label: 'Product' },
-        { key: 'type', label: 'Type' },
-        { key: 'category', label: 'Category' },
+      buildFieldsSection('delivery-location', 'Delivery Location', [
+        ['Recipient', shippingAddress?.fullName],
+        ['Phone', shippingAddress?.phone],
+        ['Location', getShippingAddressText(shippingAddress)],
+      ]),
+      buildTableSection('invoice-lines', 'Bill Items', [
+        { key: 'vendor', label: 'Vendor' },
+        { key: 'vendorAddress', label: 'Vendor Address' },
+        { key: 'vendorContact', label: 'Contact' },
+        { key: 'product', label: 'Product Name' },
         { key: 'quantity', label: 'Quantity' },
-        { key: 'unitPrice', label: 'Unit Price' },
-        { key: 'lineTotal', label: 'Line Total' },
+        { key: 'amount', label: 'Amount' },
+        { key: 'total', label: 'Total' },
       ], itemRows),
+      buildFieldsSection('totals', 'Billing Totals', [
+        ['Subtotal', billSummary.subtotal],
+        ['VAT (13%)', billSummary.vatAmount],
+        ['Delivery Charge', billSummary.deliveryCharge],
+        ['Grand Total', billSummary.total],
+        ...(Math.abs(Number(order.totalAmount || 0) - billSummary.total) > 0.01
+          ? [['Recorded Order Total', order.totalAmount] as [string, unknown]]
+          : []),
+      ]),
       payment ? buildFieldsSection('payment', 'Payment Record', [
         ['Transaction ID', payment.transactionId],
         ['Payment Type', payment.paymentType],
@@ -2513,9 +2624,15 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
   }
 
   const preview = buildPreview(job, spec);
+  const approvedApplications = applications.filter((application: any) => application.status === 'approved').length;
+  const rejectedApplications = applications.filter((application: any) => application.status === 'rejected').length;
+  const pendingApplications = applications.filter((application: any) => application.status === 'pending').length;
   const applicationRows = applications.map((application: any) => ({
     applicant: application?.applicant?.name || application?.applicant?.email || 'Applicant',
+    email: application?.applicant?.email || null,
+    phone: application?.applicant?.phone || null,
     status: application.status,
+    decisionNote: application.notes || null,
     appointmentDate: application.appointmentDate,
     reviewedBy: application?.reviewedBy?.name || application?.reviewedBy?.email || null,
     reviewedAt: application.reviewedAt,
@@ -2542,6 +2659,9 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
       ['Deleted At', getDeletionTimestamp(job)],
       ['Deletion Reason', job.deletionReason],
       ['Applications', applications.length],
+      ['Accepted', approvedApplications],
+      ['Rejected', rejectedApplications],
+      ['Pending', pendingApplications],
       ['Deadline', job.deadline],
     ]),
     sections: compactSections([
@@ -2568,7 +2688,10 @@ const buildJobReportDetail = async (documentId: string, spec: CollectionSpec): P
       ]),
       buildTableSection('applications', 'Applications', [
         { key: 'applicant', label: 'Applicant' },
+        { key: 'email', label: 'Email' },
+        { key: 'phone', label: 'Phone' },
         { key: 'status', label: 'Status' },
+        { key: 'decisionNote', label: 'Reason / Note' },
         { key: 'appointmentDate', label: 'Appointment Date' },
         { key: 'reviewedBy', label: 'Reviewed By' },
         { key: 'reviewedAt', label: 'Reviewed At' },
@@ -2681,6 +2804,39 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
   }
 
   const preview = buildPreview(pkg, spec);
+  const purchasedByUserIds = new Set<string>();
+
+  bookings.forEach((booking: any) => {
+    const userId = String(booking?.user?._id || booking?.user || '');
+    if (userId) {
+      purchasedByUserIds.add(userId);
+    }
+  });
+
+  subscriptions.forEach((subscription: any) => {
+    const userId = String(subscription?.user?._id || subscription?.user || '');
+    if (userId) {
+      purchasedByUserIds.add(userId);
+    }
+  });
+
+  const purchaseRows = [
+    ...bookings.map((booking: any) => ({
+      user: booking?.user?.name || booking?.user?.email || 'User',
+      source: 'Booking',
+      status: booking.meetingStatus || booking.status,
+      amount: booking.amountPaid ?? pkg.finalPrice ?? pkg.price,
+      purchasedAt: booking.createdAt,
+    })),
+    ...subscriptions.map((subscription: any) => ({
+      user: subscription?.user?.name || subscription?.user?.email || 'User',
+      source: 'Subscription',
+      status: subscription.paymentStatus,
+      amount: pkg.finalPrice ?? pkg.price,
+      purchasedAt: subscription.paymentDate || subscription.createdAt,
+    })),
+  ];
+
   const bookingRows = bookings.map((booking: any) => ({
     user: booking?.user?.name || booking?.user?.email || 'User',
     date: booking.selectedDate,
@@ -2721,6 +2877,7 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
       ['Deleted By', getDeletionActorLabel(pkg.deletedBy)],
       ['Deleted At', getDeletionTimestamp(pkg)],
       ['Deletion Reason', pkg.deletionReason],
+      ['Bought By Users', purchasedByUserIds.size],
       ['Bookings', bookings.length],
       ['Subscriptions', subscriptions.length],
       ['Ratings', ratings.length],
@@ -2744,6 +2901,13 @@ const buildExpertPackageReportDetail = async (documentId: string, spec: Collecti
         ['Phone', (pkg.expert as Record<string, unknown> | undefined)?.phone],
         ['Organization', (pkg.expert as Record<string, unknown> | undefined)?.organizationName],
       ]),
+      buildTableSection('purchases', 'Who Bought This Package', [
+        { key: 'user', label: 'User' },
+        { key: 'source', label: 'Purchase Type' },
+        { key: 'status', label: 'Status' },
+        { key: 'amount', label: 'Amount' },
+        { key: 'purchasedAt', label: 'Purchased At' },
+      ], purchaseRows),
       buildTableSection('bookings', 'Bookings', [
         { key: 'user', label: 'User' },
         { key: 'date', label: 'Date' },
@@ -3052,6 +3216,7 @@ export const getReportingFilterOptions = async (req: AuthRequest, res: Response)
 
 export const getReportingResults = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    await ensureOrderBillingRecords();
     const metadata = await getReportingMetadata();
     const search = typeof req.query.search === 'string' ? req.query.search : '';
     const logic = req.query.logic === 'or' ? 'or' : 'and';
@@ -3094,6 +3259,7 @@ export const getReportingResults = async (req: AuthRequest, res: Response): Prom
 
 export const getReportingDetail = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    await ensureOrderBillingRecords();
     const metadata = await getReportingMetadata();
     const collectionName = typeof req.query.type === 'string' ? req.query.type : '';
     const documentId = typeof req.query.documentId === 'string' ? req.query.documentId : '';

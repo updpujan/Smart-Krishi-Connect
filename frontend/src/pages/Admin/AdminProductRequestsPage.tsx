@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface Product {
     _id: string;
@@ -63,9 +64,11 @@ const AdminProductRequestsPage: React.FC = () => {
             });
             if (response.data.success) {
                 fetchProducts();
+                showSuccessToast('Product approved successfully.');
             }
         } catch (error) {
             console.error('Error approving product:', error);
+            showErrorToast('Failed to approve product.');
         } finally {
             setActionLoading(false);
         }
@@ -91,9 +94,11 @@ const AdminProductRequestsPage: React.FC = () => {
                 setSelectedProduct(null);
                 setRejectionReason('');
                 fetchProducts();
+                showSuccessToast('Product rejected successfully.');
             }
         } catch (error) {
             console.error('Error rejecting product:', error);
+            showErrorToast('Failed to reject product.');
         } finally {
             setActionLoading(false);
         }

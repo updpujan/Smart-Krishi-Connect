@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-import Message from '../Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -19,9 +19,6 @@ const ReportModal: React.FC<ReportModalProps> = ({
   reportedUser,
 }) => {
   const { isAuthenticated } = useAuth();
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     reportType: 'content' as 'user' | 'system' | 'content',
@@ -119,7 +116,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
     setLoading(true);
 
     if (!formData.issueType || !formData.description.trim()) {
-      setError('Please fill in all required fields');
+      showErrorToast('Please fill in all required fields.');
       setLoading(false);
       return;
     }
@@ -145,8 +142,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
       });
 
       if (response.data.success) {
-        setMessage('Report submitted successfully! Report ID: ' + response.data.data.reportId);
-        setShowMessage(true);
+        showSuccessToast(`Report submitted. ID: ${response.data.data.reportId}`);
         setFormData({
           reportType: 'content',
           issueType: '',
@@ -155,11 +151,10 @@ const ReportModal: React.FC<ReportModalProps> = ({
         setScreenshots([]);
         setTimeout(() => {
           onClose();
-          setShowMessage(false);
         }, 2000);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to submit report');
+      showErrorToast(err.response?.data?.message || 'Failed to submit report.');
     } finally {
       setLoading(false);
     }
@@ -168,14 +163,6 @@ const ReportModal: React.FC<ReportModalProps> = ({
   return (
     <div className="app-overlay z-50 flex items-center justify-center p-4">
       <div className="app-modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-8">
-        {showMessage && (
-          <Message
-            message={message}
-            type="success"
-            onClose={() => setShowMessage(false)}
-          />
-        )}
-
         <div className="mb-6 flex items-center justify-between gap-4">
           <h2 className="text-2xl font-bold text-[#2d5016]">Submit Report</h2>
           <button
@@ -246,12 +233,6 @@ const ReportModal: React.FC<ReportModalProps> = ({
               <p className="text-sm text-gray-600 mt-2">{screenshots.length} file(s) selected</p>
             )}
           </div>
-
-          {error && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-red-600">
-              {error}
-            </div>
-          )}
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <button

@@ -12,10 +12,6 @@ import { AuthRequest } from '../../middleware/core-system/auth.js';
 import { createZoomMeeting } from '../../utils/zoomService.js';
 
 // ==================== DASHBOARD ====================
-
-// @desc    Get admin dashboard stats
-// @route   GET /api/admin/dashboard
-// @access  Private/Admin
 export const getDashboardStats = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const totalUsers = await User.countDocuments({ role: 'user' });
