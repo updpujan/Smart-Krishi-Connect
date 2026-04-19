@@ -87,6 +87,7 @@ import AdminPaymentsPage from './pages/Admin/AdminPaymentsPage';
 import AdminPaymentRequestsPage from './pages/Admin/AdminPaymentRequestsPage';
 import AdminMissedMeetingsPage from './pages/Admin/AdminMissedMeetingsPage';
 import NotFound from './pages/NotFound';
+import { AppFeedbackProvider } from './components/providers/AppFeedbackProvider';
 
 const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -414,7 +415,9 @@ const App: React.FC = () => {
     <Router>
       <AuthProvider>
         <SocketProvider>
-          <AppContent />
+          <AppFeedbackProvider>
+            <AppContent />
+          </AppFeedbackProvider>
         </SocketProvider>
       </AuthProvider>
     </Router>

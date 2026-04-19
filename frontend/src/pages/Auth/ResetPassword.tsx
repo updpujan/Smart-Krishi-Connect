@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const ResetPassword: React.FC = () => {
   const navigate = useNavigate();
@@ -8,22 +9,18 @@ const ResetPassword: React.FC = () => {
   const token = useMemo(() => searchParams.get('token') || '', [searchParams]);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setMessage('');
 
     if (!token) {
-      setError('This password reset link is missing its token.');
+      showErrorToast('This password reset link is missing its token.');
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      showErrorToast('Passwords do not match');
       return;
     }
 
@@ -31,10 +28,10 @@ const ResetPassword: React.FC = () => {
 
     try {
       const response = await api.post('/auth/reset-password', { token, password });
-      setMessage(response.data.message || 'Password updated successfully. Redirecting to login...');
+      showSuccessToast(response.data.message || 'Password updated successfully. Redirecting to login...');
       setTimeout(() => navigate('/login'), 2000);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Unable to reset password. Please try again.');
+      showErrorToast(err.response?.data?.message || 'Unable to reset password. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -69,12 +66,9 @@ const ResetPassword: React.FC = () => {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
             />
           </div>
-
-          {message && <div className="text-green-700 bg-green-50 border border-green-200 rounded px-3 py-2 text-sm">{message}</div>}
-          {error && <div className="text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2 text-sm">{error}</div>}
 
           <button
             type="submit"

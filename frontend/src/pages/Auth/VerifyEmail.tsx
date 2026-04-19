@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface VerificationResult {
   successMessage: string;
@@ -15,6 +16,7 @@ const VerifyEmail: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const lastToastKeyRef = useRef('');
 
   useEffect(() => {
     let isMounted = true;
@@ -74,6 +76,31 @@ const VerifyEmail: React.FC = () => {
       isMounted = false;
     };
   }, [token]);
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    const nextMessage = successMessage || errorMessage;
+    if (!nextMessage) {
+      return;
+    }
+
+    const toastKey = `${token}:${nextMessage}`;
+    if (lastToastKeyRef.current === toastKey) {
+      return;
+    }
+
+    lastToastKeyRef.current = toastKey;
+
+    if (successMessage) {
+      showSuccessToast(successMessage);
+      return;
+    }
+
+    showErrorToast(errorMessage);
+  }, [errorMessage, loading, successMessage, token]);
 
   return (
     <div className="min-h-[calc(100vh-200px)] flex items-center justify-center p-8 bg-gray-50">

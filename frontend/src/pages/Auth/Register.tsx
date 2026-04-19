@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const Register: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -12,9 +12,8 @@ const Register: React.FC = () => {
     phone: '',
     address: '',
   });
-  const [error, setError] = useState('');
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { registerOnly } = useAuth();
   const navigate = useNavigate();
 
@@ -27,37 +26,25 @@ const Register: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    e.stopPropagation();
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      showErrorToast('Passwords do not match');
       return;
     }
 
     try {
       await registerOnly(formData, false);
-      setMessage('Registration successful. Check your email for a verification link before logging in.');
-      setShowMessage(true);
-      setTimeout(() => {
-        navigate('/login');
-      }, 2000);
+      showSuccessToast('Registration successful. Check your email for a verification link before logging in.');
+      navigate('/login');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      const nextError = err.response?.data?.message || 'Registration failed. Please try again.';
+      showErrorToast(nextError);
     }
   };
 
   return (
     <div className="min-h-[calc(100vh-200px)] flex items-center justify-center p-8 bg-gray-50">
-      {showMessage && (
-        <Message
-          message={message}
-          type="success"
-          onClose={() => {
-            setShowMessage(false);
-            navigate('/login');
-          }}
-        />
-      )}
       <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
         <h2 className="mb-6 text-[#2d5016] text-center text-2xl font-bold">User Registration</h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -85,26 +72,70 @@ const Register: React.FC = () => {
           </div>
           <div>
             <label className="block mb-2 text-gray-700 font-medium">Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength={6}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                minLength={6}
+                className="w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute inset-y-0 right-2 flex items-center text-gray-500 hover:text-gray-700"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 3l18 18" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M10.58 10.58a2 2 0 002.83 2.83" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M9.88 5.09A9.94 9.94 0 0112 5c5 0 9.27 3.11 11 7-1.03 2.3-2.73 4.2-4.85 5.46" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M6.1 6.1C4.07 7.43 2.5 9.48 1 12c1.73 3.89 6 7 11 7 1.53 0 2.99-.29 4.32-.82" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="12" cy="12" r="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block mb-2 text-gray-700 font-medium">Confirm Password</label>
-            <input
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            />
+            <div className="relative">
+              <input
+                type={showConfirmPassword ? 'text' : 'password'}
+                name="confirmPassword"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                required
+                className="w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                className="absolute inset-y-0 right-2 flex items-center text-gray-500 hover:text-gray-700"
+                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              >
+                {showConfirmPassword ? (
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 3l18 18" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M10.58 10.58a2 2 0 002.83 2.83" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M9.88 5.09A9.94 9.94 0 0112 5c5 0 9.27 3.11 11 7-1.03 2.3-2.73 4.2-4.85 5.46" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M6.1 6.1C4.07 7.43 2.5 9.48 1 12c1.73 3.89 6 7 11 7 1.53 0 2.99-.29 4.32-.82" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="12" cy="12" r="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block mb-2 text-gray-700 font-medium">Phone (Optional)</label>
@@ -126,7 +157,6 @@ const Register: React.FC = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
             />
           </div>
-          {error && <div className="text-red-500 text-sm">{error}</div>}
           <button type="submit" className="w-full px-3 py-2 bg-[#2d5016] text-white border-none rounded text-base font-medium cursor-pointer transition-colors hover:bg-[#4a7c2a] mt-4">Register</button>
         </form>
         <div className="mt-6 text-center">

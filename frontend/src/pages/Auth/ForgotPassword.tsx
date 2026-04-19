@@ -1,24 +1,21 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const ForgotPassword: React.FC = () => {
   const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setMessage('');
     setSubmitting(true);
 
     try {
       const response = await api.post('/auth/forgot-password', { email });
-      setMessage(response.data.message || 'Reset password link sent.');
+      showSuccessToast(response.data.message || 'Reset password link sent.');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Unable to send reset email right now. Please try again.');
+      showErrorToast(err.response?.data?.message || 'Unable to send reset email right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -39,13 +36,10 @@ const ForgotPassword: React.FC = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
-            />
+            required
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2d5016]"
+          />
           </div>
-
-          {message && <div className="text-green-700 bg-green-50 border border-green-200 rounded px-3 py-2 text-sm">{message}</div>}
-          {error && <div className="text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2 text-sm">{error}</div>}
 
           <button
             type="submit"
