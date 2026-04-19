@@ -2,16 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import OrderBillModal from '../../components/Billing/OrderBillModal';
+import { formatCurrency, getOrderDeliveryCharge, getOrderDisplayTotal, getOrderItemsTotal } from '../../utils/orderBilling';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const OrderHistoryPage: React.FC = () => {
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [searchParams] = useSearchParams();
-    const [message, setMessage] = useState('');
-    const [messageType, setMessageType] = useState<'success' | 'error'>('success');
     const [refundModal, setRefundModal] = useState<{ open: boolean; orderId: string; productId: string; productName: string; amount: number }>({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
+    const [billModal, setBillModal] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
     const [refundReason, setRefundReason] = useState('');
     const [refundProofImage, setRefundProofImage] = useState<File | null>(null);
     const [myRefundRequests, setMyRefundRequests] = useState<any[]>([]);
@@ -27,8 +27,7 @@ const OrderHistoryPage: React.FC = () => {
 
     useEffect(() => {
         if (searchParams.get('status') === 'success') {
-            setMessage('Order placed successfully! You can track its status here.');
-            setMessageType('success');
+            showSuccessToast('Order placed successfully. You can track it here.');
         }
     }, [searchParams]);
 
@@ -39,7 +38,7 @@ const OrderHistoryPage: React.FC = () => {
                 setOrders(response.data.data);
             }
         } catch (err) {
-            setError('Failed to fetch orders');
+            showErrorToast('Failed to fetch orders.');
         } finally {
             setLoading(false);
         }
@@ -71,16 +70,14 @@ const OrderHistoryPage: React.FC = () => {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             if (response.data.success) {
-                setMessage('Refund request submitted successfully!');
-                setMessageType('success');
+                showSuccessToast('Refund request submitted successfully.');
                 setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
                 setRefundReason('');
                 setRefundProofImage(null);
                 fetchMyRefundRequests();
             }
         } catch (err: any) {
-            setMessage(err.response?.data?.message || 'Failed to submit refund request');
-            setMessageType('error');
+            showErrorToast(err.response?.data?.message || 'Failed to submit refund request.');
             setRefundModal({ open: false, orderId: '', productId: '', productName: '', amount: 0 });
             setRefundReason('');
             setRefundProofImage(null);
@@ -138,9 +135,6 @@ const OrderHistoryPage: React.FC = () => {
         <div className="max-w-6xl mx-auto p-4 md:p-8">
             <h1 className="text-3xl font-bold text-[#2d5016] mb-8">Order History</h1>
 
-            {message && <Message type={messageType} message={message} onClose={() => setMessage('')} />}
-            {error && <Message type="error" message={error} onClose={() => setError('')} />}
-
             {orders.length === 0 ? (
                 <div className="bg-white rounded-lg shadow-md p-12 text-center">
                     <svg className="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -152,6 +146,13 @@ const OrderHistoryPage: React.FC = () => {
                 <div className="space-y-6">
                     {orders.map((order) => (
                         <div key={order._id} className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-100">
+                            {(() => {
+                                const itemTotal = getOrderItemsTotal(order);
+                                const deliveryCharge = getOrderDeliveryCharge(order);
+                                const totalPaid = getOrderDisplayTotal(order);
+
+                                return (
+                        <>
                             {/* Order Header */}
                             <div className="bg-gray-50 px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200">
                                 <div className="flex flex-col md:flex-row md:gap-8">
@@ -165,7 +166,7 @@ const OrderHistoryPage: React.FC = () => {
                                     </div>
                                     <div>
                                         <span className="block text-xs text-gray-500 uppercase font-medium">Total Amount</span>
-                                        <span className="text-gray-900 font-bold">Rs. {order.totalAmount}</span>
+                                        <span className="text-gray-900 font-bold">{formatCurrency(totalPaid)}</span>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -248,39 +249,53 @@ const OrderHistoryPage: React.FC = () => {
 
                                 {/* Footer Info */}
                                 <div className="mt-6 pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-4">
-                                    <div className="text-sm">
+                                    <div className="space-y-1 text-sm">
                                         <span className="text-gray-500">Payment: </span>
                                         <span className="font-medium capitalize">{order.paymentMethod?.replace(/_/g, ' ')}</span>
                                         <span className={`ml-2 text-xs px-2 py-0.5 rounded ${order.paymentStatus === 'completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
                                             {order.paymentStatus}
                                         </span>
+                                        <p className="text-gray-600">Items Total: <span className="font-medium text-gray-900">{formatCurrency(itemTotal)}</span></p>
+                                        <p className="text-gray-600">Delivery Charge: <span className="font-medium text-gray-900">{formatCurrency(deliveryCharge)}</span></p>
+                                        <p className="text-gray-700">Total Paid: <span className="font-semibold text-gray-900">{formatCurrency(totalPaid)}</span></p>
                                     </div>
-                                    {order.deliveredAt && (
-                                        <div className="text-sm text-green-600">
-                                            Delivered: {new Date(order.deliveredAt).toLocaleDateString()}
-                                        </div>
-                                    )}
-                                    {order.orderStatus === 'delivered' && isWithin3Days(order.deliveredAt) && (
-                                        <div className="text-sm">
-                                            {order.items.map((item: any) => (
-                                                <Link
-                                                    key={item.product?._id}
-                                                    to={`${
-                                                            location.pathname.startsWith('/buyer')
-                                                                ? '/buyer/marketplace'
-                                                                : location.pathname.startsWith('/vendor')
-                                                                ? '/vendor/market/product'
-                                                                : '/marketplace'
-                                                        }/${item.product?._id}?orderId=${order._id}`}
-                                                    className="text-[#2d5016] hover:underline mr-3 text-xs"
-                                                >
-                                                    Review {item.product?.name}
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    )}
+                                    <div className="flex flex-wrap items-center justify-end gap-3">
+                                        {order.deliveredAt && (
+                                            <div className="text-sm text-green-600">
+                                                Delivered: {new Date(order.deliveredAt).toLocaleDateString()}
+                                            </div>
+                                        )}
+                                        {order.orderStatus === 'delivered' && isWithin3Days(order.deliveredAt) && (
+                                            <div className="text-sm">
+                                                {order.items.map((item: any) => (
+                                                    <Link
+                                                        key={item.product?._id}
+                                                        to={`${
+                                                                location.pathname.startsWith('/buyer')
+                                                                    ? '/buyer/marketplace'
+                                                                    : location.pathname.startsWith('/vendor')
+                                                                    ? '/vendor/market/product'
+                                                                    : '/marketplace'
+                                                            }/${item.product?._id}?orderId=${order._id}`}
+                                                        className="text-[#2d5016] hover:underline mr-3 text-xs"
+                                                    >
+                                                        Review {item.product?.name}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                        <button
+                                            onClick={() => setBillModal({ open: true, orderId: order._id })}
+                                            className="rounded-xl border border-[#2d5016] px-4 py-2 text-sm font-semibold text-[#2d5016] transition-colors hover:bg-[#eef5e3]"
+                                        >
+                                            Download Bill
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
+                        </>
+                                );
+                            })()}
                         </div>
                     ))}
                 </div>
@@ -346,6 +361,12 @@ const OrderHistoryPage: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <OrderBillModal
+                open={billModal.open}
+                orderId={billModal.orderId}
+                onClose={() => setBillModal({ open: false, orderId: null })}
+            />
         </div>
     );
 };

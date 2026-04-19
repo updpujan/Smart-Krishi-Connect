@@ -5,10 +5,27 @@ import Product from '../../models/marketplace/Product.js';
 import ProductRefundRequest from '../../models/marketplace/ProductRefundRequest.js';
 import { AuthRequest } from '../../middleware/core-system/auth.js';
 import mongoose from 'mongoose';
+import { allocateDeliveryCharges, getOrderBillingPatch, inferDeliveryChargeFromItems, roundCurrency } from '../../utils/orderBilling.js';
 
 // Generate unique order ID
 const generateOrderId = () => {
     return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+};
+
+const ensureOrderBillingDetails = async (order: any) => {
+    const patch = getOrderBillingPatch(order);
+    const patchEntries = Object.entries(patch);
+    const shouldSave = patchEntries.length > 0;
+
+    patchEntries.forEach(([key, value]) => {
+        order[key] = value;
+    });
+
+    if (shouldSave) {
+        await order.save();
+    }
+
+    return order;
 };
 
 // @desc    Create new order
@@ -71,6 +88,17 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
             });
         }
 
+        const overallDeliveryCharge = inferDeliveryChargeFromItems(
+            Object.values(ordersBySeller).flat()
+        );
+        const deliveryChargeBySeller = allocateDeliveryCharges(
+            Array.from(sellerIds).map((sellerId) => ({
+                key: sellerId,
+                subtotal: ordersBySeller[sellerId].reduce((sum, item) => sum + (item.price * item.quantity), 0),
+            })),
+            overallDeliveryCharge,
+        );
+
         // Create separate order for each seller
         const createdOrders = [];
 
@@ -78,7 +106,9 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
 
         for (const sellerId of sellerIds) {
             const items = ordersBySeller[sellerId];
-            const totalAmount = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const itemsTotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const deliveryCharge = roundCurrency(deliveryChargeBySeller[sellerId] || 0);
+            const totalAmount = roundCurrency(itemsTotal + deliveryCharge);
 
             const order = await Order.create({
                 orderId: generateOrderId(),
@@ -86,6 +116,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
                 seller: sellerId,
                 items,
                 totalAmount,
+                deliveryCharge,
                 shippingAddress,
                 paymentMethod: paymentMethod || 'cash_on_delivery',
                 paymentStatus: paymentMethod === 'online' ? 'completed' : 'pending', // Dummy logic
@@ -127,9 +158,11 @@ export const getMyOrders = async (req: AuthRequest, res: Response): Promise<void
         }
 
         const orders = await Order.find({ buyer: req.user._id })
-            .populate('items.product', 'name images isRefundable')
+            .populate('items.product', 'name images isRefundable type')
             .populate('seller', 'name organizationName')
             .sort({ createdAt: -1 });
+
+        await Promise.all(orders.map((order) => ensureOrderBillingDetails(order)));
 
         res.json({
             success: true,
@@ -151,9 +184,11 @@ export const getSellerOrders = async (req: AuthRequest, res: Response): Promise<
         }
 
         const orders = await Order.find({ seller: req.user._id })
-            .populate('items.product', 'name images isRefundable')
+            .populate('items.product', 'name images isRefundable type')
             .populate('buyer', 'name email phone avatar')
             .sort({ createdAt: -1 });
+
+        await Promise.all(orders.map((order) => ensureOrderBillingDetails(order)));
 
         // For each order, fetch refund information for each product
         const ordersWithRefunds = await Promise.all(
@@ -199,8 +234,8 @@ export const getOrderById = async (req: AuthRequest, res: Response): Promise<voi
     try {
         const order = await Order.findById(req.params.id)
             .populate('items.product')
-            .populate('buyer', 'name email phone')
-            .populate('seller', 'name email phone organizationName');
+            .populate('buyer', 'name email phone address deliveryAddress')
+            .populate('seller', 'name email phone organizationName address deliveryAddress location');
 
         if (!order) {
             res.status(404).json({ success: false, message: 'Order not found' });
@@ -214,6 +249,8 @@ export const getOrderById = async (req: AuthRequest, res: Response): Promise<voi
             res.status(403).json({ success: false, message: 'Not authorized to view this order' });
             return;
         }
+
+        await ensureOrderBillingDetails(order);
 
         res.json({
             success: true,
@@ -326,6 +363,8 @@ export const getAllOrders = async (req: AuthRequest, res: Response): Promise<voi
             .populate('buyer', 'name email phone')
             .populate('seller', 'name email organizationName')
             .sort({ createdAt: -1 });
+
+        await Promise.all(orders.map((order) => ensureOrderBillingDetails(order)));
 
         res.json({ success: true, data: orders });
     } catch (error) {

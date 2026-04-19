@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../utils/api';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const PaymentCallback: React.FC = () => {
     const [searchParams] = useSearchParams();
@@ -8,10 +9,26 @@ const PaymentCallback: React.FC = () => {
     const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
     const [message, setMessage] = useState('');
     const [paymentData, setPaymentData] = useState<any>(null);
+    const hasShownToastRef = useRef(false);
 
     useEffect(() => {
         verifyPayment();
     }, []);
+
+    useEffect(() => {
+        if (status === 'loading' || !message || hasShownToastRef.current) {
+            return;
+        }
+
+        hasShownToastRef.current = true;
+
+        if (status === 'success') {
+            showSuccessToast(message);
+            return;
+        }
+
+        showErrorToast(message);
+    }, [message, status]);
 
     const verifyPayment = async () => {
         try {

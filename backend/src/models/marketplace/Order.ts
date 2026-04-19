@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { generateBillNumber } from '../../utils/orderBilling.js';
 
 export interface IOrderItem {
     product: mongoose.Types.ObjectId;
@@ -18,10 +19,12 @@ export interface IShippingAddress {
 
 export interface IOrder extends Document {
     orderId: string;
+    billNumber: string;
     buyer: mongoose.Types.ObjectId;
     seller: mongoose.Types.ObjectId;
     items: IOrderItem[];
     totalAmount: number;
+    deliveryCharge: number;
     shippingAddress: IShippingAddress;
     paymentMethod: string;
     paymentStatus: 'pending' | 'completed' | 'failed' | 'refunded';
@@ -65,6 +68,11 @@ const OrderSchema = new Schema<IOrder>({
         required: true,
         unique: true,
     },
+    billNumber: {
+        type: String,
+        unique: true,
+        sparse: true,
+    },
     buyer: {
         type: Schema.Types.ObjectId,
         ref: 'User',
@@ -79,6 +87,10 @@ const OrderSchema = new Schema<IOrder>({
     totalAmount: {
         type: Number,
         required: true,
+    },
+    deliveryCharge: {
+        type: Number,
+        default: 0,
     },
     shippingAddress: {
         type: ShippingAddressSchema,
@@ -106,6 +118,14 @@ const OrderSchema = new Schema<IOrder>({
     },
 }, {
     timestamps: true,
+});
+
+OrderSchema.pre('validate', function (next) {
+    if (!this.billNumber) {
+        this.billNumber = generateBillNumber();
+    }
+
+    next();
 });
 
 const Order = mongoose.model<IOrder>('Order', OrderSchema);

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface CartItem {
     product: {
@@ -28,7 +28,6 @@ const CheckoutPage: React.FC = () => {
     const isVendorView = location.pathname.startsWith('/vendor');
     const { isAuthenticated, user } = useAuth();
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [subtotal, setSubtotal] = useState(0);
     const [addressAutoFilled, setAddressAutoFilled] = useState(false);
@@ -99,7 +98,7 @@ const CheckoutPage: React.FC = () => {
                 }
             }
         } catch (err) {
-            setError('Failed to fetch cart');
+            showErrorToast('Failed to fetch cart.');
         }
     };
 
@@ -117,7 +116,6 @@ const CheckoutPage: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
-        setError('');
 
         try {
             // Use Khalti payment
@@ -130,7 +128,7 @@ const CheckoutPage: React.FC = () => {
                     window.location.href = response.data.data.payment_url;
                     return;
                 } else {
-                    setError('Failed to initiate payment');
+                    showErrorToast('Failed to initiate payment.');
                     setLoading(false);
                 }
             } else {
@@ -141,12 +139,13 @@ const CheckoutPage: React.FC = () => {
                 });
 
                 if (response.data.success) {
+                    showSuccessToast('Order placed successfully.');
                     const historyPath = isBuyerView ? '/buyer/purchase-history' : isVendorView ? '/vendor/purchase-history' : '/orders/history';
                     navigate(`${historyPath}?status=success`);
                 }
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to place order');
+            showErrorToast(err.response?.data?.message || 'Failed to place order.');
             setLoading(false);
         }
     };
@@ -156,8 +155,6 @@ const CheckoutPage: React.FC = () => {
     return (
         <div className="page-shell">
             <h1 className="text-3xl font-bold text-[#2d5016] mb-8">Checkout</h1>
-
-            {error && <Message type="error" message={error} onClose={() => setError('')} />}
 
             <div className="flex flex-col lg:flex-row gap-8">
                 {/* Left: Order Details + Shipping + Payment */}

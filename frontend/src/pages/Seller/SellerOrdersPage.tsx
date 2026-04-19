@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import OrderBillModal from '../../components/Billing/OrderBillModal';
+import { formatCurrency, getOrderDeliveryCharge, getOrderDisplayTotal, getOrderItemsTotal } from '../../utils/orderBilling';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const SellerOrdersPage: React.FC = () => {
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+    const [billModal, setBillModal] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
     const { isAuthenticated, user } = useAuth();
 
     useEffect(() => {
@@ -25,7 +27,7 @@ const SellerOrdersPage: React.FC = () => {
                 setOrders(response.data.data);
             }
         } catch (err) {
-            setError('Failed to fetch orders');
+            showErrorToast('Failed to fetch orders.');
         } finally {
             setLoading(false);
         }
@@ -35,8 +37,7 @@ const SellerOrdersPage: React.FC = () => {
         try {
             const response = await api.put(`/orders/${orderId}/status`, { status: newStatus });
             if (response.data.success) {
-                setSuccessMessage(`Order updated to ${newStatus}`);
-                setTimeout(() => setSuccessMessage(''), 3000);
+                showSuccessToast(`Order status updated to ${newStatus}.`);
                 fetchOrders();
                 // Refresh the selected order if open
                 if (selectedOrder?._id === orderId) {
@@ -46,24 +47,25 @@ const SellerOrdersPage: React.FC = () => {
                 }
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to update status');
-            setTimeout(() => setError(''), 3000);
+            showErrorToast(err.response?.data?.message || 'Failed to update status.');
         }
     };
 
     const confirmCash = async (orderId: string) => {
-        if (!window.confirm('Confirm that you have received cash payment for this order?')) return;
+        if (!(await confirmDialog({
+            title: 'Confirm cash payment?',
+            description: 'Use this only after you have received cash for the delivered order.',
+            confirmLabel: 'Confirm cash',
+        }))) return;
         try {
             const response = await api.put(`/orders/${orderId}/confirm-cash`);
             if (response.data.success) {
-                setSuccessMessage('Cash payment confirmed');
-                setTimeout(() => setSuccessMessage(''), 3000);
+                showSuccessToast('Cash payment confirmed.');
                 fetchOrders();
                 setSelectedOrder(null);
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to confirm cash');
-            setTimeout(() => setError(''), 3000);
+            showErrorToast(err.response?.data?.message || 'Failed to confirm cash.');
         }
     };
 
@@ -103,9 +105,6 @@ const SellerOrdersPage: React.FC = () => {
     return (
         <div className="page-shell h-full">
             <h1 className="text-2xl font-bold text-gray-800 mb-8">Manage Orders</h1>
-
-            {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
-            {error && <Message type="error" message={error} onClose={() => setError('')} />}
 
             {orders.length === 0 ? (
                 <div className="bg-white rounded-lg shadow-md p-12 text-center">
@@ -152,7 +151,12 @@ const SellerOrdersPage: React.FC = () => {
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                        Rs. {order.totalAmount}
+                                        <div className="flex flex-col">
+                                            <span>{formatCurrency(getOrderDisplayTotal(order))}</span>
+                                            <span className="text-xs font-normal text-gray-500">
+                                                Delivery: {formatCurrency(getOrderDeliveryCharge(order))}
+                                            </span>
+                                        </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                         {getPaymentBadge(order.paymentMethod, order.paymentStatus)}
@@ -324,9 +328,19 @@ const SellerOrdersPage: React.FC = () => {
                             </div>
 
                             {/* Total */}
-                            <div className="flex justify-between items-center pt-4 border-t border-gray-200">
-                                <span className="text-lg font-bold text-gray-800">Total</span>
-                                <span className="text-lg font-bold text-[#2d5016]">Rs. {selectedOrder.totalAmount}</span>
+                            <div className="space-y-2 border-t border-gray-200 pt-4">
+                                <div className="flex justify-between items-center text-sm text-gray-600">
+                                    <span>Items Total</span>
+                                    <span className="font-medium text-gray-900">{formatCurrency(getOrderItemsTotal(selectedOrder))}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-sm text-gray-600">
+                                    <span>Delivery Charge</span>
+                                    <span className="font-medium text-gray-900">{formatCurrency(getOrderDeliveryCharge(selectedOrder))}</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-lg font-bold text-gray-800">Total</span>
+                                    <span className="text-lg font-bold text-[#2d5016]">{formatCurrency(getOrderDisplayTotal(selectedOrder))}</span>
+                                </div>
                             </div>
 
                             {/* Delivery Info */}
@@ -338,6 +352,12 @@ const SellerOrdersPage: React.FC = () => {
 
                             {/* Actions */}
                             <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+                                <button
+                                    onClick={() => setBillModal({ open: true, orderId: selectedOrder._id })}
+                                    className="flex-1 rounded-lg border border-[#2d5016] px-4 py-2 font-medium text-[#2d5016] transition-colors hover:bg-[#eef5e3]"
+                                >
+                                    View Bill
+                                </button>
                                 {selectedOrder.orderStatus === 'placed' && (
                                     <button onClick={() => { updateStatus(selectedOrder._id, 'processing'); setSelectedOrder(null); }}
                                         className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer border-none font-medium">
@@ -367,6 +387,12 @@ const SellerOrdersPage: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <OrderBillModal
+                open={billModal.open}
+                orderId={billModal.orderId}
+                onClose={() => setBillModal({ open: false, orderId: null })}
+            />
         </div>
     );
 };

@@ -140,7 +140,7 @@ const PaymentSchema = new Schema<IPayment>({
     },
     paymentType: {
         type: String,
-        enum: ['product', 'rental', 'subscription', 'consultation'], // 'rental' kept for DB backward compatibility
+        enum: ['product', 'rental', 'subscription', 'consultation'],
         required: true,
     },
     status: {

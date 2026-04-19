@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface PaymentMethod {
     _id: string;
@@ -17,7 +19,6 @@ interface PaymentMethod {
 interface WithdrawalRequest {
     _id: string;
     amount: number;
-    commission?: number;
     status: 'pending' | 'completed' | 'rejected' | 'cancelled';
     requestedAt: string;
     completedAt?: string;
@@ -39,7 +40,22 @@ interface FinancialStats {
     withdrawalAmount: number;
 }
 
-const typeIcons: Record<string, string> = { bank: '🏦', esewa: '💚', khalti: '💜', other: '💳' };
+const typeIcons: Record<string, string> = { bank: '🏦', khalti: '💜', other: '💳' };
+const ESEWA_LOGO_URL = 'https://cdn.esewa.com.np/ui/images/esewa_og.png?111';
+
+const renderPaymentMethodIcon = (type: string) => {
+    if (type === 'esewa') {
+        return (
+            <img
+                src={ESEWA_LOGO_URL}
+                alt="eSewa"
+                className="h-4 w-auto object-contain"
+            />
+        );
+    }
+
+    return <span>{typeIcons[type] || '💳'}</span>;
+};
 
 const ExpertPaymentRequests: React.FC = () => {
     const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
@@ -47,10 +63,8 @@ const ExpertPaymentRequests: React.FC = () => {
     const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
     const [selectedMethodId, setSelectedMethodId] = useState('');
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [amount, setAmount] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [successMsg, setSuccessMsg] = useState('');
 
     useEffect(() => {
         fetchData();
@@ -80,7 +94,7 @@ const ExpertPaymentRequests: React.FC = () => {
                 }
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to fetch data');
+            showErrorToast(err.response?.data?.message || 'Failed to fetch data');
         } finally {
             setLoading(false);
         }
@@ -89,24 +103,22 @@ const ExpertPaymentRequests: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!amount || Number(amount) <= 0) {
-            setError('Enter a valid amount');
+            showErrorToast('Enter a valid amount');
             return;
         }
         if (Number(amount) < 500) {
-            setError('Minimum amount to withdraw is 500');
+            showErrorToast('Minimum amount to withdraw is 500');
             return;
         }
-        if (stats && Number(amount) * 1.005 > stats.withdrawalAmount) {
-            setError(`Insufficient balance. A 0.5% processing fee (Rs. ${(Number(amount) * 0.005).toFixed(2)}) will be deducted, requiring Rs. ${(Number(amount) * 1.005).toFixed(2)} total.`);
+        if (stats && Number(amount) > stats.withdrawalAmount) {
+            showErrorToast(`Insufficient balance. You can withdraw up to NRS ${stats.withdrawalAmount.toFixed(2)}.`);
             return;
         }
         if (!selectedMethodId) {
-            setError('Please select a payment method');
+            showErrorToast('Please select a payment method');
             return;
         }
         setSubmitting(true);
-        setError('');
-        setSuccessMsg('');
         try {
             const response = await api.post('/withdrawals', {
                 amount: Number(amount),
@@ -114,12 +126,12 @@ const ExpertPaymentRequests: React.FC = () => {
                 paymentMethodId: selectedMethodId,
             });
             if (response.data.success) {
-                setSuccessMsg('Withdrawal request submitted successfully!');
+                showSuccessToast('Withdrawal request submitted successfully!');
                 setAmount('');
                 fetchData();
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to submit request');
+            showErrorToast(err.response?.data?.message || 'Failed to submit request');
         } finally {
             setSubmitting(false);
         }
@@ -131,16 +143,21 @@ const ExpertPaymentRequests: React.FC = () => {
     };
 
     const handleCancel = async (id: string) => {
-        if (!window.confirm('Are you sure you want to cancel this withdrawal request?')) return;
+        if (!(await confirmDialog({
+            title: 'Cancel this withdrawal request?',
+            description: 'The pending withdrawal request will be cancelled.',
+            confirmLabel: 'Cancel request',
+            variant: 'destructive',
+        }))) return;
 
         try {
             const response = await api.put(`/withdrawals/${id}/cancel`);
             if (response.data.success) {
-                setSuccessMsg('Withdrawal request cancelled successfully.');
+                showSuccessToast('Withdrawal request cancelled successfully.');
                 fetchData();
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to cancel request');
+            showErrorToast(err.response?.data?.message || 'Failed to cancel request');
         }
     };
 
@@ -184,13 +201,6 @@ const ExpertPaymentRequests: React.FC = () => {
             <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-6 mb-8">
                 <h2 className="text-lg font-bold text-gray-800 mb-4">Request Withdrawal</h2>
 
-                {error && (
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-4 text-sm">{error}</div>
-                )}
-                {successMsg && (
-                    <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg mb-4 text-sm">{successMsg}</div>
-                )}
-
                 {paymentMethods.length === 0 ? (
                     <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
                         <p className="font-medium mb-1">No payment methods saved</p>
@@ -223,8 +233,9 @@ const ExpertPaymentRequests: React.FC = () => {
                                             className="mt-0.5 text-[#2d5016]"
                                         />
                                         <div className="min-w-0">
-                                            <p className="font-medium text-gray-800 text-sm">
-                                                {typeIcons[m.type] || '💳'} {m.label}
+                                            <p className="font-medium text-gray-800 text-sm flex items-center gap-2">
+                                                {renderPaymentMethodIcon(m.type)}
+                                                <span>{m.label}</span>
                                             </p>
                                             <p className="text-xs text-gray-500 capitalize">{m.type} · {m.holderName}</p>
                                             {m.accountNumber && <p className="text-xs text-gray-400">Acc: {m.accountNumber}</p>}
@@ -248,18 +259,13 @@ const ExpertPaymentRequests: React.FC = () => {
                                     className="w-full p-2 border rounded-lg"
                                     placeholder="Min. NRS 500"
                                     min="500"
-                                    max={stats ? Math.floor(stats.withdrawalAmount / 1.005) : undefined}
+                                    max={stats ? Math.floor(stats.withdrawalAmount) : undefined}
                                 />
-                                {amount && Number(amount) > 0 && (
-                                    <p className="text-xs text-gray-500 mt-1">
-                                        Processing fee (0.5%): Rs. {(Number(amount) * 0.005).toFixed(2)} — Total deducted from balance: Rs. {(Number(amount) * 1.005).toFixed(2)}
-                                    </p>
-                                )}
                             </div>
                             {stats && stats.withdrawalAmount > 0 && (
                                 <button
                                     type="button"
-                                    onClick={() => setAmount(String(Math.floor(stats.withdrawalAmount / 1.005)))}
+                                    onClick={() => setAmount(String(Math.floor(stats.withdrawalAmount)))}
                                     className="px-3 py-2 text-sm text-[#2d5016] border border-[#2d5016] rounded-lg hover:bg-green-50"
                                 >
                                     Max
@@ -298,16 +304,14 @@ const ExpertPaymentRequests: React.FC = () => {
                                 {requests.map(req => (
                                     <tr key={req._id} className="border-b border-gray-50 last:border-none">
                                         <td className="py-3 text-gray-500">{formatDate(req.createdAt)}</td>
-                                        <td className="py-3 text-gray-900 font-medium">
-                                            NRS {req.amount.toLocaleString()}
-                                            {(req.commission ?? 0) > 0 && (
-                                                <span className="block text-xs text-gray-400">+{(req.commission ?? 0).toFixed(2)} fee</span>
-                                            )}
-                                        </td>
+                                        <td className="py-3 text-gray-900 font-medium">NRS {req.amount.toLocaleString()}</td>
                                         <td className="py-3 text-gray-600 text-xs">
                                             {req.paymentMethod ? (
                                                 <div>
-                                                    <p className="font-medium text-gray-700">{typeIcons[req.paymentMethod.type] || '💳'} {req.paymentMethod.label}</p>
+                                                    <p className="font-medium text-gray-700 flex items-center gap-2">
+                                                        {renderPaymentMethodIcon(req.paymentMethod.type)}
+                                                        <span>{req.paymentMethod.label}</span>
+                                                    </p>
                                                     <p className="text-gray-400">{req.paymentMethod.holderName}</p>
                                                     {req.paymentMethod.accountNumber && <p className="text-gray-400">Acc: {req.paymentMethod.accountNumber}</p>}
                                                     {req.paymentMethod.phoneNumber && <p className="text-gray-400">Phone: {req.paymentMethod.phoneNumber}</p>}

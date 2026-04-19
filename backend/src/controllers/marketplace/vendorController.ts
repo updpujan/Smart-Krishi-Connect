@@ -83,17 +83,17 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         });
         const pendingEarnings = pendingEarningOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
-        // Already withdrawn (vendor-only) — includes commission deduction
+        // Already withdrawn (vendor-only)
         const withdrawnResult = await WithdrawalRequest.aggregate([
             { $match: { consultant: userId, type: 'vendor', status: 'completed' } },
-            { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
         ]);
         const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
 
-        // Pending withdrawal requests (vendor-only) — includes commission deduction
+        // Pending withdrawal requests (vendor-only)
         const pendingWithdrawalResult = await WithdrawalRequest.aggregate([
             { $match: { consultant: userId, type: 'vendor', status: 'pending' } },
-            { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
         ]);
         const totalPendingWithdrawals = pendingWithdrawalResult.length > 0 ? pendingWithdrawalResult[0].total : 0;
 
