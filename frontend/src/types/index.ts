@@ -398,6 +398,13 @@ export interface Field {
   updatedAt: string;
 }
 
+export interface CropLog {
+  _id: string;
+  entry: string;
+  loggedAt: string;
+  createdAt: string;
+}
+
 export interface Crop {
   _id: string;
   farmer: string | User;
@@ -413,6 +420,7 @@ export interface Crop {
   yield?: number;
   yieldUnit?: 'kg' | 'tons';
   notes?: string;
+  logs: CropLog[];
   createdAt: string;
   updatedAt: string;
 }

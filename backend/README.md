@@ -25,8 +25,6 @@ EMAILJS_VERIFICATION_TEMPLATE_ID=your_verification_template_id
 EMAILJS_PASSWORD_RESET_TEMPLATE_ID=your_password_reset_template_id
 ```
 
-Enable EmailJS API requests for non-browser applications in `EmailJS Dashboard -> Account -> Security` before testing backend emails.
-
 3. Create uploads directory:
 ```bash
 mkdir uploads

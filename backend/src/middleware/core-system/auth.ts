@@ -82,7 +82,6 @@ export const authorize = (...roles: string[]) => {
   };
 };
 
-// Optional auth - doesn't require authentication but attaches user if token is present
 export const optionalAuth = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     let token: string | undefined;

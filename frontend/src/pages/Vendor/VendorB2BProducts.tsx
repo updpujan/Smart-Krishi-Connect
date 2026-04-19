@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
-import Message from '../../components/Message';
 
 // Type for grouped product
 interface GroupedProduct {
@@ -24,7 +23,6 @@ const VendorB2BMarket: React.FC = () => {
         category: '',
         search: '',
     });
-    const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
         fetchGroupedProducts();
@@ -60,8 +58,6 @@ const VendorB2BMarket: React.FC = () => {
                         <p className="text-gray-600 text-sm">Browse business-to-business products from all vendors</p>
                     </div>
                 </div>
-
-                {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <input

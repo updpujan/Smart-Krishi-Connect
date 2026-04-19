@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-import Message from '../../components/Message';
 import { CustomField } from '../../types';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const CreateJob: React.FC = () => {
   const { user } = useAuth();
@@ -24,7 +24,6 @@ const CreateJob: React.FC = () => {
   const [requirements, setRequirements] = useState<string[]>([]);
   const [requirementInput, setRequirementInput] = useState('');
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Check if user has the right role
@@ -108,10 +107,9 @@ const CreateJob: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage(null);
 
     if (categories.length === 0) {
-      setMessage({ type: 'error', text: 'Please add at least one category' });
+      showErrorToast('Please add at least one category.');
       setLoading(false);
       return;
     }
@@ -133,13 +131,10 @@ const CreateJob: React.FC = () => {
         deadline: formData.deadline || undefined,
       });
 
-      setMessage({ type: 'success', text: 'Job posted successfully!' });
+      showSuccessToast('Job posted successfully.');
       setTimeout(() => navigate('/job-portal/my-jobs'), 1500);
     } catch (err: any) {
-      setMessage({
-        type: 'error',
-        text: err.response?.data?.message || 'Failed to create job',
-      });
+      showErrorToast(err.response?.data?.message || 'Failed to create job.');
     } finally {
       setLoading(false);
     }
@@ -148,8 +143,6 @@ const CreateJob: React.FC = () => {
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto', padding: '2rem' }}>
       <h1 style={{ marginBottom: '1.5rem', fontSize: '1.8rem', fontWeight: '700' }}>Create Job Post</h1>
-
-      {message && <Message type={message.type} message={message.text} onClose={() => setMessage(null)} />}
 
       <form onSubmit={handleSubmit}>
         {/* Title */}

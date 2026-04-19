@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 
 import { CustomField } from '../../types';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface JobWithDetails {
     _id: string;
@@ -74,7 +76,7 @@ const MyJobs: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (categories.length === 0) {
-            alert('Please add at least one category');
+            showErrorToast('Please add at least one category.');
             return;
         }
         setSaving(true);
@@ -97,8 +99,9 @@ const MyJobs: React.FC = () => {
             setShowCreateForm(false);
             resetForm();
             fetchMyJobs();
+            showSuccessToast('Job posted successfully.');
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to create job');
+            showErrorToast(error.response?.data?.message || 'Failed to create job.');
         } finally {
             setSaving(false);
         }
@@ -117,18 +120,25 @@ const MyJobs: React.FC = () => {
         try {
             await api.put(`/jobs/${jobId}`, { status: newStatus });
             fetchMyJobs();
+            showSuccessToast(`Job status updated to ${newStatus}.`);
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to update status');
+            showErrorToast(error.response?.data?.message || 'Failed to update status.');
         }
     };
 
     const handleDelete = async (jobId: string) => {
-        if (!window.confirm('Are you sure you want to delete this job?')) return;
+        if (!(await confirmDialog({
+            title: 'Delete this job?',
+            description: 'The job posting will be removed from the portal.',
+            confirmLabel: 'Delete job',
+            variant: 'destructive',
+        }))) return;
         try {
             await api.delete(`/jobs/${jobId}`);
             fetchMyJobs();
+            showSuccessToast('Job deleted successfully.');
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to delete job');
+            showErrorToast(error.response?.data?.message || 'Failed to delete job.');
         }
     };
 

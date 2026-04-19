@@ -3,14 +3,12 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const VendorB2BProductGroup: React.FC = () => {
     const { productName } = useParams<{ productName: string }>();
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
-    const [successMessage, setSuccessMessage] = useState('');
-    const [cartError, setCartError] = useState('');
     const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
 
@@ -35,17 +33,18 @@ const VendorB2BProductGroup: React.FC = () => {
 
     const addToCart = async (e: React.MouseEvent, productId: string) => {
         e.preventDefault();
-        if (!isAuthenticated) return;
+        if (!isAuthenticated) {
+            showErrorToast('Please log in to add items to your cart.');
+            return;
+        }
 
         try {
             const response = await api.post('/cart', { productId, quantity: 1 });
             if (response.data.success) {
-                setSuccessMessage('Item added to cart!');
-                setTimeout(() => setSuccessMessage(''), 3000);
+                showSuccessToast('Added to cart.');
             }
         } catch (err: any) {
-            setCartError(err.response?.data?.message || 'Failed to add to cart');
-            setTimeout(() => setCartError(''), 3000);
+            showErrorToast(err.response?.data?.message || 'Failed to add to cart.');
         }
     };
 
@@ -89,9 +88,6 @@ const VendorB2BProductGroup: React.FC = () => {
                     <p className="text-blue-800 text-sm">B2B Marketplace - These products are available for bulk/wholesale orders.</p>
                 </div>
             </div>
-
-            {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
-            {cartError && <Message type="error" message={cartError} onClose={() => setCartError('')} />}
 
             {!isAuthenticated && (
                 <div className="bg-blue-50 border border-blue-200 rounded p-4 mb-8 text-center">

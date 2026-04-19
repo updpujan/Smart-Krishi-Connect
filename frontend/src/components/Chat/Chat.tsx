@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ChatMessage, Subscription, Booking } from '../../types';
 import ReportButton from '../Report/ReportButton';
+import { showAlertToast } from '@/lib/feedback';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -180,7 +181,7 @@ const Chat: React.FC<ChatProps> = (props) => {
       }
     } catch (error: any) {
       console.error('Error uploading file:', error);
-      alert(error.response?.data?.message || 'Failed to upload file');
+      showAlertToast(error.response?.data?.message || 'Failed to upload file');
     }
   };
 

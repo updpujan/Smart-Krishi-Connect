@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const CreateProduct: React.FC = () => {
   const { user } = useAuth();
@@ -10,9 +10,6 @@ const CreateProduct: React.FC = () => {
   const location = useLocation();
   const isVendorPortal = location.pathname.startsWith('/vendor');
   const backPath = isVendorPortal ? '/vendor/products' : '/marketplace';
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [images, setImages] = useState<File[]>([]);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editProductId, setEditProductId] = useState<string | null>(null);
@@ -73,7 +70,7 @@ const CreateProduct: React.FC = () => {
         setExistingImages(p.images || []);
       }
     } catch (err) {
-      setError('Failed to load product for editing');
+      showErrorToast('Failed to load product for editing');
     }
   };
 
@@ -185,7 +182,7 @@ const CreateProduct: React.FC = () => {
       const newFiles = Array.from(e.target.files);
       const totalFiles = images.length + newFiles.length;
       if (totalFiles > 5) {
-        setError('Maximum 5 images allowed');
+        showErrorToast('Maximum 5 images allowed');
         return;
       }
       setImages(prev => [...prev, ...newFiles]);
@@ -198,15 +195,13 @@ const CreateProduct: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-
     if (!user?.roles.includes('farmer') && !user?.roles.includes('organization')) {
-      setError('Only farmers and organizations can create products');
+      showErrorToast('Only farmers and organizations can create products');
       return;
     }
 
     if (images.length === 0 && !isEditMode) {
-      setError('Please upload at least one product image');
+      showErrorToast('Please upload at least one product image');
       return;
     }
 
@@ -263,14 +258,13 @@ const CreateProduct: React.FC = () => {
       }
 
       if (response.data.success) {
-        setMessage(isEditMode ? 'Product updated successfully! It will be re-verified by admin.' : 'Product created successfully!');
-        setShowMessage(true);
+        showSuccessToast(isEditMode ? 'Product updated successfully! It will be re-verified by admin.' : 'Product created successfully!');
         setTimeout(() => {
           navigate(backPath);
         }, 2000);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create product');
+      showErrorToast(err.response?.data?.message || 'Failed to create product');
     }
   };
 
@@ -287,16 +281,6 @@ const CreateProduct: React.FC = () => {
 
   return (
     <div className="p-8 max-w-4xl mx-auto">
-      {showMessage && (
-        <Message
-          message={message}
-          type="success"
-          onClose={() => {
-            setShowMessage(false);
-            navigate(backPath);
-          }}
-        />
-      )}
       <div className="mb-8">
         <h1 className="text-[#2d5016] mb-2 text-3xl font-bold">{isEditMode ? 'Edit Product' : 'Add Product'}</h1>
         <p className="text-gray-600">{isEditMode ? 'Update your product details. Editing will require re-verification by admin.' : 'List your product for sale in the marketplace'}</p>
@@ -677,8 +661,6 @@ const CreateProduct: React.FC = () => {
           )}
         </div>
 
-        {error && <div className="text-red-500 mb-4 p-3 bg-red-50 rounded">{error}</div>}
-
         <div className="flex gap-4">
           <button type="submit" className="bg-[#2d5016] text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-[#4a7c2a]">
             {isEditMode ? 'Update Product' : 'Add Product'}
@@ -697,5 +679,3 @@ const CreateProduct: React.FC = () => {
 };
 
 export default CreateProduct;
-
-

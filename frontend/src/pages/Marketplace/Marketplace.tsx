@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
 
 // Type for grouped product
 interface GroupedProduct {
@@ -29,8 +28,6 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
     type: '',
     search: '',
   });
-  const [successMessage, setSuccessMessage] = useState('');
-  const [cartError, setCartError] = useState('');
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
   const isBuyerView = location.pathname.startsWith('/buyer');
@@ -77,9 +74,6 @@ const Marketplace: React.FC<MarketplaceProps> = ({ isVendorView = false }) => {
             </Link>
           )}
         </div>
-
-        {successMessage && <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />}
-        {cartError && <Message type="error" message={cartError} onClose={() => setCartError('')} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <input

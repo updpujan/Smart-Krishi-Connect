@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Job, CustomField } from '../../types';
 import ReportButton from '../../components/Report/ReportButton';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const formatSalary = (salary?: Job['salary']) => {
   if (!salary || !salary.type) return 'Not specified';
@@ -23,8 +24,6 @@ const JobDetail: React.FC = () => {
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [showApplyForm, setShowApplyForm] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [hasApplied, setHasApplied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,7 +65,6 @@ const JobDetail: React.FC = () => {
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     setSubmitting(true);
 
     try {
@@ -96,13 +94,13 @@ const JobDetail: React.FC = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       if (response.data.success) {
-        setMessage('Application submitted successfully!');
+        showSuccessToast('Application submitted successfully!');
         setShowApplyForm(false);
         setHasApplied(true);
         fetchJob();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to submit application');
+      showErrorToast(err.response?.data?.message || 'Failed to submit application');
     } finally {
       setSubmitting(false);
     }
@@ -127,13 +125,6 @@ const JobDetail: React.FC = () => {
       <Link to={isPortalView ? '/job-portal/jobs' : '/jobs'} style={{ display: 'inline-block', marginBottom: '1rem', color: '#2d5016', textDecoration: 'none', fontWeight: '600' }}>
         ← Back to Jobs
       </Link>
-
-      {/* Success message */}
-      {message && (
-        <div style={{ padding: '1rem', background: '#e8f5e9', borderRadius: '8px', color: '#2e7d32', marginBottom: '1rem', fontWeight: '500' }}>
-          {message}
-        </div>
-      )}
 
       {/* Job Details Card */}
       <div className="bg-white rounded-lg shadow-md p-8 mb-6">
@@ -230,12 +221,6 @@ const JobDetail: React.FC = () => {
       {showApplyForm && canApply && (
         <div className="bg-white rounded-lg shadow-md p-8">
           <h2 style={{ fontSize: '1.3rem', fontWeight: '700', marginBottom: '1rem' }}>Apply for this Job</h2>
-
-          {error && (
-            <div style={{ padding: '0.8rem', background: '#ffebee', borderRadius: '8px', color: '#c62828', marginBottom: '1rem' }}>
-              {error}
-            </div>
-          )}
 
           <form onSubmit={handleApply}>
             {/* Document Upload */}

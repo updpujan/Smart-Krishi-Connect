@@ -2,15 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { User, RoleApplication, DeliveryAddress } from '../../types';
-import Message from '../../components/Message';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const Profile: React.FC = () => {
   const { user: authUser, isAuthenticated, updateUser } = useAuth();
   const [user, setUser] = useState<User | null>(null);
   const [applications, setApplications] = useState<RoleApplication[]>([]);
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState<'success' | 'error'>('success');
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<'info' | 'delivery' | 'payment' | 'roles' | 'applications'>('info');
@@ -81,7 +79,11 @@ const Profile: React.FC = () => {
   };
 
   const showMsg = (msg: string, type: 'success' | 'error') => {
-    setMessage(msg); setMessageType(type); setShowMessage(true);
+    if (type === 'success') {
+      showSuccessToast(msg);
+    } else {
+      showErrorToast(msg);
+    }
   };
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -162,7 +164,12 @@ const Profile: React.FC = () => {
   };
 
   const handleDeletePayment = async (methodId: string) => {
-    if (!window.confirm('Delete this payment method?')) return;
+    if (!(await confirmDialog({
+      title: 'Delete this payment method?',
+      description: 'This saved payment method will be removed from your profile.',
+      confirmLabel: 'Delete method',
+      variant: 'destructive',
+    }))) return;
     try {
       const response = await api.delete(`/auth/payment-methods/${methodId}`);
       if (response.data.success) { setUser(response.data.data); showMsg('Payment method removed', 'success'); }
@@ -240,7 +247,6 @@ const Profile: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {showMessage && <Message message={message} type={messageType} onClose={() => setShowMessage(false)} />}
 
       {/* Header banner */}
       <div className="bg-gradient-to-r from-[#2d5016] to-[#4a7c2a]">

@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate, useLocation, useSearchParams } from 'reac
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { Product } from '../../types';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 import ReportButton from '../../components/Report/ReportButton';
 
 interface ProductDetailProps {
@@ -15,15 +15,10 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
   const { user, isAuthenticated } = useAuth();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [reviews, setReviews] = useState<any[]>([]);
   const [userRating, setUserRating] = useState(5);
   const [userComment, setUserComment] = useState('');
-  const [reviewError, setReviewError] = useState('');
-  const [reviewSuccess, setReviewSuccess] = useState('');
   const [quantity, setQuantity] = useState(1);
   const navigate = useNavigate();
   const location = useLocation();
@@ -38,7 +33,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
 
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
-      setError('Please login to add items to cart');
+      showErrorToast('Please login to add items to cart');
       return;
     }
     if (!product) return;
@@ -50,12 +45,11 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       });
 
       if (response.data.success) {
-        setMessage(`Added ${quantity} item(s) to cart successfully!`);
-        setShowMessage(true);
+        showSuccessToast(`Added ${quantity} item(s) to cart successfully!`);
       }
     } catch (err: any) {
       console.error('Add to cart error:', err);
-      setError(err.response?.data?.message || 'Failed to add item to cart');
+      showErrorToast(err.response?.data?.message || 'Failed to add item to cart');
     }
   };
 
@@ -102,18 +96,18 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
         comment: userComment,
         orderId: reviewOrderId
       });
-      setReviewSuccess('Review submitted successfully!');
+      showSuccessToast('Review submitted successfully!');
       setUserComment('');
       fetchReviews(); // Refresh reviews
       fetchProduct(); // Refresh product avg rating
     } catch (err: any) {
-      setReviewError(err.response?.data?.message || 'Failed to submit review');
+      showErrorToast(err.response?.data?.message || 'Failed to submit review');
     }
   };
 
   const handleStartChat = async () => {
     if (!isAuthenticated) {
-      setError('Please login to chat with seller');
+      showErrorToast('Please login to chat with seller');
       return;
     }
 
@@ -132,14 +126,14 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
       }
     } catch (err) {
       console.error('Failed to start chat', err);
-      setError('Failed to start chat');
+      showErrorToast('Failed to start chat');
     }
   };
 
 
   const handleBuy = async () => {
     if (!isAuthenticated) {
-      setError('Please login to purchase products');
+      showErrorToast('Please login to purchase products');
       return;
     }
     if (!product) return;
@@ -157,7 +151,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
         : '/cart';
       navigate(cartPath);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to add item to cart');
+      showErrorToast(err.response?.data?.message || 'Failed to add item to cart');
     }
   };
 
@@ -176,14 +170,6 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
 
   return (
     <div className="page-shell 2xl:text-[1.03rem]">
-      {showMessage && (
-        <Message
-          message={message}
-          type="success"
-          onClose={() => setShowMessage(false)}
-        />
-      )}
-
       <div className="mb-6">
         <Link to={isVendorView ? "/vendor/market" : isBuyerView ? "/buyer/marketplace" : "/marketplace"} className="text-[#2d5016] hover:underline mb-4 inline-block">← Back to Marketplace</Link>
       </div>
@@ -304,7 +290,6 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
             <>
               {isAuthenticated ? (
                 <div>
-                  {error && <div className="text-red-500 mb-4 p-3 bg-red-50 rounded">{error}</div>}
 
                   {/* Quantity Selector */}
                   <div className="mb-4 flex items-center gap-4 flex-wrap">
@@ -401,8 +386,6 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
           <div className="mb-8 p-6 bg-gray-50 rounded-lg">
             <h3 className="text-lg font-semibold mb-2">Write a Review</h3>
             <p className="text-sm text-gray-500 mb-4">You can only review products you've purchased, within 3 days of delivery.</p>
-            {reviewError && <div className="text-red-500 mb-2 p-2 bg-red-50 rounded text-sm">{reviewError}</div>}
-            {reviewSuccess && <div className="text-green-500 mb-2 p-2 bg-green-50 rounded text-sm">{reviewSuccess}</div>}
             <form onSubmit={handleSubmitReview}>
               <div className="mb-4">
                 <label className="block text-gray-700 mb-2">Rating</label>
@@ -475,4 +458,3 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ isVendorView = false }) =
 };
 
 export default ProductDetail;
-

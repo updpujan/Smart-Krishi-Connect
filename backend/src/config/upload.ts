@@ -29,7 +29,6 @@ folderStructure.forEach(folder => {
 });
 
 // Helper to generate descriptive filename
-// Format: {docType}_{functionality}_{userId}_{timestamp}.{ext}
 const generateFileName = (
   docType: string,
   functionality: string,
@@ -40,7 +39,7 @@ const generateFileName = (
   const timestamp = Date.now();
   const sanitizedDocType = docType.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
   const sanitizedFunc = functionality.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-  const shortUserId = userId.slice(-12); // Last 12 chars of user ID
+  const shortUserId = userId.slice(-12);
   return `${sanitizedDocType}_${sanitizedFunc}_${shortUserId}_${timestamp}${ext}`;
 };
 

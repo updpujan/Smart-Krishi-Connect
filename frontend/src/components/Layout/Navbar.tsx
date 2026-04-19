@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AvatarCircle from '../Common/AvatarCircle';
+import { showSuccessToast } from '@/lib/feedback';
 
 const Navbar: React.FC = () => {
   const { user, logout, isAuthenticated } = useAuth();
@@ -11,6 +12,7 @@ const Navbar: React.FC = () => {
 
   const handleLogout = () => {
     logout();
+    showSuccessToast('Logged out successfully');
     navigate('/login');
     setShowProfileMenu(false);
     setMobileMenuOpen(false);

@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
-import Message from '../../components/Message';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const VendorProducts: React.FC = () => {
     const [products, setProducts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
     const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
     const [restockModal, setRestockModal] = useState<{ open: boolean; product: any | null }>({ open: false, product: null });
     const [restockQty, setRestockQty] = useState('');
@@ -24,22 +23,26 @@ const VendorProducts: React.FC = () => {
                 setProducts(response.data.data);
             }
         } catch (err) {
-            setError('Failed to fetch products');
+            showErrorToast('Failed to fetch products.');
         } finally {
             setLoading(false);
         }
     };
 
     const deleteProduct = async (id: string) => {
-        if (!window.confirm('Are you sure you want to delete this product? It will be soft-deleted and hidden from the marketplace.')) return;
+        if (!(await confirmDialog({
+            title: 'Delete this product?',
+            description: 'The product will be soft-deleted and hidden from the marketplace.',
+            confirmLabel: 'Delete product',
+            variant: 'destructive',
+        }))) return;
         try {
             await api.delete(`/products/${id}`);
             setSelectedProduct(null);
             fetchProducts();
-            setSuccess('Product deleted successfully');
-            setTimeout(() => setSuccess(''), 3000);
+            showSuccessToast('Product deleted successfully.');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to delete product');
+            showErrorToast(err.response?.data?.message || 'Failed to delete product.');
         }
     };
 
@@ -48,10 +51,9 @@ const VendorProducts: React.FC = () => {
             await api.put(`/products/${id}/toggle-disable`);
             setSelectedProduct(null);
             fetchProducts();
-            setSuccess(currentlyDisabled ? 'Product enabled successfully' : 'Product disabled successfully');
-            setTimeout(() => setSuccess(''), 3000);
+            showSuccessToast(currentlyDisabled ? 'Product enabled successfully.' : 'Product disabled successfully.');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to toggle product status');
+            showErrorToast(err.response?.data?.message || 'Failed to toggle product status.');
         }
     };
 
@@ -65,10 +67,9 @@ const VendorProducts: React.FC = () => {
             setRestockQty('');
             setSelectedProduct(null);
             fetchProducts();
-            setSuccess('Stock updated successfully');
-            setTimeout(() => setSuccess(''), 3000);
+            showSuccessToast('Stock updated successfully.');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to update stock');
+            showErrorToast(err.response?.data?.message || 'Failed to update stock.');
         }
     };
 
@@ -97,9 +98,6 @@ const VendorProducts: React.FC = () => {
                     Add Product
                 </Link>
             </div>
-
-            {error && <Message type="error" message={error} onClose={() => setError('')} />}
-            {success && <Message type="success" message={success} onClose={() => setSuccess('')} />}
 
             <div className="overflow-hidden rounded-lg border border-[#dfe8d3] bg-white shadow-sm">
                 <div className="overflow-x-auto">

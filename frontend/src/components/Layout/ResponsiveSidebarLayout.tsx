@@ -30,6 +30,7 @@ interface ResponsiveSidebarLayoutProps {
   contentClassName?: string;
   viewportClassName?: string;
   sidebarClassName?: string;
+  mainClassName?: string;
   extraSidebarContent?: React.ReactNode;
   footerContent?: React.ReactNode;
 }
@@ -43,6 +44,7 @@ const ResponsiveSidebarLayoutContent: React.FC<ResponsiveSidebarLayoutProps> = (
   contentClassName = 'app-content-shell',
   viewportClassName = 'min-h-[calc(100vh-5rem)]',
   sidebarClassName = '',
+  mainClassName = '',
   extraSidebarContent,
   footerContent,
 }) => {
@@ -101,7 +103,7 @@ const ResponsiveSidebarLayoutContent: React.FC<ResponsiveSidebarLayoutProps> = (
         {footerContent ? <SidebarFooter>{footerContent}</SidebarFooter> : null}
       </Sidebar>
 
-      <main className="flex min-w-0 flex-1 flex-col bg-gray-50">
+      <main className={`flex min-h-0 min-w-0 flex-1 flex-col bg-gray-50 ${mainClassName}`}>
         <div className="sticky top-0 z-20 border-b border-gray-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
           <div className="flex items-center gap-3">
             <SidebarTrigger />
@@ -114,7 +116,7 @@ const ResponsiveSidebarLayoutContent: React.FC<ResponsiveSidebarLayoutProps> = (
           </div>
         </div>
 
-        <div className={`flex min-h-full min-w-0 flex-1 flex-col ${contentClassName}`}>
+        <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${contentClassName}`}>
           {children}
         </div>
       </main>

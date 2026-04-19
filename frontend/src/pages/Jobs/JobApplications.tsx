@@ -3,6 +3,7 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 
 import api from '../../utils/api';
 import { JobApplication, Job } from '../../types';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -15,7 +16,6 @@ const JobApplications: React.FC = () => {
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
 
   // Review modal state
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -37,7 +37,9 @@ const JobApplications: React.FC = () => {
       if (jobRes.data.success) setJob(jobRes.data.data);
       if (appRes.data.success) setApplications(appRes.data.data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading data');
+      const nextError = err.response?.data?.message || 'Error loading data';
+      setError(nextError);
+      showErrorToast(nextError);
     } finally {
       setLoading(false);
     }
@@ -58,14 +60,14 @@ const JobApplications: React.FC = () => {
 
       const response = await api.put(`/jobs/${id}/applications/${reviewingId}`, body);
       if (response.data.success) {
-        setMessage(`Application ${reviewStatus} successfully`);
+        showSuccessToast(reviewStatus === 'approved' ? 'Application approved.' : 'Application rejected.');
         setReviewingId(null);
         setAppointmentDate('');
         setNotes('');
         fetchData();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error reviewing application');
+      showErrorToast(err.response?.data?.message || 'Error reviewing application');
     } finally {
       setSubmitting(false);
     }
@@ -83,12 +85,6 @@ const JobApplications: React.FC = () => {
         Applications for: {job?.title || 'Job'}
       </h1>
       <p style={{ color: '#666', marginBottom: '1.5rem' }}>{applications.length} application(s)</p>
-
-      {message && (
-        <div style={{ padding: '0.8rem', background: '#e8f5e9', borderRadius: '8px', color: '#2e7d32', marginBottom: '1rem', fontWeight: '500' }}>
-          {message}
-        </div>
-      )}
       {error && (
         <div style={{ padding: '0.8rem', background: '#ffebee', borderRadius: '8px', color: '#c62828', marginBottom: '1rem' }}>
           {error}

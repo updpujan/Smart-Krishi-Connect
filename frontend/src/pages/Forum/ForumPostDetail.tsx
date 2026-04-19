@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ForumPost, ForumComment } from '../../types';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const ForumPostDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -91,6 +93,7 @@ const ForumPostDetail: React.FC = () => {
             const response = await api.post(`/forum/${post._id}/comment`, body);
             if (response.data.success) {
                 setPost(response.data.data);
+                showSuccessToast(parentCommentId ? 'Reply posted.' : 'Comment posted.');
                 if (parentCommentId) {
                     setReplyingTo(null);
                     setReplyText('');
@@ -99,24 +102,36 @@ const ForumPostDetail: React.FC = () => {
                 }
             }
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to add comment');
+            showErrorToast(error.response?.data?.message || 'Failed to add comment.');
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleDeletePost = async () => {
-        if (!post || !window.confirm('Are you sure you want to delete this post?')) return;
+        if (!post || !(await confirmDialog({
+            title: 'Delete this post?',
+            description: 'This post will be removed from the community feed.',
+            confirmLabel: 'Delete post',
+            variant: 'destructive',
+        }))) return;
         try {
             await api.delete(`/forum/${post._id}`);
+            showSuccessToast('Post deleted.');
             navigate('/community/all');
         } catch (error) {
             console.error('Delete error:', error);
+            showErrorToast('Failed to delete post.');
         }
     };
 
     const handleDeleteComment = async (commentId: string) => {
-        if (!post || !window.confirm('Delete this comment?')) return;
+        if (!post || !(await confirmDialog({
+            title: 'Delete this comment?',
+            description: 'This comment will be removed from the discussion.',
+            confirmLabel: 'Delete comment',
+            variant: 'destructive',
+        }))) return;
         try {
             await api.delete(`/forum/${post._id}/comment/${commentId}`);
             setPost(prev => {
@@ -128,8 +143,10 @@ const ForumPostDetail: React.FC = () => {
                     ),
                 };
             });
+            showSuccessToast('Comment deleted.');
         } catch (error) {
             console.error('Delete error:', error);
+            showErrorToast('Failed to delete comment.');
         }
     };
 
@@ -139,9 +156,10 @@ const ForumPostDetail: React.FC = () => {
             const response = await api.put(`/forum/${post._id}/comment/${commentId}/solution`);
             if (response.data.success) {
                 setPost(response.data.data);
+                showSuccessToast('Marked as solution.');
             }
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to mark solution');
+            showErrorToast(error.response?.data?.message || 'Failed to mark solution.');
         }
     };
 

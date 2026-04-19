@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
-import Message from '../../components/Message';
+import { showErrorToast } from '@/lib/feedback';
 
 interface User {
     _id: string;
@@ -34,7 +34,6 @@ const VendorMessages: React.FC = () => {
     const [messages, setMessages] = useState<ChatMsg[]>([]);
     const [newMessage, setNewMessage] = useState('');
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [otherUserTyping, setOtherUserTyping] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -201,9 +200,9 @@ const VendorMessages: React.FC = () => {
                     ).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
                 }
             } catch (err) {
-                console.error('Failed to send message', err);
-                setError('Failed to send message');
-            }
+            console.error('Failed to send message', err);
+            showErrorToast('Failed to send message.');
+        }
         }
     };
 
@@ -239,7 +238,7 @@ const VendorMessages: React.FC = () => {
             }
         } catch (err) {
             console.error('Failed to delete message', err);
-            setError('Failed to delete message');
+            showErrorToast('Failed to delete message.');
         }
     };
 
@@ -257,7 +256,7 @@ const VendorMessages: React.FC = () => {
             }
         } catch (err) {
             console.error('Failed to delete conversation', err);
-            setError('Failed to delete conversation');
+            showErrorToast('Failed to delete conversation.');
         }
     };
 
@@ -269,7 +268,6 @@ const VendorMessages: React.FC = () => {
 
     return (
         <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-            {error && <div className="absolute top-0 left-0 w-full z-50"><Message type="error" message={error} onClose={() => setError('')} /></div>}
             <div className="flex min-h-[70vh] flex-col lg:flex-row">
             {/* Sidebar - Conversations List */}
             <div className={`${activeConversation ? 'hidden lg:flex' : 'flex'} w-full flex-col border-b border-gray-200 bg-white lg:w-[20rem] lg:min-w-[20rem] lg:border-b-0 lg:border-r`}>

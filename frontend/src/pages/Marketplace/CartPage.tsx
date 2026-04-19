@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface CartItem {
     product: {
@@ -35,8 +36,6 @@ const CartPage: React.FC = () => {
     const { isAuthenticated } = useAuth();
     const [cart, setCart] = useState<Cart | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -52,7 +51,7 @@ const CartPage: React.FC = () => {
                 setCart(response.data.data);
             }
         } catch (err: any) {
-            setError('Failed to fetch cart');
+            showErrorToast('Failed to fetch cart.');
         } finally {
             setLoading(false);
         }
@@ -66,8 +65,7 @@ const CartPage: React.FC = () => {
                 setCart(response.data.data);
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to update quantity');
-            setTimeout(() => setError(''), 3000);
+            showErrorToast(err.response?.data?.message || 'Failed to update quantity.');
         }
     };
 
@@ -76,25 +74,28 @@ const CartPage: React.FC = () => {
             const response = await api.delete(`/cart/${productId}`);
             if (response.data.success) {
                 setCart(response.data.data);
-                setSuccessMessage('Item removed from cart');
-                setTimeout(() => setSuccessMessage(''), 3000);
+                showSuccessToast('Item removed from cart.');
             }
         } catch (err: any) {
-            setError('Failed to remove item');
+            showErrorToast('Failed to remove item.');
         }
     };
 
     const clearCart = async () => {
-        if (!window.confirm('Are you sure you want to clear your cart?')) return;
+        if (!(await confirmDialog({
+            title: 'Clear your cart?',
+            description: 'All items in your cart will be removed.',
+            confirmLabel: 'Clear cart',
+            variant: 'destructive',
+        }))) return;
         try {
             const response = await api.delete('/cart');
             if (response.data.success) {
                 setCart(response.data.data);
-                setSuccessMessage('Cart cleared');
-                setTimeout(() => setSuccessMessage(''), 3000);
+                showSuccessToast('Cart cleared.');
             }
         } catch (err: any) {
-            setError('Failed to clear cart');
+            showErrorToast('Failed to clear cart.');
         }
     };
 
@@ -147,13 +148,6 @@ const CartPage: React.FC = () => {
     return (
         <div className="page-shell">
             <h1 className="text-3xl font-bold text-[#2d5016] mb-8">Shopping Cart</h1>
-
-            {successMessage && (
-                <Message type="success" message={successMessage} onClose={() => setSuccessMessage('')} />
-            )}
-            {error && (
-                <Message type="error" message={error} onClose={() => setError('')} />
-            )}
 
             {cartWarnings.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">

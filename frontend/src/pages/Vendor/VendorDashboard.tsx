@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import Message from '../../components/Message';
+import { showErrorToast } from '@/lib/feedback';
 
 interface DashboardStats {
     earnings: number;
@@ -23,7 +23,6 @@ interface DashboardStats {
 const VendorDashboard: React.FC = () => {
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const { user } = useAuth();
 
     useEffect(() => {
@@ -34,7 +33,7 @@ const VendorDashboard: React.FC = () => {
                     setStats(response.data.data);
                 }
             } catch (err: any) {
-                setError(err.response?.data?.message || 'Failed to fetch dashboard stats');
+                showErrorToast(err.response?.data?.message || 'Failed to fetch dashboard stats.');
             } finally {
                 setLoading(false);
             }
@@ -52,8 +51,6 @@ const VendorDashboard: React.FC = () => {
                 <h1 className="text-2xl font-bold text-gray-800">Welcome back, {user?.name}</h1>
                 <p className="text-gray-500 mt-1">Here's what's happening with your store today.</p>
             </div>
-
-            {error && <Message type="error" message={error} onClose={() => setError('')} />}
 
             {/* Financial Stats */}
             <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Financial Overview</h2>
