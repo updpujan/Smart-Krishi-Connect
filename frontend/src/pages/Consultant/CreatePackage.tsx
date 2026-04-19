@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage } from '../../types';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const CreatePackage: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -60,7 +62,7 @@ const CreatePackage: React.FC = () => {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
         if (response.data.success) {
-          alert('Package updated successfully!');
+          showSuccessToast('Package updated successfully.');
           resetForm();
           fetchExistingPackages();
         }
@@ -69,14 +71,14 @@ const CreatePackage: React.FC = () => {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
         if (response.data.success) {
-          alert('Package created successfully!');
+          showSuccessToast('Package created successfully.');
           resetForm();
           fetchExistingPackages();
         }
       }
     } catch (error: any) {
       console.error('Error saving package:', error);
-      alert(error.response?.data?.message || 'Failed to save package');
+      showErrorToast(error.response?.data?.message || 'Failed to save package.');
     } finally {
       setLoading(false);
     }
@@ -203,17 +205,24 @@ const CreatePackage: React.FC = () => {
                     </button>
                     <button
                       onClick={async () => {
-                        if (window.confirm('Are you sure you want to delete this package?')) {
-                          try {
-                            await api.delete(`/packages/${pkg._id}`);
-                            alert('Package deleted successfully!');
-                            if (editingPackageId === pkg._id) {
-                              resetForm();
-                            }
-                            fetchExistingPackages();
-                          } catch (error: any) {
-                            alert(error.response?.data?.message || 'Failed to delete package');
+                        if (!(await confirmDialog({
+                          title: 'Delete this package?',
+                          description: 'The package will be removed from your expert offerings.',
+                          confirmLabel: 'Delete package',
+                          variant: 'destructive',
+                        }))) {
+                          return;
+                        }
+
+                        try {
+                          await api.delete(`/packages/${pkg._id}`);
+                          showSuccessToast('Package deleted successfully.');
+                          if (editingPackageId === pkg._id) {
+                            resetForm();
                           }
+                          fetchExistingPackages();
+                        } catch (error: any) {
+                          showErrorToast(error.response?.data?.message || 'Failed to delete package.');
                         }
                       }}
                       className="bg-red-500 text-white px-4 py-2 rounded text-sm hover:bg-red-600"

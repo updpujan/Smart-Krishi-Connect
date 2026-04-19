@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { Booking } from '../../types';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const UserMeetings: React.FC = () => {
     const [meetings, setMeetings] = useState<Booking[]>([]);
@@ -38,7 +39,7 @@ const UserMeetings: React.FC = () => {
 
     const handleRequestPostpone = async () => {
         if (!postponeData.newDate || !postponeData.newStartTime || !postponeData.newEndTime || !postponeData.reason) {
-            alert('Please fill in all fields');
+            showErrorToast('Please fill in all fields.');
             return;
         }
         setActionLoading(postponeBookingId);
@@ -53,10 +54,10 @@ const UserMeetings: React.FC = () => {
                 setShowPostponeModal(false);
                 setPostponeData({ newDate: '', newStartTime: '', newEndTime: '', reason: '' });
                 fetchMeetings();
-                alert('Postpone request sent to the consultant');
+                showSuccessToast('Postpone request sent to the consultant.');
             }
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Failed to send postpone request');
+            showErrorToast(err.response?.data?.message || 'Failed to send postpone request.');
         } finally {
             setActionLoading('');
         }

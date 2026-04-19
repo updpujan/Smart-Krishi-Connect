@@ -1,12 +1,12 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface ITimeRange {
-    startTime: string; // "10:00"
-    endTime: string;   // "12:00"
+    startTime: string;
+    endTime: string;
 }
 
 export interface IDaySlot {
-    dayOfWeek: number; // 0=Sunday, 1=Monday ... 6=Saturday
+    dayOfWeek: number;
     timeRanges: ITimeRange[];
 }
 
@@ -53,9 +53,9 @@ const expertAvailabilitySchema = new Schema<IExpertAvailability>({
         default: 'weekly',
         required: true,
     },
-    // Weekly recurring slots (used when mode='weekly')
+    // Weekly recurring slots
     slots: [daySlotSchema],
-    // Specific date slots (used when mode='specific_date')
+    // Specific date slots
     dateSlots: [dateSlotSchema],
 }, {
     timestamps: true,

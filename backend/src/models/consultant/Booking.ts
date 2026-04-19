@@ -19,18 +19,18 @@ export interface IBooking extends Document {
     user: mongoose.Types.ObjectId;
     expert: mongoose.Types.ObjectId;
     package: mongoose.Types.ObjectId;
-    subscription?: mongoose.Types.ObjectId; // backward compat, optional now
+    subscription?: mongoose.Types.ObjectId;
     selectedDate: Date;
-    selectedDay: number; // 0-6
-    startTime: string;   // "10:00"
-    endTime: string;     // "12:00"
+    selectedDay: number;
+    startTime: string;
+    endTime: string;
     status: 'confirmed' | 'completed' | 'cancelled' | 'missed';
     meetingStatus: 'upcoming' | 'ongoing' | 'completed' | 'missed';
     meetingStartedAt?: Date;
     meetingEndedAt?: Date;
-    chatExpiresAt: Date; // meeting end date + 1 day
-    amountPaid: number; // finalPrice paid by buyer
-    consultantEarning: number; // price without service charge
+    chatExpiresAt: Date;
+    amountPaid: number;
+    consultantEarning: number;
     postponeHistory: IPostponeEntry[];
     postponeCount: number;
     zoomMeetingId?: string;

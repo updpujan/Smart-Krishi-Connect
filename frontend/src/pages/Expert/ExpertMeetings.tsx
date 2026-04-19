@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { Booking } from '../../types';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const getMeetingStartAndEnd = (meeting: Booking) => {
     const meetingDate = new Date(meeting.selectedDate);
@@ -62,30 +64,40 @@ const ExpertMeetings: React.FC = () => {
     };
 
     const handleStartMeeting = async (bookingId: string) => {
-        if (!confirm('Are you sure you want to start this meeting?')) return;
+        if (!(await confirmDialog({
+            title: 'Start this meeting?',
+            description: 'This booking will be marked as ongoing.',
+            confirmLabel: 'Start meeting',
+        }))) return;
         setActionLoading(bookingId);
         try {
             const response = await api.put(`/bookings/${bookingId}/start-meeting`);
             if (response.data.success) {
                 fetchMeetings();
+                showSuccessToast('Meeting started.');
             }
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Failed to start meeting');
+            showErrorToast(err.response?.data?.message || 'Failed to start meeting.');
         } finally {
             setActionLoading('');
         }
     };
 
     const handleEndMeeting = async (bookingId: string) => {
-        if (!confirm('Are you sure you want to end this meeting?')) return;
+        if (!(await confirmDialog({
+            title: 'End this meeting?',
+            description: 'This booking will be marked as completed.',
+            confirmLabel: 'End meeting',
+        }))) return;
         setActionLoading(bookingId);
         try {
             const response = await api.put(`/bookings/${bookingId}/end-meeting`);
             if (response.data.success) {
                 fetchMeetings();
+                showSuccessToast('Meeting completed.');
             }
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Failed to end meeting');
+            showErrorToast(err.response?.data?.message || 'Failed to end meeting.');
         } finally {
             setActionLoading('');
         }
@@ -93,7 +105,7 @@ const ExpertMeetings: React.FC = () => {
 
     const handlePostpone = async () => {
         if (!postponeData.newDate || !postponeData.newStartTime || !postponeData.newEndTime || !postponeData.reason) {
-            alert('Please fill in all fields');
+            showErrorToast('Please fill in all fields.');
             return;
         }
         setActionLoading(postponeBookingId);
@@ -103,9 +115,10 @@ const ExpertMeetings: React.FC = () => {
                 setShowPostponeModal(false);
                 setPostponeData({ newDate: '', newStartTime: '', newEndTime: '', reason: '' });
                 fetchMeetings();
+                showSuccessToast('Postpone request sent.');
             }
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Failed to postpone meeting');
+            showErrorToast(err.response?.data?.message || 'Failed to postpone meeting.');
         } finally {
             setActionLoading('');
         }
@@ -117,9 +130,10 @@ const ExpertMeetings: React.FC = () => {
             const response = await api.put(`/bookings/${bookingId}/handle-postpone/${entryId}`, { action });
             if (response.data.success) {
                 fetchMeetings();
+                showSuccessToast(action === 'accept' ? 'Postpone request approved.' : 'Postpone request rejected.');
             }
         } catch (err: any) {
-            alert(err.response?.data?.message || `Failed to ${action} request`);
+            showErrorToast(err.response?.data?.message || `Failed to ${action} request.`);
         } finally {
             setActionLoading('');
         }

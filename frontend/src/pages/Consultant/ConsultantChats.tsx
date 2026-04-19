@@ -3,6 +3,7 @@ import api from '../../utils/api';
 import { Booking, ChatMessage } from '../../types';
 import Chat from '../../components/Chat/Chat';
 import { getEffectiveMeetingStatus } from '../../utils/meetingStatus';
+import { showAlertToast } from '@/lib/feedback';
 
 interface BookingWithChat {
     booking: Booking;
@@ -90,7 +91,7 @@ const ConsultantChats: React.FC = () => {
             }
         } catch (error) {
             console.error('Error hiding chat:', error);
-            alert('Failed to delete chat. Please try again.');
+            showAlertToast('Failed to delete chat. Please try again.');
         }
     };
 

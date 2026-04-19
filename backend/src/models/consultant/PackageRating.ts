@@ -40,7 +40,7 @@ const packageRatingSchema = new Schema<IPackageRating>({
   timestamps: true,
 });
 
-// Ensure one rating per user per package
+
 packageRatingSchema.index({ package: 1, user: 1 }, { unique: true });
 
 const PackageRating = mongoose.model<IPackageRating>('PackageRating', packageRatingSchema);

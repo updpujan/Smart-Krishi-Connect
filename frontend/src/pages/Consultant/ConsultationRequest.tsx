@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { User } from '../../types';
-import Message from '../../components/Message';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 const ConsultationRequest: React.FC = () => {
   const { expertId } = useParams<{ expertId: string }>();
@@ -15,9 +15,6 @@ const ConsultationRequest: React.FC = () => {
     description: '',
     scheduledAt: '',
   });
-  const [showMessage, setShowMessage] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isAuthenticated || !user?.roles.includes('farmer')) {
@@ -47,8 +44,6 @@ const ConsultationRequest: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-
     try {
       const response = await api.post('/consultations', {
         expertId,
@@ -56,14 +51,13 @@ const ConsultationRequest: React.FC = () => {
       });
 
       if (response.data.success) {
-        setMessage('Consultation request submitted successfully!');
-        setShowMessage(true);
+        showSuccessToast('Consultation request submitted successfully!');
         setTimeout(() => {
           navigate('/consultant');
         }, 2000);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to submit consultation request');
+      showErrorToast(err.response?.data?.message || 'Failed to submit consultation request');
     }
   };
 
@@ -73,16 +67,6 @@ const ConsultationRequest: React.FC = () => {
 
   return (
     <div className="p-8 max-w-4xl mx-auto">
-      {showMessage && (
-        <Message
-          message={message}
-          type="success"
-          onClose={() => {
-            setShowMessage(false);
-            navigate('/consultant');
-          }}
-        />
-      )}
       <div>
         <h1 className="text-[#2d5016] mb-8 text-3xl font-bold">Request Consultation</h1>
         <div className="bg-white p-6 rounded-lg shadow-md mb-8">
@@ -128,8 +112,6 @@ const ConsultationRequest: React.FC = () => {
             />
           </div>
 
-          {error && <div className="text-red-500 mb-4 p-3 bg-red-50 rounded">{error}</div>}
-
           <div className="flex gap-4">
             <button type="submit" className="bg-[#2d5016] text-white px-6 py-3 rounded border-none cursor-pointer font-medium transition-colors hover:bg-[#4a7c2a]">Submit Request</button>
             <button
@@ -147,4 +129,3 @@ const ConsultationRequest: React.FC = () => {
 };
 
 export default ConsultationRequest;
-

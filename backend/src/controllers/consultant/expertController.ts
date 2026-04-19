@@ -145,17 +145,17 @@ export const getExpertStats = async (req: AuthRequest, res: Response): Promise<v
       .filter(b => b.meetingStatus !== 'completed')
       .reduce((sum, b) => sum + (b.consultantEarning || 0), 0);
 
-    // Already withdrawn (total of all completed withdrawal requests for expert role only) — includes commission
+    // Already withdrawn (total of all completed withdrawal requests for expert role only)
     const withdrawnResult = await WithdrawalRequest.aggregate([
       { $match: { consultant: req.user._id, type: 'expert', status: 'completed' } },
-      { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
     const totalWithdrawn = withdrawnResult.length > 0 ? withdrawnResult[0].total : 0;
 
-    // Pending withdrawal requests (requested but not paid yet, expert role only) — includes commission
+    // Pending withdrawal requests (requested but not paid yet, expert role only)
     const pendingWithdrawalResult = await WithdrawalRequest.aggregate([
       { $match: { consultant: req.user._id, type: 'expert', status: 'pending' } },
-      { $group: { _id: null, total: { $sum: { $add: ['$amount', { $ifNull: ['$commission', 0] }] } } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
     const totalPendingWithdrawals = pendingWithdrawalResult.length > 0 ? pendingWithdrawalResult[0].total : 0;
 

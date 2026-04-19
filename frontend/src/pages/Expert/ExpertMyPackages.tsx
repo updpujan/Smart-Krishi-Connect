@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ExpertPackage, Booking } from '../../types';
 import AvatarCircle from '../../components/Common/AvatarCircle';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
+import { showAlertToast } from '@/lib/feedback';
 
 // Color gradients for packages without images
 const colorGradients = [
@@ -115,7 +116,7 @@ const ExpertMyPackages: React.FC = () => {
             setConfirmDialog(null);
             fetchMyPackages();
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to update package status');
+            showAlertToast(error.response?.data?.message || 'Failed to update package status');
         }
     };
 
@@ -168,7 +169,7 @@ const ExpertMyPackages: React.FC = () => {
             resetForm();
             fetchMyPackages();
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to save package');
+            showAlertToast(error.response?.data?.message || 'Failed to save package');
         } finally {
             setSaving(false);
         }
@@ -180,7 +181,7 @@ const ExpertMyPackages: React.FC = () => {
             setConfirmDialog(null);
             fetchMyPackages();
         } catch (error: any) {
-            alert(error.response?.data?.message || 'Failed to delete');
+            showAlertToast(error.response?.data?.message || 'Failed to delete');
         }
     };
 

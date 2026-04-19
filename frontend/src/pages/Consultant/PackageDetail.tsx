@@ -6,6 +6,8 @@ import { ExpertPackage, Subscription, PackageRating, DaySlot, TimeRange } from '
 import Chat from '../../components/Chat/Chat';
 import ReportButton from '../../components/Report/ReportButton';
 import AvatarCircle from '../../components/Common/AvatarCircle';
+import { confirmDialog } from '@/lib/confirm-dialog';
+import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 
 interface PackageDetailProps {
   isExpertView?: boolean;
@@ -128,14 +130,13 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
     try {
       const response = await api.get(`/availability/${expertId}/slots?date=${date}`);
       if (response.data.success && response.data.data?.availableSlots) {
-        // Backend returns only available (non-booked) slots for each date
+        
         const dateEntry = response.data.data.availableSlots.find((s: any) => s.date === date);
         const availableStartTimes = new Set((dateEntry?.timeRanges || []).map((tr: any) => tr.startTime));
 
-        // Get all configured slots for this date (use date param, not stale state)
+        // Get all configured slots for this date
         const allSlots = getSlotsForDate(date);
 
-        // Any configured slot NOT in availableStartTimes is booked
         const booked = allSlots
           .filter(s => !availableStartTimes.has(s.startTime))
           .map(s => ({ startTime: s.startTime, endTime: s.endTime }));
@@ -259,13 +260,13 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
 
   const handlePurchase = async () => {
     if (!isAuthenticated) {
-      alert('Please login to purchase this package');
+      showErrorToast('Please log in to purchase this package.');
       navigate('/login');
       return;
     }
 
     if (!selectedDate || !selectedSlot) {
-      alert('Please select a date and time slot before purchasing');
+      showErrorToast('Please select a date and time slot before purchasing.');
       return;
     }
 
@@ -273,11 +274,15 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
       weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
     });
 
-    if (!window.confirm(
-      `Purchase package for NRS ${packageData?.finalPrice?.toLocaleString() || packageData?.price.toLocaleString()}?\n\n` +
-      `📅 Date: ${dateStr}\n⏰ Time: ${formatTime(selectedSlot.startTime)} - ${formatTime(selectedSlot.endTime)}\n\n` +
-      `You will be redirected to Khalti for payment.`
-    )) {
+    const shouldContinue = await confirmDialog({
+      title: 'Continue to package payment?',
+      description:
+        `NRS ${packageData?.finalPrice?.toLocaleString() || packageData?.price.toLocaleString()} on ${dateStr} at ` +
+        `${formatTime(selectedSlot.startTime)} - ${formatTime(selectedSlot.endTime)}. You will be redirected to Khalti.`,
+      confirmLabel: 'Continue to payment',
+    });
+
+    if (!shouldContinue) {
       return;
     }
 
@@ -293,11 +298,11 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
       if (response.data.success && response.data.data.payment_url) {
         window.location.href = response.data.data.payment_url;
       } else {
-        alert('Failed to initiate payment');
+        showErrorToast('Failed to initiate payment.');
       }
     } catch (error: any) {
       console.error('Error initiating payment:', error);
-      alert(error.response?.data?.message || 'Failed to initiate payment');
+      showErrorToast(error.response?.data?.message || 'Failed to initiate payment.');
       setIsSubscribing(false);
     }
   };
@@ -306,12 +311,12 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
 
   const handleSubmitRating = async () => {
     if (!isAuthenticated) {
-      alert('Please login to rate this package');
+      showErrorToast('Please log in to rate this package.');
       return;
     }
 
     if (rating === 0) {
-      alert('Please select a rating');
+      showErrorToast('Please select a rating.');
       return;
     }
 
@@ -323,7 +328,7 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
       });
 
       if (response.data.success) {
-        alert('Rating submitted successfully!');
+        showSuccessToast('Rating submitted successfully.');
         setRating(0);
         setComment('');
         fetchRatings();
@@ -331,7 +336,7 @@ const PackageDetail: React.FC<PackageDetailProps> = () => {
       }
     } catch (error: any) {
       console.error('Error submitting rating:', error);
-      alert(error.response?.data?.message || 'Failed to submit rating');
+      showErrorToast(error.response?.data?.message || 'Failed to submit rating.');
     }
   };
 

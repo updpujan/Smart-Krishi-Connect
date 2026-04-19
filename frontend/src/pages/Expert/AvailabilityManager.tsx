@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../utils/api';
 import { DaySlot, Booking } from '../../types';
+import { showAlertToast } from '@/lib/feedback';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -92,13 +93,13 @@ const AvailabilityManager: React.FC = () => {
         if (mode === 'weekly') {
             const activeDays = slots.filter(s => s.timeRanges.length > 0);
             if (activeDays.length === 0) {
-                alert('Please add at least one time slot');
+                showAlertToast('Please add at least one time slot');
                 return;
             }
             for (const slot of activeDays) {
                 for (const tr of slot.timeRanges) {
                     if (tr.startTime >= tr.endTime) {
-                        alert(`Invalid time range on ${DAY_NAMES[slot.dayOfWeek]}: start must be before end`);
+                        showAlertToast(`Invalid time range on ${DAY_NAMES[slot.dayOfWeek]}: start must be before end`);
                         return;
                     }
                 }
@@ -106,15 +107,15 @@ const AvailabilityManager: React.FC = () => {
             setSaving(true);
             try {
                 const response = await api.post('/availability', { mode: 'weekly', slots: activeDays });
-                if (response.data.success) alert('Weekly availability saved successfully!');
+                if (response.data.success) showAlertToast('Weekly availability saved successfully!');
             } catch (error: any) {
-                alert(error.response?.data?.message || 'Failed to save availability');
+                showAlertToast(error.response?.data?.message || 'Failed to save availability');
             } finally {
                 setSaving(false);
             }
         } else {
             if (dateSlots.length === 0) {
-                alert('Please add at least one date with time slots');
+                showAlertToast('Please add at least one date with time slots');
                 return;
             }
             setSaving(true);
@@ -123,9 +124,9 @@ const AvailabilityManager: React.FC = () => {
                     mode: 'specific_date',
                     dateSlots: dateSlots.map(ds => ({ date: ds.date, timeRanges: ds.timeRanges })),
                 });
-                if (response.data.success) alert('Date-specific availability saved successfully!');
+                if (response.data.success) showAlertToast('Date-specific availability saved successfully!');
             } catch (error: any) {
-                alert(error.response?.data?.message || 'Failed to save availability');
+                showAlertToast(error.response?.data?.message || 'Failed to save availability');
             } finally {
                 setSaving(false);
             }
@@ -197,8 +198,8 @@ const AvailabilityManager: React.FC = () => {
 
     // ── Specific-date helpers ──
     const addDateSlot = () => {
-        if (!newDate) { alert('Please select a date'); return; }
-        if (newStartTime >= newEndTime) { alert('Start time must be before end time'); return; }
+        if (!newDate) { showAlertToast('Please select a date'); return; }
+        if (newStartTime >= newEndTime) { showAlertToast('Start time must be before end time'); return; }
         setDateSlots(prev => {
             const existing = prev.find(ds => ds.date === newDate);
             if (existing) {

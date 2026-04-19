@@ -6,10 +6,7 @@ const ZOOM_CLIENT_SECRET = process.env.ZOOM_CLIENT_SECRET;
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
-/**
- * Get a Zoom access token using Server-to-Server OAuth (account_credentials grant).
- * Caches the token and refreshes when expired.
- */
+
 export const getZoomAccessToken = async (): Promise<string> => {
     // Return cached token if still valid (with 60s buffer)
     if (cachedToken && Date.now() < cachedToken.expiresAt - 60000) {
@@ -52,12 +49,7 @@ export interface ZoomMeetingResult {
     password: string;
 }
 
-/**
- * Create a Zoom meeting.
- * @param topic - Meeting topic/title
- * @param startTime - ISO 8601 date-time string (e.g., "2026-02-15T10:00:00")
- * @param durationMinutes - Duration in minutes
- */
+// Create a Zoom meeting.
 export const createZoomMeeting = async (
     topic: string,
     startTime: string,

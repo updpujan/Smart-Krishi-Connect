@@ -52,7 +52,7 @@ const subscriptionSchema = new Schema<ISubscription>({
   timestamps: true,
 });
 
-// Index for efficient queries
+
 subscriptionSchema.index({ user: 1, expert: 1, isActive: 1 });
 subscriptionSchema.index({ endDate: 1, isActive: 1 });
 

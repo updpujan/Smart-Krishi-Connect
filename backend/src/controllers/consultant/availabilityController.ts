@@ -3,9 +3,7 @@ import ExpertAvailability from '../../models/consultant/ExpertAvailability.js';
 import Booking from '../../models/consultant/Booking.js';
 import { AuthRequest } from '../../middleware/core-system/auth.js';
 
-// @desc    Set expert availability
-// @route   POST /api/availability
-// @access  Private (Expert only)
+
 export const setAvailability = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         if (!req.user) {

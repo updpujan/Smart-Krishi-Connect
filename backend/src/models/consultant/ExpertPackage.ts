@@ -123,14 +123,12 @@ const expertPackageSchema = new Schema<IExpertPackage>({
   timestamps: true,
 });
 
-// Backward compatibility: isActive virtual getter
+
 expertPackageSchema.virtual('isActive').get(function (this: IExpertPackage) {
   return this.status === 'active';
 });
 
-// Auto-calculate serviceCharge and finalPrice before save
-// Formula: serviceCharge = Rs.10 (Khalti/wallet charge) + 1% of price
-// Example: price=10 → serviceCharge = 10 + (10 * 0.01) = 10.1 → finalPrice = 20.1
+
 expertPackageSchema.pre('save', function (next) {
   if (this.isModified('price')) {
     this.serviceCharge = Number((10 + this.price * 0.01).toFixed(2));
