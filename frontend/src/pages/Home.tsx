@@ -269,7 +269,6 @@ const Home: React.FC = () => {
                     <div className="bg-white/80 border border-[#d9d3c0] rounded-[28px] p-6 shadow-[0_18px_45px_rgba(49,68,25,0.08)]">
                         <div className="flex items-center justify-between mb-5">
                             <h3 className="text-lg font-bold text-[#233116]">Why people use it</h3>
-                            <span className="text-2xl">🌱</span>
                         </div>
                         <div className="space-y-3">
                             {trustPoints.map((point) => (
