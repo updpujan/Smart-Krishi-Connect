@@ -5,6 +5,7 @@ import FarmFormModal from '../../components/Farm/FarmFormModal';
 import { confirmDialog } from '@/lib/confirm-dialog';
 import { showErrorToast, showSuccessToast } from '@/lib/feedback';
 import { formatCoordinateLocation } from '../../utils/locationNames';
+import { getWeatherCondition } from '../../utils/weather';
 
 type WeatherLogMode = 'auto' | 'manual';
 
@@ -30,6 +31,7 @@ const createEmptyForm = () => ({
   humidity: '',
   rainfall: '',
   windSpeed: '',
+  weatherCode: '',
   notes: '',
 });
 
@@ -46,7 +48,8 @@ interface AutoWeatherResponse {
   };
 }
 
-const WeatherIcon = (temp: number, rain: number) => {
+const WeatherIcon = (weatherCode: number | null | undefined, temp: number, rain: number) => {
+  if (weatherCode != null) return getWeatherCondition(weatherCode).icon;
   if (rain > 20) return '🌧';
   if (rain > 5) return '🌦';
   if (temp > 35) return '☀️';
@@ -118,6 +121,7 @@ const FarmWeather: React.FC = () => {
     setAutoLoading(true);
     setAutoError('');
     setAutoSource('');
+    setForm(prev => ({ ...prev, weatherCode: '' }));
 
     try {
       const selectedField = fieldId ? getFieldById(fieldId) : undefined;
@@ -166,6 +170,7 @@ const FarmWeather: React.FC = () => {
         humidity: String(current.relative_humidity_2m ?? ''),
         rainfall: String(current.precipitation ?? ''),
         windSpeed: current.wind_speed_10m != null ? String(current.wind_speed_10m) : '',
+        weatherCode: current.weather_code != null ? String(current.weather_code) : '',
       }));
       setAutoSource(
         latitude != null && longitude != null
@@ -202,6 +207,8 @@ const FarmWeather: React.FC = () => {
       void populateAutoWeather(form.field);
     } else if (nextMode === 'auto') {
       void populateAutoWeather();
+    } else {
+      setForm(prev => ({ ...prev, weatherCode: '' }));
     }
   };
 
@@ -222,6 +229,7 @@ const FarmWeather: React.FC = () => {
         humidity: Number(form.humidity),
         rainfall: Number(form.rainfall),
         windSpeed: form.windSpeed === '' ? undefined : Number(form.windSpeed),
+        weatherCode: form.weatherCode === '' ? undefined : Number(form.weatherCode),
       });
       setShowForm(false);
       setForm(createEmptyForm());
@@ -426,7 +434,7 @@ const FarmWeather: React.FC = () => {
                 <tbody className="divide-y divide-gray-100">
                   {records.map(record => (
                     <tr key={record._id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-2xl">{WeatherIcon(record.temperature, record.rainfall)}</td>
+                      <td className="px-4 py-3 text-2xl">{WeatherIcon(record.weatherCode, record.temperature, record.rainfall)}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
                         {new Date(record.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                       </td>

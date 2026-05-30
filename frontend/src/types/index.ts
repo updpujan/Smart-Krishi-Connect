@@ -437,6 +437,7 @@ export interface WeatherRecord {
   humidity: number;
   rainfall: number;
   windSpeed?: number;
+  weatherCode?: number;
   notes?: string;
   createdAt: string;
   updatedAt: string;

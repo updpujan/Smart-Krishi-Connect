@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCoordinateLocation, formatCoordinates, reverseGeocodeLocation } from '../../utils/locationNames';
+import { getWeatherBackgroundGradient, getWeatherCondition } from '../../utils/weather';
 
 // Default fallback: Kathmandu
 const DEFAULT_LAT  = 27.7172;
@@ -9,44 +10,10 @@ const DEFAULT_NAME = 'Kathmandu, Nepal';
 
 const buildApiUrl = (lat: number, lon: number) =>
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,cloud_cover,surface_pressure` +
-    `&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,visibility` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,is_day,wind_speed_10m,wind_gusts_10m,cloud_cover,surface_pressure` +
+    `&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,visibility` +
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,weather_code,sunrise,sunset,uv_index_max` +
     `&timezone=auto&forecast_days=7`;
-
-// WMO weather interpretation codes
-const WMO: Record<number, { label: string; icon: string }> = {
-    0:  { label: 'Clear Sky',        icon: '☀️' },
-    1:  { label: 'Mainly Clear',     icon: '🌤️' },
-    2:  { label: 'Partly Cloudy',    icon: '⛅' },
-    3:  { label: 'Overcast',         icon: '☁️' },
-    45: { label: 'Foggy',            icon: '🌫️' },
-    48: { label: 'Rime Fog',         icon: '🌫️' },
-    51: { label: 'Light Drizzle',    icon: '🌦️' },
-    53: { label: 'Drizzle',          icon: '🌦️' },
-    55: { label: 'Dense Drizzle',    icon: '🌧️' },
-    56: { label: 'Freezing Drizzle', icon: '🌧️' },
-    57: { label: 'Freezing Drizzle', icon: '🌧️' },
-    61: { label: 'Light Rain',       icon: '🌧️' },
-    63: { label: 'Rain',             icon: '🌧️' },
-    65: { label: 'Heavy Rain',       icon: '🌧️' },
-    66: { label: 'Freezing Rain',    icon: '🌨️' },
-    67: { label: 'Freezing Rain',    icon: '🌨️' },
-    71: { label: 'Light Snow',       icon: '🌨️' },
-    73: { label: 'Snow',             icon: '❄️' },
-    75: { label: 'Heavy Snow',       icon: '❄️' },
-    77: { label: 'Snow Grains',      icon: '🌨️' },
-    80: { label: 'Light Showers',    icon: '🌦️' },
-    81: { label: 'Rain Showers',     icon: '🌧️' },
-    82: { label: 'Heavy Showers',    icon: '⛈️' },
-    85: { label: 'Snow Showers',     icon: '🌨️' },
-    86: { label: 'Snow Showers',     icon: '❄️' },
-    95: { label: 'Thunderstorm',     icon: '⛈️' },
-    96: { label: 'Thunderstorm',     icon: '⛈️' },
-    99: { label: 'Thunderstorm',     icon: '⛈️' },
-};
-
-const getWmo = (code: number) => WMO[code] ?? { label: 'Unknown', icon: '🌡️' };
 
 const formatTime = (isoStr: string) => {
     const d = new Date(isoStr);
@@ -74,17 +41,6 @@ const getUvLabel = (uv: number) => {
     if (uv <= 7)  return { label: 'High',      color: 'text-orange-500' };
     if (uv <= 10) return { label: 'Very High', color: 'text-red-600' };
     return             { label: 'Extreme',    color: 'text-purple-600' };
-};
-
-const getBgGradient = (code: number) => {
-    if (code === 0 || code === 1) return 'from-sky-400 via-sky-500 to-blue-600';
-    if (code === 2 || code === 3) return 'from-slate-400 via-slate-500 to-slate-600';
-    if ([45, 48].includes(code))  return 'from-gray-400 via-gray-500 to-gray-600';
-    if (code >= 51 && code <= 67) return 'from-blue-500 via-blue-600 to-indigo-700';
-    if (code >= 71 && code <= 77) return 'from-sky-200 via-sky-300 to-blue-400';
-    if (code >= 80 && code <= 82) return 'from-blue-500 via-blue-600 to-blue-800';
-    if (code >= 95)               return 'from-gray-700 via-gray-800 to-gray-900';
-    return 'from-sky-400 via-sky-500 to-blue-600';
 };
 
 // Try to parse "lat, lon" or "lat lon" from a string
@@ -115,6 +71,7 @@ interface WeatherData {
         apparent_temperature: number;
         precipitation: number;
         weather_code: number;
+        is_day: number;
         wind_speed_10m: number;
         wind_gusts_10m: number;
         cloud_cover: number;
@@ -127,6 +84,7 @@ interface WeatherData {
         precipitation_probability: number[];
         precipitation: number[];
         weather_code: number[];
+        is_day: number[];
         wind_speed_10m: number[];
         visibility: number[];
     };
@@ -345,6 +303,7 @@ const WeatherDetail: React.FC = () => {
                       precipProb:  data.hourly.precipitation_probability[idx],
                       precip:      data.hourly.precipitation[idx],
                       code:        data.hourly.weather_code[idx],
+                      isDay:       data.hourly.is_day[idx],
                       wind:        data.hourly.wind_speed_10m[idx],
                       visibility:  data.hourly.visibility[idx],
                   };
@@ -397,8 +356,8 @@ const WeatherDetail: React.FC = () => {
     }
 
     const cur   = data.current;
-    const cond  = getWmo(cur.weather_code);
-    const bg    = getBgGradient(cur.weather_code);
+    const cond  = getWeatherCondition(cur.weather_code, cur.is_day);
+    const bg    = getWeatherBackgroundGradient(cur.weather_code);
     const today = data.daily;
     const uv    = getUvLabel(today.uv_index_max[0] ?? 0);
 
@@ -529,7 +488,7 @@ const WeatherDetail: React.FC = () => {
                     <div className="overflow-x-auto">
                         <div className="flex gap-2 p-4 min-w-max">
                             {next24Hours.map((hour, i) => {
-                                const wmo   = getWmo(hour.code ?? 0);
+                                const wmo   = getWeatherCondition(hour.code, hour.isDay);
                                 const isNow = i === 0;
                                 return (
                                     <div
@@ -569,7 +528,7 @@ const WeatherDetail: React.FC = () => {
                     </div>
                     <div className="divide-y divide-gray-50">
                         {data.daily.time.map((dateStr, i) => {
-                            const wmo        = getWmo(data.daily.weather_code[i]);
+                            const wmo        = getWeatherCondition(data.daily.weather_code[i]);
                             const tMax       = Math.round(data.daily.temperature_2m_max[i]);
                             const tMin       = Math.round(data.daily.temperature_2m_min[i]);
                             const precip     = data.daily.precipitation_sum[i];

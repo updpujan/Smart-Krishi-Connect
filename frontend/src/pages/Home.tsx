@@ -2,38 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { formatCoordinateLocation, reverseGeocodeLocation } from '../utils/locationNames';
+import { getWeatherCondition } from '../utils/weather';
 
 const buildWeatherUrl = (lat: number, lon: number) =>
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,cloud_cover` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,is_day,wind_speed_10m,cloud_cover` +
     `&daily=temperature_2m_max,temperature_2m_min,weather_code` +
     `&timezone=auto&forecast_days=3`;
-
-const WMO: Record<number, { label: string; icon: string }> = {
-    0:  { label: 'Clear Sky',     icon: '☀️' },
-    1:  { label: 'Mainly Clear',  icon: '🌤️' },
-    2:  { label: 'Partly Cloudy', icon: '⛅' },
-    3:  { label: 'Overcast',      icon: '☁️' },
-    45: { label: 'Foggy',         icon: '🌫️' },
-    48: { label: 'Rime Fog',      icon: '🌫️' },
-    51: { label: 'Light Drizzle', icon: '🌦️' },
-    53: { label: 'Drizzle',       icon: '🌦️' },
-    55: { label: 'Dense Drizzle', icon: '🌧️' },
-    61: { label: 'Light Rain',    icon: '🌧️' },
-    63: { label: 'Rain',          icon: '🌧️' },
-    65: { label: 'Heavy Rain',    icon: '🌧️' },
-    71: { label: 'Light Snow',    icon: '🌨️' },
-    73: { label: 'Snow',          icon: '❄️' },
-    75: { label: 'Heavy Snow',    icon: '❄️' },
-    80: { label: 'Showers',       icon: '🌦️' },
-    81: { label: 'Rain Showers',  icon: '🌧️' },
-    82: { label: 'Heavy Showers', icon: '⛈️' },
-    95: { label: 'Thunderstorm',  icon: '⛈️' },
-    96: { label: 'Thunderstorm',  icon: '⛈️' },
-    99: { label: 'Thunderstorm',  icon: '⛈️' },
-};
-
-const getWmo = (code: number) => WMO[code] ?? { label: 'Unknown', icon: '🌡️' };
 
 const formatShortDay = (dateStr: string, index: number) => {
     if (index === 0) return 'Today';
@@ -146,7 +121,7 @@ const Home: React.FC = () => {
 
     const cur   = weather?.current;
     const daily = weather?.daily;
-    const cond  = cur ? getWmo(cur.weather_code) : null;
+    const cond  = cur ? getWeatherCondition(cur.weather_code, cur.is_day) : null;
 
     return (
         <div className="min-h-[calc(100vh-64px)] bg-gray-50">
@@ -245,7 +220,7 @@ const Home: React.FC = () => {
                                         {daily && (
                                             <div className="grid grid-cols-3 gap-1.5 mb-4">
                                                 {daily.time.slice(0, 3).map((d: string, i: number) => {
-                                                    const w = getWmo(daily.weather_code[i]);
+                                                    const w = getWeatherCondition(daily.weather_code[i]);
                                                     return (
                                                         <div key={i} className="bg-white/10 rounded-xl p-2 text-center">
                                                             <p className="text-white/60 text-xs mb-1">{formatShortDay(d, i)}</p>

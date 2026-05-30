@@ -8,6 +8,7 @@ export interface IWeatherRecord extends Document {
   humidity: number; // percentage
   rainfall: number; // in mm
   windSpeed?: number; // in km/h
+  weatherCode?: number; // Open-Meteo WMO weather code
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -45,6 +46,11 @@ const weatherRecordSchema = new Schema<IWeatherRecord>({
   windSpeed: {
     type: Number,
     min: 0,
+  },
+  weatherCode: {
+    type: Number,
+    min: 0,
+    max: 99,
   },
   notes: {
     type: String,
