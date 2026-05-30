@@ -26,6 +26,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
     description: '',
   });
   const [screenshots, setScreenshots] = useState<File[]>([]);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
@@ -106,6 +107,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
         setError('Maximum 5 attachments allowed');
         return;
       }
+      setError('');
       setScreenshots(filesArray);
     }
   };
@@ -231,6 +233,9 @@ const ReportModal: React.FC<ReportModalProps> = ({
             />
             {screenshots.length > 0 && (
               <p className="text-sm text-gray-600 mt-2">{screenshots.length} file(s) selected</p>
+            )}
+            {error && (
+              <p className="mt-2 text-sm text-red-600">{error}</p>
             )}
           </div>
 

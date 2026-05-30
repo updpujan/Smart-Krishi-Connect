@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
@@ -6,87 +6,87 @@ import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 
 // Pages
-import Home from './pages/Home';
-import WeatherDetail from './pages/Weather/WeatherDetail';
-import Login from './pages/Auth/Login';
-import Register from './pages/Auth/Register';
-import AdminRegister from './pages/Auth/AdminRegister';
-import ForgotPassword from './pages/Auth/ForgotPassword';
-import ResetPassword from './pages/Auth/ResetPassword';
-import VerifyEmail from './pages/Auth/VerifyEmail';
-import Marketplace from './pages/Marketplace/Marketplace';
-import CreateProduct from './pages/Marketplace/CreateProduct';
-import ProductDetail from './pages/Marketplace/ProductDetail';
-import ProductGroup from './pages/Marketplace/ProductGroup';
-import CartPage from './pages/Marketplace/CartPage';
-import CheckoutPage from './pages/Marketplace/CheckoutPage';
-import OrderHistoryPage from './pages/Buyer/OrderHistoryPage';
-import SellerOrdersPage from './pages/Seller/SellerOrdersPage';
-import Consultant from './pages/Consultant/Consultant';
-import ConsultantChats from './pages/Consultant/ConsultantChats';
-import ConsultantPurchaseHistory from './pages/Consultant/ConsultantPurchaseHistory';
-import UserMeetings from './pages/Consultant/UserMeetings';
-import UserPackages from './pages/Consultant/UserPackages';
-import Jobs from './pages/Jobs/Jobs';
-import CreateJob from './pages/Jobs/CreateJob';
-import JobDetail from './pages/Jobs/JobDetail';
-import JobApplications from './pages/Jobs/JobApplications';
-import Profile from './pages/Profile/Profile';
-import FarmDashboard from './pages/FarmDashboard/FarmDashboard';
-import FarmLayout from './components/Layout/FarmLayout';
-import FarmCrops from './pages/FarmDashboard/FarmCrops';
-import FarmSoil from './pages/FarmDashboard/FarmSoil';
-import FarmWeather from './pages/FarmDashboard/FarmWeather';
-import FarmCalendar from './pages/FarmDashboard/FarmCalendar';
-import FarmResources from './pages/FarmDashboard/FarmResources';
-import FarmAnalytics from './pages/FarmDashboard/FarmAnalytics';
-import AdminLayout from './components/Admin/AdminLayout';
-import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
-import AdminReportsPage from './pages/Admin/AdminReportsPage';
-import AdminReportPage from './pages/Admin/AdminReportPage';
-import AdminRoleRequestsPage from './pages/Admin/AdminRoleRequestsPage';
-import AdminProductRequestsPage from './pages/Admin/AdminProductRequestsPage';
-import DocumentViewer from './pages/Admin/DocumentViewer';
-import ConsultationRequest from './pages/Consultant/ConsultationRequest';
-import CreatePackage from './pages/Consultant/CreatePackage';
-import PackageDetail from './pages/Consultant/PackageDetail';
-import ExpertDashboard from './pages/Consultant/ExpertDashboard';
-import ForumLayout from './components/Layout/ForumLayout';
-import ForumAllPosts from './pages/Forum/ForumAllPosts';
-import ForumMyPosts from './pages/Forum/ForumMyPosts';
-import ForumCreatePost from './pages/Forum/ForumCreatePost';
-import ForumPostDetail from './pages/Forum/ForumPostDetail';
-import VendorLayout from './components/Layout/VendorLayout';
-import BuyerLayout from './components/Layout/BuyerLayout';
-import VendorDashboard from './pages/Vendor/VendorDashboard';
-import VendorProducts from './pages/Vendor/VendorProducts';
-import VendorMarket from './pages/Vendor/VendorMarket';
-import VendorOrders from './pages/Vendor/VendorOrders';
-import VendorMessages from './pages/Vendor/VendorMessages';
-import VendorProductGroup from './pages/Vendor/VendorProductGroup';
-import VendorProductDetail from './pages/Vendor/VendorProductDetail';
-import VendorB2BMarket from './pages/Vendor/VendorB2BProducts';
-import VendorB2BProductGroup from './pages/Vendor/VendorB2BProductGroup';
-import VendorPaymentRequests from './pages/Vendor/VendorPaymentRequests';
-import ExpertLayout from './components/Layout/ExpertLayout';
-import ConsultantLayout from './components/Layout/ConsultantLayout';
-import ExpertPackages from './pages/Expert/ExpertPackages';
-import ExpertMyPackages from './pages/Expert/ExpertMyPackages';
-import ExpertMessages from './pages/Expert/ExpertMessages';
-import ExpertPackageDetail from './pages/Expert/ExpertPackageDetail';
-import ConsultantDashboard from './pages/Expert/ConsultantDashboard';
-import ExpertAvailabilityPage from './pages/Expert/ExpertAvailabilityPage';
-import ExpertMeetings from './pages/Expert/ExpertMeetings';
-import ExpertPaymentRequests from './pages/Expert/ExpertPaymentRequests';
-import JobLayout from './components/Layout/JobLayout';
-import JobDashboard from './pages/Jobs/JobDashboard';
-import JobPortal from './pages/Jobs/JobPortal';
-import MyJobs from './pages/Jobs/MyJobs';
-import PaymentCallback from './pages/Payment/PaymentCallback';
-import AdminPaymentsPage from './pages/Admin/AdminPaymentsPage';
-import AdminPaymentRequestsPage from './pages/Admin/AdminPaymentRequestsPage';
-import AdminMissedMeetingsPage from './pages/Admin/AdminMissedMeetingsPage';
-import NotFound from './pages/NotFound';
+const Home = React.lazy(() => import('./pages/Home'));
+const WeatherDetail = React.lazy(() => import('./pages/Weather/WeatherDetail'));
+const Login = React.lazy(() => import('./pages/Auth/Login'));
+const Register = React.lazy(() => import('./pages/Auth/Register'));
+const AdminRegister = React.lazy(() => import('./pages/Auth/AdminRegister'));
+const ForgotPassword = React.lazy(() => import('./pages/Auth/ForgotPassword'));
+const ResetPassword = React.lazy(() => import('./pages/Auth/ResetPassword'));
+const VerifyEmail = React.lazy(() => import('./pages/Auth/VerifyEmail'));
+const Marketplace = React.lazy(() => import('./pages/Marketplace/Marketplace'));
+const CreateProduct = React.lazy(() => import('./pages/Marketplace/CreateProduct'));
+const ProductDetail = React.lazy(() => import('./pages/Marketplace/ProductDetail'));
+const ProductGroup = React.lazy(() => import('./pages/Marketplace/ProductGroup'));
+const CartPage = React.lazy(() => import('./pages/Marketplace/CartPage'));
+const CheckoutPage = React.lazy(() => import('./pages/Marketplace/CheckoutPage'));
+const OrderHistoryPage = React.lazy(() => import('./pages/Buyer/OrderHistoryPage'));
+const SellerOrdersPage = React.lazy(() => import('./pages/Seller/SellerOrdersPage'));
+const Consultant = React.lazy(() => import('./pages/Consultant/Consultant'));
+const ConsultantChats = React.lazy(() => import('./pages/Consultant/ConsultantChats'));
+const ConsultantPurchaseHistory = React.lazy(() => import('./pages/Consultant/ConsultantPurchaseHistory'));
+const UserMeetings = React.lazy(() => import('./pages/Consultant/UserMeetings'));
+const UserPackages = React.lazy(() => import('./pages/Consultant/UserPackages'));
+const Jobs = React.lazy(() => import('./pages/Jobs/Jobs'));
+const CreateJob = React.lazy(() => import('./pages/Jobs/CreateJob'));
+const JobDetail = React.lazy(() => import('./pages/Jobs/JobDetail'));
+const JobApplications = React.lazy(() => import('./pages/Jobs/JobApplications'));
+const Profile = React.lazy(() => import('./pages/Profile/Profile'));
+const FarmDashboard = React.lazy(() => import('./pages/FarmDashboard/FarmDashboard'));
+const FarmLayout = React.lazy(() => import('./components/Layout/FarmLayout'));
+const FarmCrops = React.lazy(() => import('./pages/FarmDashboard/FarmCrops'));
+const FarmSoil = React.lazy(() => import('./pages/FarmDashboard/FarmSoil'));
+const FarmWeather = React.lazy(() => import('./pages/FarmDashboard/FarmWeather'));
+const FarmCalendar = React.lazy(() => import('./pages/FarmDashboard/FarmCalendar'));
+const FarmResources = React.lazy(() => import('./pages/FarmDashboard/FarmResources'));
+const FarmAnalytics = React.lazy(() => import('./pages/FarmDashboard/FarmAnalytics'));
+const AdminLayout = React.lazy(() => import('./components/Admin/AdminLayout'));
+const AdminDashboardPage = React.lazy(() => import('./pages/Admin/AdminDashboardPage'));
+const AdminReportsPage = React.lazy(() => import('./pages/Admin/AdminReportsPage'));
+const AdminReportPage = React.lazy(() => import('./pages/Admin/AdminReportPage'));
+const AdminRoleRequestsPage = React.lazy(() => import('./pages/Admin/AdminRoleRequestsPage'));
+const AdminProductRequestsPage = React.lazy(() => import('./pages/Admin/AdminProductRequestsPage'));
+const DocumentViewer = React.lazy(() => import('./pages/Admin/DocumentViewer'));
+const ConsultationRequest = React.lazy(() => import('./pages/Consultant/ConsultationRequest'));
+const CreatePackage = React.lazy(() => import('./pages/Consultant/CreatePackage'));
+const PackageDetail = React.lazy(() => import('./pages/Consultant/PackageDetail'));
+const ExpertDashboard = React.lazy(() => import('./pages/Consultant/ExpertDashboard'));
+const ForumLayout = React.lazy(() => import('./components/Layout/ForumLayout'));
+const ForumAllPosts = React.lazy(() => import('./pages/Forum/ForumAllPosts'));
+const ForumMyPosts = React.lazy(() => import('./pages/Forum/ForumMyPosts'));
+const ForumCreatePost = React.lazy(() => import('./pages/Forum/ForumCreatePost'));
+const ForumPostDetail = React.lazy(() => import('./pages/Forum/ForumPostDetail'));
+const VendorLayout = React.lazy(() => import('./components/Layout/VendorLayout'));
+const BuyerLayout = React.lazy(() => import('./components/Layout/BuyerLayout'));
+const VendorDashboard = React.lazy(() => import('./pages/Vendor/VendorDashboard'));
+const VendorProducts = React.lazy(() => import('./pages/Vendor/VendorProducts'));
+const VendorMarket = React.lazy(() => import('./pages/Vendor/VendorMarket'));
+const VendorOrders = React.lazy(() => import('./pages/Vendor/VendorOrders'));
+const VendorMessages = React.lazy(() => import('./pages/Vendor/VendorMessages'));
+const VendorProductGroup = React.lazy(() => import('./pages/Vendor/VendorProductGroup'));
+const VendorProductDetail = React.lazy(() => import('./pages/Vendor/VendorProductDetail'));
+const VendorB2BMarket = React.lazy(() => import('./pages/Vendor/VendorB2BProducts'));
+const VendorB2BProductGroup = React.lazy(() => import('./pages/Vendor/VendorB2BProductGroup'));
+const VendorPaymentRequests = React.lazy(() => import('./pages/Vendor/VendorPaymentRequests'));
+const ExpertLayout = React.lazy(() => import('./components/Layout/ExpertLayout'));
+const ConsultantLayout = React.lazy(() => import('./components/Layout/ConsultantLayout'));
+const ExpertPackages = React.lazy(() => import('./pages/Expert/ExpertPackages'));
+const ExpertMyPackages = React.lazy(() => import('./pages/Expert/ExpertMyPackages'));
+const ExpertMessages = React.lazy(() => import('./pages/Expert/ExpertMessages'));
+const ExpertPackageDetail = React.lazy(() => import('./pages/Expert/ExpertPackageDetail'));
+const ConsultantDashboard = React.lazy(() => import('./pages/Expert/ConsultantDashboard'));
+const ExpertAvailabilityPage = React.lazy(() => import('./pages/Expert/ExpertAvailabilityPage'));
+const ExpertMeetings = React.lazy(() => import('./pages/Expert/ExpertMeetings'));
+const ExpertPaymentRequests = React.lazy(() => import('./pages/Expert/ExpertPaymentRequests'));
+const JobLayout = React.lazy(() => import('./components/Layout/JobLayout'));
+const JobDashboard = React.lazy(() => import('./pages/Jobs/JobDashboard'));
+const JobPortal = React.lazy(() => import('./pages/Jobs/JobPortal'));
+const MyJobs = React.lazy(() => import('./pages/Jobs/MyJobs'));
+const PaymentCallback = React.lazy(() => import('./pages/Payment/PaymentCallback'));
+const AdminPaymentsPage = React.lazy(() => import('./pages/Admin/AdminPaymentsPage'));
+const AdminPaymentRequestsPage = React.lazy(() => import('./pages/Admin/AdminPaymentRequestsPage'));
+const AdminMissedMeetingsPage = React.lazy(() => import('./pages/Admin/AdminMissedMeetingsPage'));
+const NotFound = React.lazy(() => import('./pages/NotFound'));
 import { AppFeedbackProvider } from './components/providers/AppFeedbackProvider';
 
 const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
@@ -119,42 +119,41 @@ const AdminRoute: React.FC<{ children: React.ReactElement }> = ({ children }) =>
 
 const AppContent: React.FC = () => {
   return (
-    <Routes>
-      {/* Admin routes with layout (no navbar/footer) */}
-      <Route
-        path="/admin/*"
-        element={
-          <AdminRoute>
-            <AdminLayout />
-          </AdminRoute>
-        }
-      >
-        <Route index element={<AdminDashboardPage />} />
-        <Route path="dashboard" element={<AdminDashboardPage />} />
-        <Route path="support" element={<AdminReportsPage />} />
-        <Route path="report" element={<AdminReportPage />} />
-        <Route path="reports" element={<Navigate to="/admin/support" replace />} />
-        <Route path="role-requests" element={<AdminRoleRequestsPage />} />
-        <Route path="product-requests" element={<AdminProductRequestsPage />} />
-        <Route path="payments" element={<AdminPaymentsPage />} />
-        <Route path="missed-meetings" element={<AdminMissedMeetingsPage />} />
-        <Route path="payment-requests" element={<AdminPaymentRequestsPage />} />
-        <Route path="document/:documentPath" element={<DocumentViewer />} />
-        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-      </Route>
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+      <Routes>
+        {/* Admin routes with layout (no navbar/footer) */}
+        <Route
+          path="/admin/*"
+          element={
+            <AdminRoute>
+              <AdminLayout />
+            </AdminRoute>
+          }
+        >
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="support" element={<AdminReportsPage />} />
+          <Route path="report" element={<AdminReportPage />} />
+          <Route path="reports" element={<Navigate to="/admin/support" replace />} />
+          <Route path="role-requests" element={<AdminRoleRequestsPage />} />
+          <Route path="product-requests" element={<AdminProductRequestsPage />} />
+          <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="missed-meetings" element={<AdminMissedMeetingsPage />} />
+          <Route path="payment-requests" element={<AdminPaymentRequestsPage />} />
+          <Route path="document/:documentPath" element={<DocumentViewer />} />
+          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+        </Route>
 
-      <Route path="/admin/register" element={<AdminRegister />} />
+        <Route path="/admin/register" element={<AdminRegister />} />
 
-
-
-      {/* Regular routes with navbar/footer */}
-      <Route
-        path="/*"
-        element={
-          <div className="min-h-screen flex flex-col">
-            <Navbar />
-            <main className="flex-1 min-h-[calc(100vh-200px)] min-w-0 overflow-x-clip">
-              <Routes>
+        {/* Regular routes with navbar/footer */}
+        <Route
+          path="/*"
+          element={
+            <div className="min-h-screen flex flex-col">
+              <Navbar />
+              <main className="flex-1 min-h-[calc(100vh-200px)] min-w-0 overflow-x-clip">
+                <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/weather" element={<WeatherDetail />} />
                 <Route path="/login" element={<Login />} />
@@ -401,13 +400,14 @@ const AppContent: React.FC = () => {
 
                 {/* 404 catch-all */}
                 <Route path="*" element={<NotFound />} />
-              </Routes>
-            </main>
-            <Footer />
-          </div>
-        }
-      />
-    </Routes>
+                </Routes>
+              </main>
+              <Footer />
+            </div>
+          }
+        />
+      </Routes>
+    </Suspense>
   );
 };
 
