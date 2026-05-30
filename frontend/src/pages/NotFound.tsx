@@ -1,8 +1,27 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const NotFound: React.FC = () => {
+    const { user, isAuthenticated } = useAuth();
     const navigate = useNavigate();
+
+    const quickLinks = isAuthenticated ? [
+        { label: 'Home', href: '/' },
+        { label: 'Consultant', href: user?.roles.includes('expert') ? '/expert' : '/consultant/hub' },
+        { label: 'Marketplace', href: (!user?.roles.includes('farmer') && !user?.roles.includes('organization')) ? '/buyer/marketplace' : '/vendor/dashboard' },
+        { label: 'Job Portal', href: (user?.roles.includes('farmer') || user?.roles.includes('organization')) ? '/job-portal' : '/jobs' },
+        { label: 'Forum', href: '/community' },
+        ...((user?.roles.includes('farmer') || user?.roles.includes('organization'))
+            ? [{ label: 'Farm', href: '/farm-dashboard' }]
+            : []),
+    ] : [
+        { label: 'Home', href: '/' },
+        { label: 'Marketplace', href: '/marketplace' },
+        { label: 'Consultant', href: '/consultant' },
+        { label: 'Job Portal', href: '/jobs' },
+        { label: 'Forum', href: '/community' },
+    ];
 
     return (
         <div className="min-h-[calc(100vh-64px)] bg-gray-50 flex items-center justify-center px-4">
@@ -46,13 +65,7 @@ const NotFound: React.FC = () => {
                         Quick Links
                     </p>
                     <div className="flex flex-wrap gap-2 justify-center">
-                        {[
-                            { label: 'Marketplace', href: '/marketplace' },
-                            { label: 'Consultant', href: '/consultant' },
-                            { label: 'Jobs', href: '/jobs' },
-                            { label: 'Forum', href: '/community/all' },
-                            { label: 'Weather', href: '/weather' },
-                        ].map(({ label, href }) => (
+                        {quickLinks.map(({ label, href }) => (
                             <Link
                                 key={label}
                                 to={href}

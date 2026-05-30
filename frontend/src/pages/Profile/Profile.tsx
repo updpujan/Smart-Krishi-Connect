@@ -250,13 +250,13 @@ const Profile: React.FC = () => {
 
       {/* Header banner */}
       <div className="bg-gradient-to-r from-[#2d5016] to-[#4a7c2a]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24">
+        <div className="page-shell-wide pt-10 pb-24">
           <h1 className="text-white text-2xl font-semibold">My Profile</h1>
           <p className="text-green-100 text-sm mt-1">Manage your account settings and preferences</p>
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-12">
+      <div className="page-shell-wide -mt-16 pb-12">
         {/* Profile card */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
           <div className="p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
@@ -311,7 +311,7 @@ const Profile: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-6 sm:p-8">
+          <div className="p-4 sm:p-6 lg:p-8">
 
             {/* ── Personal Info ─────────────────────────────────────────────── */}
             {activeTab === 'info' && (

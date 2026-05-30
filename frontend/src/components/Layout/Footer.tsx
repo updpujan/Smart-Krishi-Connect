@@ -1,4 +1,5 @@
 import React from 'react';
+import logo from '../../../logo.png';
 
 const Footer: React.FC = () => {
   return (
@@ -6,7 +7,11 @@ const Footer: React.FC = () => {
       <div className="app-frame">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3 mb-8">
           <div>
-            <h3 className="mb-4 text-lg font-semibold">SmartAgriConnect</h3>
+            <img
+              src={logo}
+              alt="SmartAgriConnect"
+              className="mb-4 block h-14 w-auto max-w-[14rem] object-contain sm:h-16 sm:max-w-[16rem] md:h-20 md:max-w-[18rem]"
+            />
             <p className="text-gray-300">Connecting farmers, organizations, and experts for a better agricultural future.</p>
           </div>
           <div>
@@ -24,7 +29,7 @@ const Footer: React.FC = () => {
           </div>
         </div>
         <div className="text-center pt-4 border-t border-[#2d5016] text-gray-300">
-          <p>&copy; 2024 SmartAgriConnect. All rights reserved.</p>
+          <p>&copy; 2026 Smart कृषि Connect. All rights reserved.</p>
         </div>
       </div>
     </footer>

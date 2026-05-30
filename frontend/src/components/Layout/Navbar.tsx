@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AvatarCircle from '../Common/AvatarCircle';
 import { showSuccessToast } from '@/lib/feedback';
+import logo from '../../../logo.png';
 
 const Navbar: React.FC = () => {
   const { user, logout, isAuthenticated } = useAuth();
@@ -48,18 +49,27 @@ const Navbar: React.FC = () => {
     { label: 'Forum', path: '/community' },
   ];
 
+  const desktopLinkClassName =
+    "rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-base font-normal text-white no-underline transition-colors hover:border-white/35 hover:bg-white/10";
+  const mobileLinkClassName =
+    "block rounded-xl px-3 py-2 font-normal text-white no-underline transition-colors hover:bg-white/10";
+
   return (
-    <nav className="bg-[#2d5016] text-white py-4 shadow-md">
-      <div className="app-frame flex flex-wrap items-center justify-between gap-4">
-        <Link to="/" className="text-xl font-bold text-white no-underline sm:text-2xl" onClick={closeMenus}>
-          SmartAgriConnect
+    <nav className="bg-[#2d5016] py-3 text-white shadow-md">
+      <div className="app-frame flex flex-nowrap items-center justify-between gap-3">
+        <Link to="/" className="flex items-center no-underline" onClick={closeMenus} aria-label="SmartAgriConnect home">
+          <img
+            src={logo}
+            alt="SmartAgriConnect"
+            className="block h-12 w-auto max-w-[9rem] object-contain sm:h-14 sm:max-w-[12rem] lg:h-16 lg:max-w-[16rem]"
+          />
         </Link>
 
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-lg border border-white/20 p-2 text-white transition-colors hover:bg-white/10 md:hidden"
+            className="inline-flex items-center justify-center rounded-lg border border-white/20 p-2 text-white transition-colors hover:bg-white/10 lg:hidden"
             aria-expanded={mobileMenuOpen}
             aria-label="Toggle navigation menu"
           >
@@ -68,11 +78,16 @@ const Navbar: React.FC = () => {
             </svg>
           </button>
 
-          <div className="hidden items-center gap-6 md:flex md:flex-wrap md:justify-end">
+          <div className="hidden items-center gap-6 lg:flex lg:flex-wrap lg:justify-end">
             {isAuthenticated ? (
               <>
                 {authenticatedLinks.map((link) => (
-                  <Link key={link.label} to={link.path} className="text-white no-underline hover:opacity-80 transition-opacity">
+                  <Link
+                    key={link.label}
+                    to={link.path}
+                    className={desktopLinkClassName}
+                    style={{ fontFamily: 'Times New Roman, Times, serif' }}
+                  >
                     {link.label}
                   </Link>
                 ))}
@@ -106,19 +121,36 @@ const Navbar: React.FC = () => {
             ) : (
               <>
                 {guestLinks.map((link) => (
-                  <Link key={link.label} to={link.path} className="text-white no-underline hover:opacity-80 transition-opacity">
+                  <Link
+                    key={link.label}
+                    to={link.path}
+                    className={desktopLinkClassName}
+                    style={{ fontFamily: 'Times New Roman, Times, serif' }}
+                  >
                     {link.label}
                   </Link>
                 ))}
-                <Link to="/login" className="text-white no-underline hover:opacity-80 transition-opacity">Login</Link>
-                <Link to="/register" className="bg-[#4a7c2a] text-white border-none px-4 py-2 rounded cursor-pointer transition-colors hover:bg-[#5a8c3a] no-underline">Register</Link>
+                <Link
+                  to="/login"
+                  className={desktopLinkClassName}
+                  style={{ fontFamily: 'Times New Roman, Times, serif' }}
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="rounded-full border border-white/20 bg-[#4a7c2a] px-3 py-1.5 text-base font-normal text-white no-underline transition-colors hover:border-white/35 hover:bg-[#5a8c3a]"
+                  style={{ fontFamily: 'Times New Roman, Times, serif' }}
+                >
+                  Register
+                </Link>
               </>
             )}
           </div>
         </div>
       </div>
 
-      <div className={`app-frame overflow-hidden transition-[max-height,opacity] duration-300 md:hidden ${mobileMenuOpen ? 'max-h-[70vh] pb-2 opacity-100' : 'max-h-0 opacity-0'}`}>
+      <div className={`app-frame overflow-hidden transition-[max-height,opacity] duration-300 lg:hidden ${mobileMenuOpen ? 'max-h-[70vh] pb-2 opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="mt-2 rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
           {isAuthenticated ? (
             <div className="space-y-1">
@@ -127,7 +159,7 @@ const Navbar: React.FC = () => {
                   key={link.label}
                   to={link.path}
                   onClick={closeMenus}
-                  className="block rounded-xl px-3 py-2 text-white no-underline transition-colors hover:bg-white/10"
+                  className={mobileLinkClassName}
                 >
                   {link.label}
                 </Link>
@@ -154,13 +186,13 @@ const Navbar: React.FC = () => {
                   key={link.label}
                   to={link.path}
                   onClick={closeMenus}
-                  className="block rounded-xl px-3 py-2 text-white no-underline transition-colors hover:bg-white/10"
+                  className={mobileLinkClassName}
                 >
                   {link.label}
                 </Link>
               ))}
-              <Link to="/login" onClick={closeMenus} className="block rounded-xl px-3 py-2 text-white no-underline transition-colors hover:bg-white/10">Login</Link>
-              <Link to="/register" onClick={closeMenus} className="mt-2 block rounded-xl bg-[#4a7c2a] px-4 py-2 text-center text-white no-underline transition-colors hover:bg-[#5a8c3a]">Register</Link>
+              <Link to="/login" onClick={closeMenus} className={mobileLinkClassName}>Login</Link>
+              <Link to="/register" onClick={closeMenus} className="mt-2 block rounded-xl bg-[#4a7c2a] px-4 py-2 text-center font-normal text-white no-underline transition-colors hover:bg-[#5a8c3a]">Register</Link>
             </div>
           )}
         </div>
