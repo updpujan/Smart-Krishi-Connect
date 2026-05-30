@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import { User, RoleApplication, DeliveryAddress } from '../../types';
 import { confirmDialog } from '@/lib/confirm-dialog';
 import { showErrorToast, showSuccessToast } from '@/lib/feedback';
+import { formatCoordinateLocation, reverseGeocodeLocation } from '../../utils/locationNames';
 
 const Profile: React.FC = () => {
   const { user: authUser, isAuthenticated, updateUser } = useAuth();
@@ -19,7 +20,7 @@ const Profile: React.FC = () => {
   // Delivery Address form
   const [deliveryForm, setDeliveryForm] = useState<DeliveryAddress>({
     fullName: '', phone: '', addressLine1: '', city: '', state: '', zipCode: '', country: 'Nepal',
-    latitude: undefined, longitude: undefined,
+    latitude: undefined, longitude: undefined, locationName: '',
   });
   const [geoLocating, setGeoLocating] = useState(false);
   const [savingDelivery, setSavingDelivery] = useState(false);
@@ -119,18 +120,17 @@ const Profile: React.FC = () => {
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const { latitude, longitude } = pos.coords;
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`);
-        const data = await res.json();
-        const addr = data.address || {};
+        const place = await reverseGeocodeLocation(latitude, longitude);
         setDeliveryForm(prev => ({
           ...prev,
           latitude,
           longitude,
-          city: addr.city || addr.town || addr.village || addr.county || '',
-          state: addr.state || addr.province || '',
-          zipCode: addr.postcode || '',
-          country: addr.country || 'Nepal',
-          addressLine1: prev.addressLine1 || [addr.road, addr.neighbourhood, addr.suburb].filter(Boolean).join(', '),
+          locationName: place?.name || formatCoordinateLocation(latitude, longitude),
+          city: place?.city || '',
+          state: place?.state || '',
+          zipCode: place?.postcode || '',
+          country: place?.country || 'Nepal',
+          addressLine1: prev.addressLine1 || place?.addressLine || '',
         }));
       } catch { /* ignore reverse geocode errors, lat/lng are still saved */ }
       setGeoLocating(false);
@@ -359,7 +359,13 @@ const Profile: React.FC = () => {
                         <p className="text-xs text-gray-500">{user.deliveryAddress.city}{user.deliveryAddress.state ? `, ${user.deliveryAddress.state}` : ''} {user.deliveryAddress.zipCode}</p>
                         <p className="text-xs text-gray-500">{user.deliveryAddress.country}</p>
                         {user.deliveryAddress.latitude && user.deliveryAddress.longitude && (
-                          <p className="text-xs text-green-600 mt-1">✓ Location verified</p>
+                          <p className="text-xs text-green-600 mt-1">
+                            ✓ Location verified: {formatCoordinateLocation(
+                              user.deliveryAddress.latitude,
+                              user.deliveryAddress.longitude,
+                              user.deliveryAddress.locationName
+                            )}
+                          </p>
                         )}
                       </div>
                       <button onClick={() => setEditingDelivery(true)}
@@ -387,8 +393,11 @@ const Profile: React.FC = () => {
                     {deliveryForm.latitude && deliveryForm.longitude && (
                       <div className="flex items-center gap-2 text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
                         <svg className="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" /></svg>
-                        Location pinned: {deliveryForm.latitude.toFixed(5)}, {deliveryForm.longitude.toFixed(5)}
-                        {deliveryForm.city && ` — ${deliveryForm.city}`}
+                        Location pinned: {formatCoordinateLocation(
+                          deliveryForm.latitude,
+                          deliveryForm.longitude,
+                          deliveryForm.locationName || deliveryForm.city
+                        )}
                       </div>
                     )}
 

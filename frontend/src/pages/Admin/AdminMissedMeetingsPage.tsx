@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../../utils/api';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
 import { showErrorToast, showSuccessToast } from '@/lib/feedback';
+import { formatCoordinateLocation } from '../../utils/locationNames';
 
 interface DeliveryAddress {
   fullName?: string;
@@ -11,6 +12,9 @@ interface DeliveryAddress {
   state?: string;
   zipCode?: string;
   country?: string;
+  latitude?: number;
+  longitude?: number;
+  locationName?: string;
 }
 
 interface MeetingPerson {
@@ -24,8 +28,11 @@ interface MeetingPerson {
   roles?: string[];
   expertise?: string[];
   location?: {
+    name?: string;
     city?: string;
     district?: string;
+    latitude?: number;
+    longitude?: number;
   };
   deliveryAddress?: DeliveryAddress;
 }
@@ -181,8 +188,12 @@ const formatRoles = (roles?: string[]) => {
 };
 
 const formatLocation = (person?: MeetingPerson) => {
-  if (!person?.location?.city && !person?.location?.district) return 'N/A';
-  return [person.location?.city, person.location?.district].filter(Boolean).join(', ');
+  if (!person?.location) return 'N/A';
+  const parts = [person.location.name, person.location.city, person.location.district].filter(Boolean);
+  if (person.location.latitude != null && person.location.longitude != null) {
+    return formatCoordinateLocation(person.location.latitude, person.location.longitude, parts.join(', ') || undefined);
+  }
+  return parts.length > 0 ? parts.join(', ') : 'N/A';
 };
 
 const formatDeliveryAddress = (address?: DeliveryAddress) => {
@@ -196,6 +207,9 @@ const formatDeliveryAddress = (address?: DeliveryAddress) => {
     address.zipCode,
     address.country,
   ].filter(Boolean);
+  if (address.latitude != null && address.longitude != null) {
+    parts.push(formatCoordinateLocation(address.latitude, address.longitude, address.locationName));
+  }
   return parts.length > 0 ? parts.join(', ') : 'N/A';
 };
 

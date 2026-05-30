@@ -8,6 +8,7 @@ export interface IField extends Document {
   location?: {
     latitude?: number;
     longitude?: number;
+    name?: string;
     address?: string;
   };
   soilType?: string;
@@ -42,6 +43,7 @@ const fieldSchema = new Schema<IField>({
   location: {
     latitude: Number,
     longitude: Number,
+    name: String,
     address: String,
   },
   soilType: {
@@ -66,4 +68,3 @@ const fieldSchema = new Schema<IField>({
 const Field = mongoose.model<IField>('Field', fieldSchema);
 
 export default Field;
-

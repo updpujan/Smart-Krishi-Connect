@@ -31,6 +31,7 @@ export interface IDeliveryAddress {
   country?: string;
   latitude?: number;
   longitude?: number;
+  locationName?: string;
 }
 
 export interface IUser extends Document {
@@ -46,6 +47,7 @@ export interface IUser extends Document {
   location?: {
     latitude?: number;
     longitude?: number;
+    name?: string;
     city?: string;
     district?: string;
   };
@@ -105,6 +107,7 @@ const deliveryAddressSchema = new Schema<IDeliveryAddress>({
   country: { type: String, trim: true, default: 'Nepal' },
   latitude: { type: Number },
   longitude: { type: Number },
+  locationName: { type: String, trim: true },
 }, { _id: false });
 
 const userSchema = new Schema<IUser>({
@@ -153,6 +156,7 @@ const userSchema = new Schema<IUser>({
   location: {
     latitude: Number,
     longitude: Number,
+    name: String,
     city: String,
     district: String,
   },

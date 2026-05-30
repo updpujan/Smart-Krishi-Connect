@@ -19,6 +19,7 @@ interface RegisterPayload {
   location?: {
     latitude?: number;
     longitude?: number;
+    name?: string;
     city?: string;
     district?: string;
   };

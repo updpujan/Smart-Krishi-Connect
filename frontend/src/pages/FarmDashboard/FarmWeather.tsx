@@ -4,6 +4,7 @@ import { WeatherRecord, Field } from '../../types';
 import FarmFormModal from '../../components/Farm/FarmFormModal';
 import { confirmDialog } from '@/lib/confirm-dialog';
 import { showErrorToast, showSuccessToast } from '@/lib/feedback';
+import { formatCoordinateLocation } from '../../utils/locationNames';
 
 type WeatherLogMode = 'auto' | 'manual';
 
@@ -122,8 +123,10 @@ const FarmWeather: React.FC = () => {
       const selectedField = fieldId ? getFieldById(fieldId) : undefined;
       let latitude = selectedField?.location?.latitude;
       let longitude = selectedField?.location?.longitude;
+      const savedLocationName = selectedField?.location?.name || selectedField?.location?.address;
+      const usingSelectedFieldCoordinates = latitude != null && longitude != null;
       let sourceLabel = selectedField
-        ? `Using saved coordinates for ${selectedField.name}.`
+        ? `Using saved coordinates for ${selectedField.name}${savedLocationName ? ` (${savedLocationName})` : ''}.`
         : 'Using current device location.';
 
       if (latitude == null || longitude == null) {
@@ -164,7 +167,15 @@ const FarmWeather: React.FC = () => {
         rainfall: String(current.precipitation ?? ''),
         windSpeed: current.wind_speed_10m != null ? String(current.wind_speed_10m) : '',
       }));
-      setAutoSource(sourceLabel);
+      setAutoSource(
+        latitude != null && longitude != null
+          ? `${sourceLabel} ${formatCoordinateLocation(
+              latitude,
+              longitude,
+              usingSelectedFieldCoordinates ? savedLocationName : undefined
+            )}`
+          : sourceLabel
+      );
     } catch (err: any) {
       setAutoError(err?.message || 'Could not load live weather data.');
       setAutoSource('');

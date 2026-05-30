@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { formatCoordinateLocation, reverseGeocodeLocation } from '../utils/locationNames';
 
 const buildWeatherUrl = (lat: number, lon: number) =>
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
@@ -116,11 +117,19 @@ const Home: React.FC = () => {
                 .finally(() => setWeatherLoading(false));
         };
 
+        const setResolvedLocationName = async (lat: number, lon: number) => {
+            setLocationName(formatCoordinateLocation(lat, lon));
+            const place = await reverseGeocodeLocation(lat, lon);
+            if (place?.name) {
+                setLocationName(formatCoordinateLocation(lat, lon, place.name));
+            }
+        };
+
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     const { latitude, longitude } = pos.coords;
-                    setLocationName(`${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E`);
+                    void setResolvedLocationName(latitude, longitude);
                     fetchWithCoords(latitude, longitude);
                 },
                 () => {

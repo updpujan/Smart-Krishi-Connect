@@ -4,6 +4,7 @@ import { Field } from '../../types';
 import FarmFormModal from '../../components/Farm/FarmFormModal';
 import { confirmDialog } from '@/lib/confirm-dialog';
 import { showErrorToast, showSuccessToast } from '@/lib/feedback';
+import { formatCoordinateLocation, reverseGeocodeLocation } from '../../utils/locationNames';
 
 const soilTypes = ['Clay', 'Sandy', 'Loam', 'Clay Loam', 'Sandy Loam', 'Silt', 'Silty Clay', 'Peaty', 'Chalky'];
 const irrigationTypes = [
@@ -21,6 +22,7 @@ const emptyField = {
   irrigationType: 'rainfed' as Field['irrigationType'],
   latitude: '',
   longitude: '',
+  locationName: '',
   address: '',
   notes: '',
 };
@@ -51,6 +53,15 @@ const FarmResources: React.FC = () => {
     e.preventDefault();
     setSaving(true);
     try {
+      const latitude = form.latitude ? Number(form.latitude) : undefined;
+      const longitude = form.longitude ? Number(form.longitude) : undefined;
+      let locationName = form.locationName || form.address || undefined;
+
+      if (!locationName && latitude != null && longitude != null) {
+        const place = await reverseGeocodeLocation(latitude, longitude);
+        locationName = place?.name || formatCoordinateLocation(latitude, longitude);
+      }
+
       const payload = {
         name: form.name,
         area: Number(form.area),
@@ -58,8 +69,9 @@ const FarmResources: React.FC = () => {
         soilType: form.soilType || undefined,
         irrigationType: form.irrigationType,
         location: {
-          latitude: form.latitude ? Number(form.latitude) : undefined,
-          longitude: form.longitude ? Number(form.longitude) : undefined,
+          latitude,
+          longitude,
+          name: locationName,
           address: form.address || undefined,
         },
         notes: form.notes || undefined,
@@ -92,6 +104,7 @@ const FarmResources: React.FC = () => {
       irrigationType: f.irrigationType || 'rainfed',
       latitude: f.location?.latitude != null ? String(f.location.latitude) : '',
       longitude: f.location?.longitude != null ? String(f.location.longitude) : '',
+      locationName: f.location?.name || '',
       address: f.location?.address || '',
       notes: f.notes || '',
     });
@@ -244,6 +257,12 @@ const FarmResources: React.FC = () => {
                     placeholder="85.3240" />
                 </div>
                 <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">Location Name</label>
+                  <input value={form.locationName} onChange={e => setForm({ ...form, locationName: e.target.value })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#4a7c2a]"
+                    placeholder="e.g. Kathmandu, Bagmati, Nepal" />
+                </div>
+                <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">Address / Village</label>
                   <input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#4a7c2a]"
@@ -331,16 +350,23 @@ const FarmResources: React.FC = () => {
                       <p className="text-xs text-gray-400">Area</p>
                       <p className="text-sm font-semibold text-gray-700">{f.area} {f.unit}</p>
                     </div>
-                    {f.location?.address && (
+                    {(f.location?.name || f.location?.address) && (
                       <div className="sm:col-span-2">
-                        <p className="text-xs text-gray-400">Address</p>
-                        <p className="text-sm font-semibold text-gray-700">📍 {f.location.address}</p>
+                        <p className="text-xs text-gray-400">Location</p>
+                        <p className="text-sm font-semibold text-gray-700">📍 {f.location.name || f.location.address}</p>
+                        {f.location.name && f.location.address && f.location.name !== f.location.address && (
+                          <p className="mt-0.5 text-xs text-gray-500">{f.location.address}</p>
+                        )}
                       </div>
                     )}
                     {(f.location?.latitude || f.location?.longitude) && (
                       <div>
                         <p className="text-xs text-gray-400">Coordinates</p>
-                        <p className="text-sm font-semibold text-gray-700">{f.location.latitude}, {f.location.longitude}</p>
+                        <p className="text-sm font-semibold text-gray-700">
+                          {f.location.latitude != null && f.location.longitude != null
+                            ? formatCoordinateLocation(f.location.latitude, f.location.longitude, f.location.name)
+                            : `${f.location.latitude || ''}${f.location.longitude || ''}`}
+                        </p>
                       </div>
                     )}
                     {f.notes && (

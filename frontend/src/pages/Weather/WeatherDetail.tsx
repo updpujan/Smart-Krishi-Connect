@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { formatCoordinateLocation, formatCoordinates, reverseGeocodeLocation } from '../../utils/locationNames';
 
 // Default fallback: Kathmandu
 const DEFAULT_LAT  = 27.7172;
@@ -191,6 +192,14 @@ const WeatherDetail: React.FC = () => {
         }
     };
 
+    const resolveLocationName = async (latitude: number, longitude: number) => {
+        setLocationName(formatCoordinateLocation(latitude, longitude));
+        const place = await reverseGeocodeLocation(latitude, longitude);
+        if (place?.name) {
+            setLocationName(formatCoordinateLocation(latitude, longitude, place.name));
+        }
+    };
+
     // On mount: request geolocation, then fetch weather
     useEffect(() => {
         if (!navigator.geolocation) {
@@ -205,16 +214,7 @@ const WeatherDetail: React.FC = () => {
                 const userLon = pos.coords.longitude;
                 setLat(userLat);
                 setLon(userLon);
-
-                // Reverse geocode using Open-Meteo geocoding (search by coords — approximate)
-                try {
-                    // Use a simple reverse label from coordinates
-                    setLocationName(`${userLat.toFixed(2)}°N, ${userLon.toFixed(2)}°E`);
-                    // Try to get a real place name from nominatim-style approach via Open-Meteo's timezone
-                    // We'll just show the coordinates as location name initially, then try to resolve via a geocoding lookup
-                } catch {
-                    setLocationName(`${userLat.toFixed(2)}°N, ${userLon.toFixed(2)}°E`);
-                }
+                void resolveLocationName(userLat, userLon);
                 setLocating(false);
                 fetchWeather(userLat, userLon);
             },
@@ -252,9 +252,10 @@ const WeatherDetail: React.FC = () => {
         // Check if it's a lat/lon input
         const coords = parseLatLon(q);
         if (coords) {
+            const place = await reverseGeocodeLocation(coords.lat, coords.lon);
             setSearchResults([{
                 id: -1,
-                name: `${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`,
+                name: formatCoordinateLocation(coords.lat, coords.lon, place?.name),
                 latitude: coords.lat,
                 longitude: coords.lon,
                 country: '',
@@ -293,6 +294,9 @@ const WeatherDetail: React.FC = () => {
         setLat(result.latitude);
         setLon(result.longitude);
         setLocationName(name);
+        if (result.id === -1) {
+            void resolveLocationName(result.latitude, result.longitude);
+        }
         setSearchQuery('');
         setShowResults(false);
         fetchWeather(result.latitude, result.longitude);
@@ -307,7 +311,7 @@ const WeatherDetail: React.FC = () => {
                 const userLon = pos.coords.longitude;
                 setLat(userLat);
                 setLon(userLon);
-                setLocationName(`${userLat.toFixed(2)}°N, ${userLon.toFixed(2)}°E`);
+                void resolveLocationName(userLat, userLon);
                 setLocating(false);
                 fetchWeather(userLat, userLon);
             },
@@ -447,7 +451,7 @@ const WeatherDetail: React.FC = () => {
                                             <p className="text-sm font-semibold text-gray-800">{r.name}</p>
                                             <p className="text-xs text-gray-400">
                                                 {[r.admin1, r.country].filter(Boolean).join(', ')}
-                                                {' · '}{r.latitude.toFixed(2)}°N, {r.longitude.toFixed(2)}°E
+                                                {' · '}{formatCoordinates(r.latitude, r.longitude)}
                                             </p>
                                         </button>
                                     ))}
@@ -483,7 +487,7 @@ const WeatherDetail: React.FC = () => {
                                     {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                                 </p>
                                 <p className="text-white/60 text-xs mt-1">
-                                    Cloud cover {cur.cloud_cover}% · {lat.toFixed(3)}°N, {lon.toFixed(3)}°E
+                                    Cloud cover {cur.cloud_cover}% · {formatCoordinates(lat, lon, 3)}
                                 </p>
                             </div>
                         </div>
@@ -699,7 +703,7 @@ const WeatherDetail: React.FC = () => {
                     <a href="https://open-meteo.com" target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
                         Open-Meteo
                     </a>
-                    {' '}· {lat.toFixed(4)}°N, {lon.toFixed(4)}°E · Auto-refreshes every 15 min
+                    {' '}· {formatCoordinates(lat, lon, 4)} · Auto-refreshes every 15 min
                     {lastUpdated && ` · Last updated ${lastUpdated.toLocaleTimeString()}`}
                 </div>
             </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/api';
 import { getEffectiveMeetingStatus, getEffectiveMeetingStatusLabel } from '../../utils/meetingStatus';
+import { formatCoordinateLocation } from '../../utils/locationNames';
 
 type PaymentType = 'product' | 'subscription' | 'consultation' | 'rental';
 
@@ -52,6 +53,7 @@ interface DeliveryAddress {
   country?: string;
   latitude?: number;
   longitude?: number;
+  locationName?: string;
 }
 
 interface PaymentUser {
@@ -64,6 +66,7 @@ interface PaymentUser {
   roles?: string[];
   organizationName?: string;
   location?: {
+    name?: string;
     city?: string;
     district?: string;
     latitude?: number;
@@ -315,7 +318,11 @@ const formatLocation = (user?: PaymentUser) => {
     return 'N/A';
   }
 
-  const parts = [user.location.city, user.location.district].filter(Boolean);
+  const parts = [user.location.name, user.location.city, user.location.district].filter(Boolean);
+  if (user.location.latitude != null && user.location.longitude != null) {
+    return formatCoordinateLocation(user.location.latitude, user.location.longitude, parts.join(', ') || undefined);
+  }
+
   if (parts.length === 0) {
     return 'N/A';
   }
@@ -337,6 +344,9 @@ const formatDeliveryAddress = (address?: DeliveryAddress) => {
     address.zipCode,
     address.country,
   ].filter(Boolean);
+  if (address.latitude != null && address.longitude != null) {
+    parts.push(formatCoordinateLocation(address.latitude, address.longitude, address.locationName));
+  }
 
   return parts.length > 0 ? parts.join(', ') : 'N/A';
 };

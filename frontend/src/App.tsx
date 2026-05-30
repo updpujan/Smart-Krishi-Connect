@@ -143,6 +143,8 @@ const AppContent: React.FC = () => {
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Route>
 
+      <Route path="/admin/register" element={<AdminRegister />} />
+
 
 
       {/* Regular routes with navbar/footer */}
@@ -157,7 +159,6 @@ const AppContent: React.FC = () => {
                 <Route path="/weather" element={<WeatherDetail />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-                <Route path="/admin/register" element={<AdminRegister />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />

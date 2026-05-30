@@ -20,6 +20,7 @@ export interface DeliveryAddress {
   country?: string;
   latitude?: number;
   longitude?: number;
+  locationName?: string;
 }
 
 export interface User {
@@ -32,6 +33,7 @@ export interface User {
   location?: {
     latitude?: number;
     longitude?: number;
+    name?: string;
     city?: string;
     district?: string;
   };
@@ -388,6 +390,7 @@ export interface Field {
   location?: {
     latitude?: number;
     longitude?: number;
+    name?: string;
     address?: string;
   };
   soilType?: string;

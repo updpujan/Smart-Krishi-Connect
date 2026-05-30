@@ -25,6 +25,7 @@ const buildFieldPayload = (body: Record<string, any>) => {
   const location = {
     latitude: toOptionalNumber(body.location?.latitude),
     longitude: toOptionalNumber(body.location?.longitude),
+    name: toOptionalTrimmedString(body.location?.name),
     address: toOptionalTrimmedString(body.location?.address),
   };
 

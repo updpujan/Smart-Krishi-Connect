@@ -89,7 +89,6 @@ const Login: React.FC = () => {
         </form>
         <div className="mt-6 text-center">
           <p className="mb-2 text-gray-600">Don't have an account? <Link to="/register" className="text-[#2d5016] no-underline font-medium hover:underline">Register as User</Link></p>
-          <p className="text-gray-600">Admin? <Link to="/admin/register" className="text-[#2d5016] no-underline font-medium hover:underline">Register as Admin</Link></p>
         </div>
       </div>
     </div>
