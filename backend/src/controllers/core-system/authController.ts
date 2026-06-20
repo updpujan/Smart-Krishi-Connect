@@ -530,14 +530,31 @@ export const addPaymentMethod = async (req: AuthRequest, res: Response): Promise
   try {
     const { type, label, holderName, accountNumber, bankName, branchName, phoneNumber, additionalInfo } = req.body;
 
-    if (!type || !label || !holderName) {
-      res.status(400).json({ success: false, message: 'type, label, and holderName are required' });
+    if (!type || !holderName) {
+      res.status(400).json({ success: false, message: 'type and holderName are required' });
       return;
     }
 
+    const resolvedLabel = (typeof label === 'string' && label.trim().length > 0)
+      ? label.trim()
+      : `${type.charAt(0).toUpperCase() + type.slice(1)} Method`;
+
     const user = await User.findByIdAndUpdate(
       req.user?._id,
-      { $push: { paymentMethods: { type, label, holderName, accountNumber, bankName, branchName, phoneNumber, additionalInfo } } },
+      {
+        $push: {
+          paymentMethods: {
+            type,
+            label: resolvedLabel,
+            holderName,
+            accountNumber,
+            bankName,
+            branchName,
+            phoneNumber,
+            additionalInfo,
+          },
+        },
+      },
       { new: true, runValidators: true }
     );
 

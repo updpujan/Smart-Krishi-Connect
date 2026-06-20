@@ -103,19 +103,19 @@ const VendorPaymentRequests: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!amount || Number(amount) <= 0) {
-            showErrorToast('Enter a valid amount');
+            showErrorToast('Enter a valid amount.');
             return;
         }
         if (Number(amount) < 500) {
-            showErrorToast('Minimum amount to withdraw is 500');
+            showErrorToast('Minimum is 500.');
             return;
         }
         if (stats && Number(amount) > stats.withdrawalAmount) {
-            showErrorToast(`Insufficient balance. You can withdraw up to NRS ${stats.withdrawalAmount.toFixed(2)}.`);
+            showErrorToast('Insufficient balance.');
             return;
         }
         if (!selectedMethodId) {
-            showErrorToast('Please select a payment method');
+            showErrorToast('Select a payment method.');
             return;
         }
         setSubmitting(true);
@@ -258,8 +258,8 @@ const VendorPaymentRequests: React.FC = () => {
                                     onChange={e => setAmount(e.target.value)}
                                     className="w-full p-2 border rounded-lg"
                                     placeholder="Min. NRS 500"
-                                    min="500"
-                                    max={stats ? Math.floor(stats.withdrawalAmount) : undefined}
+                                    inputMode="numeric"
+                                    step="1"
                                 />
                             </div>
                             {stats && stats.withdrawalAmount > 0 && (

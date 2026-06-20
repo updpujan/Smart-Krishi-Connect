@@ -30,6 +30,7 @@ const Profile: React.FC = () => {
   const [showAddPayment, setShowAddPayment] = useState(false);
   const [paymentForm, setPaymentForm] = useState({
     type: 'bank' as 'bank' | 'esewa' | 'khalti' | 'other',
+    label: '',
     holderName: '', accountNumber: '', bankName: '', branchName: '', phoneNumber: '', additionalInfo: '',
   });
   const [savingPayment, setSavingPayment] = useState(false);
@@ -152,12 +153,15 @@ const Profile: React.FC = () => {
     e.preventDefault();
     setSavingPayment(true);
     try {
-      const response = await api.post('/auth/payment-methods', paymentForm);
+      const response = await api.post('/auth/payment-methods', {
+        ...paymentForm,
+        label: paymentForm.label.trim() || `${paymentTypeLabel[paymentForm.type] || 'Payment'} Method`,
+      });
       if (response.data.success) {
         setUser(response.data.data);
         showMsg('Payment method added!', 'success');
         setShowAddPayment(false);
-        setPaymentForm({ type: 'bank', holderName: '', accountNumber: '', bankName: '', branchName: '', phoneNumber: '', additionalInfo: '' });
+        setPaymentForm({ type: 'bank', label: '', holderName: '', accountNumber: '', bankName: '', branchName: '', phoneNumber: '', additionalInfo: '' });
       }
     } catch (error: any) { showMsg(error.response?.data?.message || 'Failed to add payment method', 'error'); }
     finally { setSavingPayment(false); }
@@ -518,6 +522,11 @@ const Profile: React.FC = () => {
                           <option value="khalti">Khalti</option>
                           <option value="other">Other</option>
                         </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Label</label>
+                        <input type="text" value={paymentForm.label} onChange={e => setPaymentForm({ ...paymentForm, label: e.target.value })} placeholder="e.g. Personal Bank Account"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#2d5016]" />
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-gray-600 mb-1">Account Holder Name</label>

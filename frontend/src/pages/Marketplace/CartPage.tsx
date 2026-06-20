@@ -116,10 +116,10 @@ const CartPage: React.FC = () => {
         for (const item of cart.items) {
             if (!item.product) continue;
             if (item.product.quantity !== undefined && item.quantity > item.product.quantity) {
-                warnings.push(`"${item.product.name}" — only ${item.product.quantity} in stock, but ${item.quantity} in cart.`);
+                warnings.push(`Insufficient stock for "${item.product.name}".`);
             }
             if (item.product.type === 'B2B' && item.product.minQuantityB2B && item.quantity < item.product.minQuantityB2B) {
-                warnings.push(`"${item.product.name}" — minimum order is ${item.product.minQuantityB2B}, but ${item.quantity} in cart.`);
+                warnings.push(`Minimum order is ${item.product.minQuantityB2B}.`);
             }
         }
         return warnings;
@@ -144,21 +144,17 @@ const CartPage: React.FC = () => {
     const totalAmount = calculateTotal();
     const cartWarnings = getCartWarnings();
     const hasIssues = cartWarnings.length > 0;
+    const handleProceedToCheckout = () => {
+        if (hasIssues) {
+            showErrorToast(cartWarnings[0] || 'Fix cart issues before checkout.');
+            return;
+        }
+        navigate(isBuyerView ? '/buyer/checkout' : isVendorView ? '/vendor/checkout' : '/checkout');
+    };
 
     return (
         <div className="page-shell">
             <h1 className="text-3xl font-bold text-[#2d5016] mb-8">Shopping Cart</h1>
-
-            {cartWarnings.length > 0 && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                    <h3 className="text-red-700 font-semibold mb-2">⚠ Please fix the following issues before checkout:</h3>
-                    <ul className="list-disc list-inside text-red-600 text-sm space-y-1">
-                        {cartWarnings.map((w) => (
-                            <li key={`warning-${w.substring(0, 20)}`}>{w}</li>
-                        ))}
-                    </ul>
-                </div>
-            )}
 
             {cart && cart.items && cart.items.length > 0 ? (
                 <div className="flex flex-col lg:flex-row gap-8">
@@ -255,16 +251,11 @@ const CartPage: React.FC = () => {
                             </div>
 
                             <button
-                                onClick={() => navigate(isBuyerView ? '/buyer/checkout' : isVendorView ? '/vendor/checkout' : '/checkout')}
-                                disabled={hasIssues}
-                                className={`w-full py-3 rounded-lg font-medium transition-colors border-none cursor-pointer text-base ${hasIssues ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#2d5016] text-white hover:bg-[#1e3a0f]'}`}
+                                onClick={handleProceedToCheckout}
+                                className="w-full py-3 rounded-lg font-medium transition-colors border-none cursor-pointer text-base bg-[#2d5016] text-white hover:bg-[#1e3a0f]"
                             >
                                 Proceed to Checkout
                             </button>
-
-                            {hasIssues && (
-                                <p className="text-xs text-red-500 mt-2 text-center">Fix cart issues above before proceeding</p>
-                            )}
 
                             <button
                                 onClick={() => navigate(isBuyerView ? '/buyer/marketplace' : isVendorView ? '/vendor/market' : '/marketplace')}
